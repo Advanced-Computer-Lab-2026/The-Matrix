@@ -14,6 +14,10 @@ const app = express();
 
 app.use(express.json());
 
+// Routes
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/advisors', require('./routes/advisorRoutes'));
+
 app.get("/", function (req, res) {
     res.send("The Matrix API is running");
 });

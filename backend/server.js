@@ -3,6 +3,7 @@ const dotenv = require("dotenv");
 const connectDB = require("./config/db");
 const path = require("path");
 
+const offeringManagementRoutes = require("./routes/offeringManagementRoutes");
 const termRoutes = require("./routes/termRoutes");
 // 1. Import your new course routes
 const courseRoutes = require("./routes/courseRoutes");
@@ -17,6 +18,8 @@ const app = express();
 
 app.use(express.json());
 
+app.use( "/api/course-offerings", offeringManagementRoutes);
+
 app.use("/api/terms", termRoutes);
 // 2. Tell the app to use the course routes for any requests to /api/courses
 app.use("/api/courses", courseRoutes);
@@ -26,6 +29,7 @@ app.get("/", function (req, res) {
 });
 
 const PORT = process.env.PORT || 5000;
+
 
 app.listen(PORT, function () {
     console.log("Server running on port " + PORT);

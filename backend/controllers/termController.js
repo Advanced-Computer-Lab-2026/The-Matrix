@@ -11,17 +11,25 @@ const createTerm = async (req, res) => {
 
 const updateTerm = async (req, res) => {
     try {
-        const updatedTerm = await AcademicTerm.findByIdAndUpdate(
-            req.params.id, 
-            req.body, 
-            { new: true, runValidators: true }
-        );
-        if (!updatedTerm) {
+        const term = await AcademicTerm.findById(req.params.id);
+        if (!term) {
             return res.status(404).json({ success: false, error: "Term not found" });
         }
-        res.status(200).json({ success: true, data: updatedTerm });
+        const editableFields = [
+            "academicYear", "season", "termStart", "termEnd",
+            "teachingStart", "teachingEnd", "advisingDeadline",
+            "swapDeadline", "isActive"
+        ];
+        for (const field of editableFields) {
+            if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+                term.set(field, req.body[field]);
+            }
+        }
+        // save validates the entire resulting document, including unchanged dates.
+        await term.save();
+        return res.status(200).json({ success: true, data: term });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        return res.status(400).json({ success: false, error: error.message });
     }
 };
 

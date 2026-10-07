@@ -9,6 +9,8 @@ const termRoutes = require("./routes/termRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 
+const courseImportRoutes = require("./routes/courseImportRoutes");
+
 dotenv.config({
     path: path.join(__dirname, ".env")
 });
@@ -25,6 +27,8 @@ app.use( "/api/course-offerings", offeringManagementRoutes);
 app.use("/api/terms", termRoutes);
 // 2. Tell the app to use the course routes for any requests to /api/courses
 app.use("/api/courses", courseRoutes);
+
+app.use("/api/courses/import", courseImportRoutes);
 
 app.get("/", function (req, res) {
     res.send("The Matrix API is running");

@@ -38,14 +38,14 @@ const courseSchema = new mongoose.Schema(
         },
 
         majors: {
-            type: [{ type: String, enum: ["met", "dmet"], lowercase: true, trim: true }],
+            type: [{ type: String, enum: ["CSEN", "DMET"], uppercase: true, trim: true }],
             required: true,
             validate: { validator: values => values.length > 0, message: "At least one major is required" }
         },
 
         recommendedSemestersByMajor: {
-            met: { type: Number, min: 1 },
-            dmet: { type: Number, min: 1 }
+            CSEN: { type: Number, min: 1 },
+            DMET: { type: Number, min: 1 }
         },
 
         recommendedSemester: {

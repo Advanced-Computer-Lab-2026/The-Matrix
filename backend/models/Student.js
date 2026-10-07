@@ -25,12 +25,13 @@ const studentSchema = new mongoose.Schema(
 
         faculty: {
             type: String,
-            default: "engineering"
+            enum: ["MET"],
+            default: "MET"
         },
 
         major: {
             type: String,
-            enum: ["met", "dmet", "undeclared"],
+            enum: ["CSEN", "DMET", "undeclared"],
             required: true
         },
 

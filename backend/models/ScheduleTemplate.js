@@ -10,7 +10,7 @@ const scheduleTemplateSchema = new mongoose.Schema(
 
         major: {
             type: String,
-            enum: ["CS", "DMET"],
+            enum: ["CSEN", "DMET"],
             required: true
         },
 

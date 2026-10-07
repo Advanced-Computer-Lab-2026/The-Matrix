@@ -84,7 +84,7 @@ const courseOfferingSchema = new mongoose.Schema(
         eligibleMajors: [
             {
                 type: String,
-                enum: ["CS", "DMET"]
+                enum: ["CSEN", "DMET"]
             }
         ],
 

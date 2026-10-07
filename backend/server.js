@@ -3,11 +3,10 @@ const dotenv = require("dotenv");
 const connectDB = require("./config/db");
 const path = require("path");
 
-
 const courseOfferingRoutes = require("./routes/courseOfferingRoutes");
 const termRoutes = require("./routes/termRoutes");
-// 1. Import your new course routes
 const courseRoutes = require("./routes/courseRoutes");
+const studentRoutes = require("./routes/studentRoutes");
 
 dotenv.config({
     path: path.join(__dirname, ".env")
@@ -27,6 +26,8 @@ app.use("/api/courses", courseRoutes);
 app.get("/", function (req, res) {
     res.send("The Matrix API is running");
 });
+
+app.use("/api/students", studentRoutes);
 
 const PORT = process.env.PORT || 5000;
 

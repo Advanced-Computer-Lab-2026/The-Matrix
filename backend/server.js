@@ -3,6 +3,7 @@ const dotenv = require("dotenv");
 const connectDB = require("./config/db");
 
 const path = require("path");
+const scheduleTemplateRoutes = require("./routes/scheduleTemplateRoutes");
 
 dotenv.config({
     path: path.join(__dirname, ".env")
@@ -13,6 +14,7 @@ connectDB();
 const app = express();
 
 app.use(express.json());
+app.use("/api/schedule-templates", scheduleTemplateRoutes);
 
 app.get("/", function (req, res) {
     res.send("The Matrix API is running");

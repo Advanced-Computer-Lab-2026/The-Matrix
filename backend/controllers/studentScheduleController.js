@@ -1,0 +1,379 @@
+const Student = require("../models/Student");
+const Schedule = require("../models/Schedule");
+const AcademicTerm = require("../models/AcademicTerm");
+const ScheduleTemplate = require("../models/ScheduleTemplate");
+const PDFDocument = require("pdfkit");
+const {
+    formatScheduleCourses,
+    buildWeeklyTimetable
+} = require("../utils/scheduleFormatter");
+const getStudentSchedule = async (req, res) => {
+    try {
+        const { studentId } = req.params;
+
+        // Find student using university student ID
+        const student = await Student.findOne({ studentId });
+
+        if (!student) {
+            return res.status(404).json({
+                message: "Student not found"
+            });
+        }
+
+        // Find current academic term
+        const activeTerm = await AcademicTerm.findOne({
+            isActive: true
+        });
+
+        if (!activeTerm) {
+            return res.status(404).json({
+                message: "No active academic term found"
+            });
+        }
+
+        // Find student's schedule for current term
+        const schedule = await Schedule.findOne({
+            student: student._id,
+            term: activeTerm._id
+        })
+            .populate("courses.course", "code name creditHours")
+            .populate("courses.offering");
+
+        if (!schedule) {
+            return res.status(404).json({
+                message: "Schedule not found"
+            });
+        }
+        if (student.studentType === "normal" &&
+            schedule.status !== "Processed") {
+
+            return res.status(403).json({
+                message: "Schedule is not processed yet"
+            });
+        }
+
+        if (student.studentType === "advising" &&
+            !["Ready for Student Review", "Processed"].includes(schedule.status)) {
+
+            return res.status(403).json({
+                message: "Schedule is not ready for student review"
+            });
+        }
+        const formattedCourses = formatScheduleCourses(schedule);
+
+        const selectedCourseCode = req.query.courseCode;
+
+        if (selectedCourseCode !== undefined) {
+            if (typeof selectedCourseCode !== "string" ||
+                !selectedCourseCode.trim()) {
+                return res.status(400).json({
+                    message: "A valid course code is required"
+                });
+            }
+
+            const selectedCourse = formattedCourses.find(
+                (course) =>
+                    course.courseCode.toUpperCase() ===
+                    selectedCourseCode.trim().toUpperCase()
+            );
+
+            if (!selectedCourse) {
+                return res.status(404).json({
+                    message: "Course not found in student's schedule"
+                });
+            }
+
+            return res.status(200).json({
+                message: "Course details found",
+                studentId: student.studentId,
+                course: selectedCourse
+            });
+        }
+
+
+        const totalRegisteredCreditHours = formattedCourses.reduce(
+            (total, course) => total + Number(course.creditHours ?? 0),
+            0
+        );
+
+        const weeklyTimetable = buildWeeklyTimetable(formattedCourses);
+
+        return res.status(200).json({
+            message: "Schedule found",
+            studentId: student.studentId,
+            term: activeTerm,
+            status: schedule.status,
+            courses: formattedCourses,
+            totalRegisteredCreditHours: totalRegisteredCreditHours,
+            weeklyTimetable: weeklyTimetable
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to retrieve schedule",
+            error: error.message
+        });
+    }
+};
+
+const getAlternativeGroups = async (req, res) => {
+    try {
+        const { studentId } = req.params;
+
+        const student = await Student.findOne({ studentId });
+
+        if (!student) {
+            return res.status(404).json({
+                message: "Student not found"
+            });
+        }
+
+        // Requirement 34 applies only to normal students
+        if (student.studentType !== "normal") {
+            return res.status(403).json({
+                message: "Alternative groups are only available for normal students"
+            });
+        }
+
+        const activeTerm = await AcademicTerm.findOne({
+            isActive: true
+        });
+
+        if (!activeTerm) {
+            return res.status(404).json({
+                message: "No active academic term found"
+            });
+        }
+
+        const schedule = await Schedule.findOne({
+            student: student._id,
+            term: activeTerm._id
+        }).populate("courses.course", "code name creditHours");
+
+        if (!schedule) {
+            return res.status(404).json({
+                message: "Schedule not found"
+            });
+        }
+
+        if (schedule.status !== "Processed") {
+            return res.status(403).json({
+                message: "Schedule is not processed yet"
+            });
+        }
+
+        // Get the student's registered course codes
+        const registeredCodes = schedule.courses
+            .map(item => item.course?.code)
+            .filter(Boolean)
+            .sort();
+
+        if (registeredCodes.length !== schedule.courses.length) {
+            throw new Error("Schedule contains an invalid course reference");
+        }
+
+        // Find published standard-group templates
+        const templates = await ScheduleTemplate.find({
+            term: activeTerm._id,
+            major: student.major,
+            semester: student.currentSemester,
+            isPublished: true
+        }).populate({
+            path: "courses.courseOffering",
+            populate: {
+                path: "course",
+                select: "code name creditHours"
+            }
+        });
+
+        const alternativeGroups = [];
+
+        for (const template of templates) {
+
+            // Exclude the student's current group
+            if (
+                String(template._id) === String(schedule.standardGroup) ||
+                template.studyGroup === `G${student.studyGroup}`
+            ) {
+                continue;
+            }
+
+            // Get course codes in the alternative group
+            const templateCodes = template.courses
+                .map(item => item.courseOffering?.course?.code)
+                .filter(Boolean)
+                .sort();
+
+            // Course sets must match exactly
+            if (
+                templateCodes.length !== template.courses.length ||
+                templateCodes.length !== registeredCodes.length ||
+                !templateCodes.every(
+                    (code, index) => code === registeredCodes[index]
+                )
+            ) {
+                continue;
+            }
+
+            // Reuse our existing schedule formatting functions
+            const formattedCourses = formatScheduleCourses({
+                courses: template.courses.map(item => ({
+                    course: item.courseOffering.course,
+                    offering: item.courseOffering,
+                    selectedSlots: item.selectedSlots
+                }))
+            });
+
+            const weeklyTimetable = buildWeeklyTimetable(formattedCourses);
+
+            alternativeGroups.push({
+                group: template.studyGroup,
+                courses: formattedCourses,
+                weeklyTimetable
+            });
+        }
+
+        return res.status(200).json({
+            message: "Alternative groups retrieved successfully",
+            studentId: student.studentId,
+            alternativeGroups
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to retrieve alternative groups",
+            error: error.message
+        });
+    }
+};
+const downloadProcessedSchedule = async (req, res) => {
+    try {
+        const { studentId } = req.params;
+
+        const student = await Student.findOne({ studentId });
+
+        if (!student) {
+            return res.status(404).json({
+                message: "Student not found"
+            });
+        }
+
+        const activeTerm = await AcademicTerm.findOne({
+            isActive: true
+        });
+
+        if (!activeTerm) {
+            return res.status(404).json({
+                message: "No active academic term found"
+            });
+        }
+
+        const schedule = await Schedule.findOne({
+            student: student._id,
+            term: activeTerm._id
+        })
+            .populate("courses.course", "code name creditHours")
+            .populate("courses.offering");
+
+        if (!schedule) {
+            return res.status(404).json({
+                message: "Schedule not found"
+            });
+        }
+
+        // Only processed schedules can be downloaded
+        if (schedule.status !== "Processed") {
+            return res.status(403).json({
+                message: "Only processed schedules can be downloaded"
+            });
+        }
+
+        const courses = formatScheduleCourses(schedule);
+        const weeklyTimetable = buildWeeklyTimetable(courses);
+
+        const totalCreditHours = courses.reduce(
+            (total, course) => total + Number(course.creditHours ?? 0),
+            0
+        );
+
+        // Create the PDF
+        const doc = new PDFDocument({
+            size: "A4",
+            margin: 50
+        });
+
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="schedule-${student.studentId}.pdf"`
+        );
+
+        doc.pipe(res);
+
+        // PDF heading
+        doc.fontSize(20).text("Student Schedule", {
+            align: "center"
+        });
+
+        doc.moveDown();
+
+        doc.fontSize(12)
+            .text(`Student ID: ${student.studentId}`)
+            .text(`Term: ${activeTerm.season} ${activeTerm.academicYear}`)
+            .text(`Status: ${schedule.status}`)
+            .text(`Total Registered Credit Hours: ${totalCreditHours}`);
+
+        doc.moveDown();
+
+        // Registered courses
+        doc.fontSize(16).text("Registered Courses");
+        doc.moveDown(0.5);
+
+        for (const course of courses) {
+            doc.fontSize(11).text(
+                `${course.courseCode} - ${course.courseName} (${course.creditHours} CH)`
+            );
+        }
+
+        doc.moveDown();
+
+        // Weekly timetable
+        doc.fontSize(16).text("Weekly Timetable");
+        doc.moveDown(0.5);
+
+        for (const day of weeklyTimetable) {
+            doc.fontSize(13).text(day.day, {
+                underline: true
+            });
+
+            for (const session of day.sessions) {
+                doc.fontSize(10).text(
+                    `${session.startTime} - ${session.endTime} | ` +
+                    `${session.courseCode} | ${session.type} | ` +
+                    `Group ${session.groupNumber} | Room ${session.room}`
+                );
+            }
+
+            doc.moveDown();
+        }
+
+        doc.end();
+
+    } catch (error) {
+        console.error(error);
+
+        if (res.headersSent) {
+            return res.end();
+        }
+
+        return res.status(500).json({
+            message: "Failed to generate schedule PDF",
+            error: error.message
+        });
+    }
+};
+module.exports = {
+    getStudentSchedule,
+    getAlternativeGroups,
+    downloadProcessedSchedule
+};

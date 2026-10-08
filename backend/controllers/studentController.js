@@ -5,10 +5,13 @@ const Schedule = require("../models/Schedule");
 const CourseOffering = require("../models/CourseOffering");
 const AcademicRecord = require("../models/AcademicRecord");
 const MandatoryRemovalRequest = require("../models/MandatoryRemovalRequest");
+const { calculate } = require("../services/studentWorkflow");
 
+// Requirements 6 and 7: list and search students.
 const getStudents = async (req, res) => {
     try {
         const {
+            search,
             studentType,
             assignedAdvisor,
             major,
@@ -20,6 +23,7 @@ const getStudents = async (req, res) => {
         } = req.query;
 
         const filter = {};
+        const userFilter = {};
 
         if (studentType) {
             filter.studentType = studentType;
@@ -36,9 +40,10 @@ const getStudents = async (req, res) => {
         if (currentSemester) {
             const semester = Number(currentSemester);
 
-            if (Number.isNaN(semester)) {
+            if (!Number.isInteger(semester) || semester < 1) {
                 return res.status(400).json({
-                    message: "currentSemester must be a number"
+                    message:
+                        "currentSemester must be a positive integer"
                 });
             }
 
@@ -49,28 +54,64 @@ const getStudents = async (req, res) => {
             filter.academicStanding = academicStanding;
         }
 
-        if (workflowStatus) {
-            filter.workflowStatus = workflowStatus;
-        }
-
-        if (blockingStep) {
-            filter.blockingStep = blockingStep;
-        }
-
-        // Account status is stored in User.js
         if (enrollmentStatus) {
-            const users = await User.find({
-                enrollmentStatus: enrollmentStatus
+            userFilter.enrollmentStatus = enrollmentStatus;
+        }
+
+        if (
+            search !== undefined &&
+            (typeof search !== "string" || search.length > 200)
+        ) {
+            return res.status(400).json({
+                message:
+                    "search must be text of at most 200 characters"
+            });
+        }
+
+        const searchText = search ? search.trim() : "";
+
+        if (searchText) {
+            const escapedSearch = searchText.replace(
+                /[.*+?^${}()|[\]\\]/g,
+                "\\$&"
+            );
+
+            const pattern = new RegExp(escapedSearch, "i");
+
+            const matchingUsers = await User.find({
+                ...userFilter,
+                $or: [
+                    { fullName: pattern },
+                    { email: pattern }
+                ]
             }).select("_id");
 
-            const userIds = users.map(user => user._id);
+            filter.$or = [
+                { studentId: pattern },
+                {
+                    user: {
+                        $in: matchingUsers.map(user => user._id)
+                    }
+                }
+            ];
+        }
+
+        if (enrollmentStatus) {
+            const matchingUsers = await User.find(
+                userFilter
+            ).select("_id");
 
             filter.user = {
-                $in: userIds
+                $in: matchingUsers.map(user => user._id)
             };
         }
 
         const students = await Student.find(filter)
+            .select(
+                "user studentId studentType major currentSemester " +
+                "assignedAdvisor academicStanding workflowStatus " +
+                "blockingStep workflowLastUpdated createdAt"
+            )
             .populate(
                 "user",
                 "fullName email role enrollmentStatus"
@@ -78,20 +119,36 @@ const getStudents = async (req, res) => {
             .populate(
                 "assignedAdvisor",
                 "fullName email"
-            );
+            )
+            .sort({ studentId: 1 });
 
-        res.status(200).json({
-            count: students.length,
-            students: students
+        // Derive current-term status from workflow records.
+        const calculatedStudents = await calculate(students);
+
+        // Apply workflow filters to calculated values.
+        const results = calculatedStudents.filter(student =>
+            (!workflowStatus ||
+                student.workflowStatus === workflowStatus) &&
+            (!blockingStep ||
+                student.blockingStep === blockingStep)
+        );
+
+        return res.status(200).json({
+            count: results.length,
+            students: results
         });
-
     } catch (error) {
-        res.status(500).json({
-            message: "Failed to retrieve students",
-            error: error.message
+        console.error("Failed to retrieve students:", error);
+
+        return res.status(error.status || 500).json({
+            message: error.status
+                ? error.message
+                : "Failed to retrieve students"
         });
     }
 };
+
+// Existing standard-schedule assignment feature.
 const assignStandardScheduleGroup = async (req, res) => {
     try {
         const { studentId } = req.params;
@@ -99,11 +156,11 @@ const assignStandardScheduleGroup = async (req, res) => {
 
         if (!term || !studyGroup || !coordinatorId) {
             return res.status(400).json({
-                message: "term, studyGroup and coordinatorId are required"
+                message:
+                    "term, studyGroup and coordinatorId are required"
             });
         }
 
-        // Find the student
         const student = await Student.findById(studentId);
 
         if (!student) {
@@ -112,14 +169,13 @@ const assignStandardScheduleGroup = async (req, res) => {
             });
         }
 
-        // Requirement 30 only applies to normal students
         if (student.studentType !== "normal") {
             return res.status(400).json({
-                message: "Only normal students can be assigned to a standard schedule group"
+                message:
+                    "Only normal students can be assigned to a standard schedule group"
             });
         }
 
-        // Make sure the user performing the action is a coordinator
         const coordinator = await User.findById(coordinatorId);
 
         if (!coordinator || coordinator.role !== "coordinator") {
@@ -136,12 +192,10 @@ const assignStandardScheduleGroup = async (req, res) => {
             });
         }
 
-        // Student stores 2, while ScheduleTemplate stores "G2"
         const templateGroup = `G${groupNumber}`;
 
-        // Find the PUBLISHED template matching this student
         const template = await ScheduleTemplate.findOne({
-            term: term,
+            term,
             major: student.major,
             semester: student.currentSemester,
             studyGroup: templateGroup,
@@ -150,11 +204,11 @@ const assignStandardScheduleGroup = async (req, res) => {
 
         if (!template) {
             return res.status(404).json({
-                message: "No published schedule template found for this student and study group"
+                message:
+                    "No published schedule template found for this student and study group"
             });
         }
 
-        // Convert template courses into actual Schedule courses
         const scheduleCourses = [];
 
         for (const templateCourse of template.courses) {
@@ -164,7 +218,8 @@ const assignStandardScheduleGroup = async (req, res) => {
 
             if (!offering) {
                 return res.status(404).json({
-                    message: "A course offering in the template no longer exists"
+                    message:
+                        "A course offering in the template no longer exists"
                 });
             }
 
@@ -177,15 +232,14 @@ const assignStandardScheduleGroup = async (req, res) => {
             });
         }
 
-        // Create the schedule, or replace it if the student is being reassigned
         const schedule = await Schedule.findOneAndUpdate(
             {
                 student: student._id,
-                term: term
+                term
             },
             {
                 student: student._id,
-                term: term,
+                term,
                 scheduleType: "standard",
                 standardGroup: template._id,
                 courses: scheduleCourses,
@@ -201,7 +255,6 @@ const assignStandardScheduleGroup = async (req, res) => {
             }
         );
 
-        // Assign/reassign the student's group
         student.studyGroup = groupNumber;
         student.workflowStatus = "Schedule Assigned";
         student.blockingStep = null;
@@ -210,11 +263,11 @@ const assignStandardScheduleGroup = async (req, res) => {
         await student.save();
 
         return res.status(200).json({
-            message: "Student assigned to standard schedule group successfully",
-            student: student,
-            schedule: schedule
+            message:
+                "Student assigned to standard schedule group successfully",
+            student,
+            schedule
         });
-
     } catch (error) {
         console.error(error);
 
@@ -225,6 +278,7 @@ const assignStandardScheduleGroup = async (req, res) => {
     }
 };
 
+// Existing mandatory-course candidate feature.
 const getMandatoryCourseCandidates = async (req, res) => {
     try {
         const { studentId } = req.params;
@@ -239,41 +293,45 @@ const getMandatoryCourseCandidates = async (req, res) => {
 
         if (student.studentType !== "advising") {
             return res.status(400).json({
-                message: "Mandatory course candidates are only available for advising students"
+                message:
+                    "Mandatory course candidates are only available for advising students"
             });
         }
 
-        // Retrieve failed and unattended courses
         const records = await AcademicRecord.find({
             student: student._id,
             status: { $in: ["failed", "unattended"] }
         }).populate("course", "code name creditHours");
 
-        // Retrieve approved mandatory course removals
-        const approvedRemovals = await MandatoryRemovalRequest.find({
-            student: student._id,
-            status: "Approved"
-        }).select("course");
+        const approvedRemovals =
+            await MandatoryRemovalRequest.find({
+                student: student._id,
+                status: "Approved"
+            }).select("course");
 
         const removedCourseIds = new Set(
-            approvedRemovals.map(request => String(request.course))
+            approvedRemovals.map(request =>
+                String(request.course)
+            )
         );
 
-        // Exclude courses the student has already passed
         const completedRecords = await AcademicRecord.find({
             student: student._id,
             status: "completed"
         }).select("course");
 
         const completedCourseIds = new Set(
-            completedRecords.map(record => String(record.course))
+            completedRecords.map(record =>
+                String(record.course)
+            )
         );
 
-        // Avoid duplicate courses
         const candidates = new Map();
 
         for (const record of records) {
-            if (!record.course) continue;
+            if (!record.course) {
+                continue;
+            }
 
             const courseId = String(record.course._id);
 
@@ -297,18 +355,21 @@ const getMandatoryCourseCandidates = async (req, res) => {
 
             const candidate = candidates.get(courseId);
 
-            if (!candidate.academicStatuses.includes(record.status)) {
+            if (
+                !candidate.academicStatuses.includes(record.status)
+            ) {
                 candidate.academicStatuses.push(record.status);
             }
         }
 
         return res.status(200).json({
-            message: "Mandatory course candidates retrieved successfully",
+            message:
+                "Mandatory course candidates retrieved successfully",
             studentId: student.studentId,
             count: candidates.size,
-            mandatoryCourseCandidates: Array.from(candidates.values())
+            mandatoryCourseCandidates:
+                Array.from(candidates.values())
         });
-
     } catch (error) {
         if (error.name === "CastError") {
             return res.status(400).json({

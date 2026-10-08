@@ -14,7 +14,10 @@ const studentSchema = new mongoose.Schema(
             required: true,
             unique: true,
             trim: true,
-            match: [/^\d{2}-\d{5}$/, "Student ID must match format XX-XXXXX"]
+            match: [
+                /^\d{2}-\d{5}$/,
+                "Student ID must match format XX-XXXXX"
+            ]
         },
 
         studentType: {
@@ -75,10 +78,12 @@ const studentSchema = new mongoose.Schema(
                     ref: "User",
                     required: true
                 },
+
                 assignedAt: {
                     type: Date,
                     default: Date.now
                 },
+
                 unassignedAt: {
                     type: Date,
                     default: null
@@ -115,6 +120,7 @@ const studentSchema = new mongoose.Schema(
             type: String,
             enum: [
                 // Normal student
+                "Awaiting Schedule Assignment",
                 "Schedule Assigned",
                 "Swap Request Open",
                 "Swap Completed",
@@ -151,4 +157,7 @@ const studentSchema = new mongoose.Schema(
     }
 );
 
-module.exports = mongoose.model("Student", studentSchema);
+module.exports = mongoose.model(
+    "Student",
+    studentSchema
+);

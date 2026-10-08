@@ -9,6 +9,7 @@ const termRoutes = require("./routes/termRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 
+const studentScheduleRoutes = require("./routes/studentScheduleRoutes");
 const courseImportRoutes = require("./routes/courseImportRoutes");
 
 dotenv.config({
@@ -20,6 +21,7 @@ connectDB();
 const app = express();
 
 app.use(express.json());
+app.use("/api/student-schedules", studentScheduleRoutes);
 app.use("/api/course-offerings", courseOfferingRoutes);
 
 app.use( "/api/course-offerings", offeringManagementRoutes);

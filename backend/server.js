@@ -8,9 +8,8 @@ const courseOfferingRoutes = require("./routes/courseOfferingRoutes");
 const termRoutes = require("./routes/termRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const studentRoutes = require("./routes/studentRoutes");
-
 const courseImportRoutes = require("./routes/courseImportRoutes");
-
+const schedulingPreferenceRoutes = require("./routes/schedulingPreferenceRoutes");
 dotenv.config({
     path: path.join(__dirname, ".env")
 });
@@ -35,7 +34,7 @@ app.get("/", function (req, res) {
 });
 
 app.use("/api/students", studentRoutes);
-
+app.use("/api/students", schedulingPreferenceRoutes);
 const PORT = process.env.PORT || 5000;
 
 

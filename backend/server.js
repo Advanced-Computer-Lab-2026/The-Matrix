@@ -9,6 +9,7 @@ const termRoutes = require("./routes/termRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const passwordResetRoutes = require("./routes/passwordResetRoutes");
+const authRoutes = require("./routes/authRoutes");
 const studentScheduleRoutes = require("./routes/studentScheduleRoutes");
 const courseImportRoutes = require("./routes/courseImportRoutes");
 
@@ -23,7 +24,7 @@ const app = express();
 app.use(express.json());
 app.use("/api/student-schedules", studentScheduleRoutes);
 app.use("/api/course-offerings", courseOfferingRoutes);
-
+app.use("/api/profile", require("./routes/profileRoutes"));
 app.use( "/api/course-offerings", offeringManagementRoutes);
 
 app.use("/api/terms", termRoutes);
@@ -31,6 +32,7 @@ app.use("/api/terms", termRoutes);
 app.use("/api/courses", courseRoutes);
 app.use("/api/schedule-templates", scheduleTemplateRoutes);
 app.use("/api/courses/import", courseImportRoutes);
+app.use("/api/auth", authRoutes);
 app.use("/api/auth", passwordResetRoutes);
 
 app.get("/", function (req, res) {

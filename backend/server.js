@@ -17,6 +17,7 @@ app.use(express.json());
 // Routes
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/advisors', require('./routes/advisorRoutes'));
+app.use('/api/students', require('./routes/academicRoutes')); // Area 9
 
 app.get("/", function (req, res) {
     res.send("The Matrix API is running");

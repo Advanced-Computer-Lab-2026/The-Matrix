@@ -1,142 +1,127 @@
 const users = [
-    // ========================================
-    // ADMINISTRATOR
-    // ========================================
     {
-        fullName: "Omar El Sherif",
-        email: "omar.elsherif@guc.edu.eg",
-        password: "Password123!",
-        role: "administrator",
-        enrollmentStatus: "active"
-    },
-
-    // ========================================
-    // COORDINATOR
-    // ========================================
-    {
-        fullName: "Mariam Abdelrahman",
-        email: "mariam.abdelrahman@guc.edu.eg",
-        password: "Password123!",
-        role: "coordinator",
-        enrollmentStatus: "active"
-    },
-
-    // ========================================
-    // 5 ADVISORS
-    // ========================================
-    {
-        fullName: "Ahmed Hassan",
-        email: "ahmed.hassan@guc.edu.eg",
-        password: "Password123!",
-        role: "advisor",
-        enrollmentStatus: "active",
-        isInAdvisingSystem: true
+        "fullName": "Omar El Sherif",
+        "email": "omar.elsherif@guc.edu.eg",
+        "password": "Password123!",
+        "role": "administrator",
+        "enrollmentStatus": "active"
     },
     {
-        fullName: "Nour El Din Mahmoud",
-        email: "nour.mahmoud@guc.edu.eg",
-        password: "Password123!",
-        role: "advisor",
-        enrollmentStatus: "active",
-        isInAdvisingSystem: true
+        "fullName": "Noha Hamid",
+        "email": "noha.hamid@guc.edu.eg",
+        "password": "Password123!",
+        "role": "coordinator",
+        "enrollmentStatus": "active"
     },
     {
-        fullName: "Sara Mohamed",
-        email: "sara.mohamed@guc.edu.eg",
-        password: "Password123!",
-        role: "advisor",
-        enrollmentStatus: "active",
-        isInAdvisingSystem: true
+        "fullName": "Ahmed Hassan",
+        "email": "ahmed.hassan@guc.edu.eg",
+        "password": "Password123!",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
     },
     {
-        fullName: "Karim Adel",
-        email: "karim.adel@guc.edu.eg",
-        password: "Password123!",
-        role: "advisor",
-        enrollmentStatus: "active",
-        isInAdvisingSystem: true
+        "fullName": "Nour El Din Mahmoud",
+        "email": "nour.mahmoud@guc.edu.eg",
+        "password": "Password123!",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
     },
     {
-        fullName: "Yasmine Khaled",
-        email: "yasmine.khaled@guc.edu.eg",
-        password: "Password123!",
-        role: "advisor",
-        enrollmentStatus: "active",
-        isInAdvisingSystem: true
-    },
-
-    // ========================================
-    // 10 ADVISING STUDENTS
-    // ========================================
-    {
-        fullName: "Youssef Ahmed",
-        email: "youssef.ahmed@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "active"
+        "fullName": "Sara Mohamed",
+        "email": "sara.mohamed@guc.edu.eg",
+        "password": "Password123!",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
     },
     {
-        fullName: "Laila Mostafa",
-        email: "laila.mostafa@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "active"
+        "fullName": "Karim Adel",
+        "email": "karim.adel@guc.edu.eg",
+        "password": "Password123!",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
     },
     {
-        fullName: "Omar Tarek",
-        email: "omar.tarek@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "active"
+        "fullName": "Yasmine Khaled",
+        "email": "yasmine.khaled@guc.edu.eg",
+        "password": "Password123!",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
     },
     {
-        fullName: "Farah Hossam",
-        email: "farah.hossam@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "active"
+        "fullName": "Fares Abdelgawad",
+        "email": "fares.abdelgawad@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "advising_student",
+        "enrollmentStatus": "active"
     },
     {
-        fullName: "Adam Sherif",
-        email: "adam.sherif@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "active"
+        "fullName": "Hana Abdelhalim",
+        "email": "hana.abdelhalim@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "advising_student",
+        "enrollmentStatus": "active"
     },
     {
-        fullName: "Malak Amr",
-        email: "malak.amr@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "active"
+        "fullName": "Abdullah Reda",
+        "email": "abdullah.reda@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "advising_student",
+        "enrollmentStatus": "active"
     },
     {
-        fullName: "Ziad Wael",
-        email: "ziad.wael@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "active"
+        "fullName": "Amr Obaia",
+        "email": "amr.obaia@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "advising_student",
+        "enrollmentStatus": "active"
     },
     {
-        fullName: "Hana Mostafa",
-        email: "hana.mostafa@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "active"
+        "fullName": "Eman Abdelbary",
+        "email": "eman.abdelbary@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "advising_student",
+        "enrollmentStatus": "active"
     },
     {
-        fullName: "Mohamed Sameh",
-        email: "mohamed.sameh@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "inactive"
+        "fullName": "Merna Sabra",
+        "email": "merna.sabra@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "normal_student",
+        "enrollmentStatus": "active"
     },
     {
-        fullName: "Salma Anwar",
-        email: "salma.anwar@student.guc.edu.eg",
-        password: "Password123!",
-        role: "advising_student",
-        enrollmentStatus: "active"
+        "fullName": "Salma Mohamed Anwar",
+        "email": "salma.anwarmohamed@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "normal_student",
+        "enrollmentStatus": "active"
+    },
+    {
+        "fullName": "Jana Alsayed",
+        "email": "jana.alsayed@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "normal_student",
+        "enrollmentStatus": "active"
+    },
+    {
+        "fullName": "Fatema Hossam",
+        "email": "fatma.hammouda@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "normal_student",
+        "enrollmentStatus": "inactive"
+    },
+    {
+        "fullName": "Abdelrahman Aiad",
+        "email": "abdelrahman.aiad@student.guc.edu.eg",
+        "password": "Password123!",
+        "role": "normal_student",
+        "enrollmentStatus": "active"
     }
 ];
 

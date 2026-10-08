@@ -4,10 +4,16 @@ const router = express.Router();
 
 const {
     getStudents,
-    assignStandardScheduleGroup
+    assignStandardScheduleGroup,
+    getMandatoryCourseCandidates
 } = require("../controllers/studentController");
 
 router.get("/", getStudents);
+
+router.get(
+    "/:studentId/mandatory-course-candidates",
+    getMandatoryCourseCandidates
+);
 
 router.patch(
     "/:studentId/standard-group",

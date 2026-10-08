@@ -3,6 +3,8 @@ const User = require("../models/User");
 const ScheduleTemplate = require("../models/ScheduleTemplate");
 const Schedule = require("../models/Schedule");
 const CourseOffering = require("../models/CourseOffering");
+const AcademicRecord = require("../models/AcademicRecord");
+const MandatoryRemovalRequest = require("../models/MandatoryRemovalRequest");
 
 const getStudents = async (req, res) => {
     try {
@@ -222,7 +224,107 @@ const assignStandardScheduleGroup = async (req, res) => {
         });
     }
 };
+
+const getMandatoryCourseCandidates = async (req, res) => {
+    try {
+        const { studentId } = req.params;
+
+        const student = await Student.findById(studentId);
+
+        if (!student) {
+            return res.status(404).json({
+                message: "Student not found"
+            });
+        }
+
+        if (student.studentType !== "advising") {
+            return res.status(400).json({
+                message: "Mandatory course candidates are only available for advising students"
+            });
+        }
+
+        // Retrieve failed and unattended courses
+        const records = await AcademicRecord.find({
+            student: student._id,
+            status: { $in: ["failed", "unattended"] }
+        }).populate("course", "code name creditHours");
+
+        // Retrieve approved mandatory course removals
+        const approvedRemovals = await MandatoryRemovalRequest.find({
+            student: student._id,
+            status: "Approved"
+        }).select("course");
+
+        const removedCourseIds = new Set(
+            approvedRemovals.map(request => String(request.course))
+        );
+
+        // Exclude courses the student has already passed
+        const completedRecords = await AcademicRecord.find({
+            student: student._id,
+            status: "completed"
+        }).select("course");
+
+        const completedCourseIds = new Set(
+            completedRecords.map(record => String(record.course))
+        );
+
+        // Avoid duplicate courses
+        const candidates = new Map();
+
+        for (const record of records) {
+            if (!record.course) continue;
+
+            const courseId = String(record.course._id);
+
+            if (
+                removedCourseIds.has(courseId) ||
+                completedCourseIds.has(courseId)
+            ) {
+                continue;
+            }
+
+            if (!candidates.has(courseId)) {
+                candidates.set(courseId, {
+                    courseId,
+                    courseCode: record.course.code,
+                    courseName: record.course.name,
+                    creditHours: record.course.creditHours,
+                    academicStatuses: [],
+                    mandatory: true
+                });
+            }
+
+            const candidate = candidates.get(courseId);
+
+            if (!candidate.academicStatuses.includes(record.status)) {
+                candidate.academicStatuses.push(record.status);
+            }
+        }
+
+        return res.status(200).json({
+            message: "Mandatory course candidates retrieved successfully",
+            studentId: student.studentId,
+            count: candidates.size,
+            mandatoryCourseCandidates: Array.from(candidates.values())
+        });
+
+    } catch (error) {
+        if (error.name === "CastError") {
+            return res.status(400).json({
+                message: "Invalid student ID"
+            });
+        }
+
+        return res.status(500).json({
+            message: "Failed to retrieve mandatory course candidates",
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     getStudents,
-    assignStandardScheduleGroup
+    assignStandardScheduleGroup,
+    getMandatoryCourseCandidates
 };

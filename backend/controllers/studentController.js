@@ -1,5 +1,8 @@
 const Student = require("../models/Student");
 const User = require("../models/User");
+const ScheduleTemplate = require("../models/ScheduleTemplate");
+const Schedule = require("../models/Schedule");
+const CourseOffering = require("../models/CourseOffering");
 
 const getStudents = async (req, res) => {
     try {
@@ -87,7 +90,139 @@ const getStudents = async (req, res) => {
         });
     }
 };
+const assignStandardScheduleGroup = async (req, res) => {
+    try {
+        const { studentId } = req.params;
+        const { term, studyGroup, coordinatorId } = req.body;
 
+        if (!term || !studyGroup || !coordinatorId) {
+            return res.status(400).json({
+                message: "term, studyGroup and coordinatorId are required"
+            });
+        }
+
+        // Find the student
+        const student = await Student.findById(studentId);
+
+        if (!student) {
+            return res.status(404).json({
+                message: "Student not found"
+            });
+        }
+
+        // Requirement 30 only applies to normal students
+        if (student.studentType !== "normal") {
+            return res.status(400).json({
+                message: "Only normal students can be assigned to a standard schedule group"
+            });
+        }
+
+        // Make sure the user performing the action is a coordinator
+        const coordinator = await User.findById(coordinatorId);
+
+        if (!coordinator || coordinator.role !== "coordinator") {
+            return res.status(403).json({
+                message: "A valid coordinator is required"
+            });
+        }
+
+        const groupNumber = Number(studyGroup);
+
+        if (!Number.isInteger(groupNumber) || groupNumber < 1) {
+            return res.status(400).json({
+                message: "studyGroup must be a positive number"
+            });
+        }
+
+        // Student stores 2, while ScheduleTemplate stores "G2"
+        const templateGroup = `G${groupNumber}`;
+
+        // Find the PUBLISHED template matching this student
+        const template = await ScheduleTemplate.findOne({
+            term: term,
+            major: student.major,
+            semester: student.currentSemester,
+            studyGroup: templateGroup,
+            isPublished: true
+        });
+
+        if (!template) {
+            return res.status(404).json({
+                message: "No published schedule template found for this student and study group"
+            });
+        }
+
+        // Convert template courses into actual Schedule courses
+        const scheduleCourses = [];
+
+        for (const templateCourse of template.courses) {
+            const offering = await CourseOffering.findById(
+                templateCourse.courseOffering
+            );
+
+            if (!offering) {
+                return res.status(404).json({
+                    message: "A course offering in the template no longer exists"
+                });
+            }
+
+            scheduleCourses.push({
+                course: offering.course,
+                offering: offering._id,
+                selectedSlots: templateCourse.selectedSlots,
+                mandatory: false,
+                extraHours: false
+            });
+        }
+
+        // Create the schedule, or replace it if the student is being reassigned
+        const schedule = await Schedule.findOneAndUpdate(
+            {
+                student: student._id,
+                term: term
+            },
+            {
+                student: student._id,
+                term: term,
+                scheduleType: "standard",
+                standardGroup: template._id,
+                courses: scheduleCourses,
+                status: "Processed",
+                createdBy: coordinator._id,
+                processedAt: new Date()
+            },
+            {
+                new: true,
+                upsert: true,
+                runValidators: true,
+                setDefaultsOnInsert: true
+            }
+        );
+
+        // Assign/reassign the student's group
+        student.studyGroup = groupNumber;
+        student.workflowStatus = "Schedule Assigned";
+        student.blockingStep = null;
+        student.workflowLastUpdated = new Date();
+
+        await student.save();
+
+        return res.status(200).json({
+            message: "Student assigned to standard schedule group successfully",
+            student: student,
+            schedule: schedule
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        return res.status(500).json({
+            message: "Failed to assign standard schedule group",
+            error: error.message
+        });
+    }
+};
 module.exports = {
-    getStudents
+    getStudents,
+    assignStandardScheduleGroup
 };

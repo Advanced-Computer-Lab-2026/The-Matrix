@@ -5,6 +5,11 @@ const Schedule = require("../models/Schedule");
 const CourseOffering = require("../models/CourseOffering");
 const AcademicRecord = require("../models/AcademicRecord");
 const MandatoryRemovalRequest = require("../models/MandatoryRemovalRequest");
+const Course = require("../models/Course");
+const mongoose = require("mongoose");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const SlotChangeRequest = require("../models/SlotChangeRequest");
+const ExitExamRequest = require("../models/ExitExamRequest");
 
 const getStudents = async (req, res) => {
     try {
@@ -16,9 +21,12 @@ const getStudents = async (req, res) => {
             academicStanding,
             workflowStatus,
             blockingStep,
-            enrollmentStatus
-        } = req.query;
-
+            enrollmentStatus,
+            search,
+            advisingReason,
+            scheduleStatus,
+            pendingRequestType
+            } = req.query;
         const filter = {};
 
         if (studentType) {
@@ -32,6 +40,84 @@ const getStudents = async (req, res) => {
         if (major) {
             filter.major = major;
         }
+        // Requirement 52: Filter by advising reason
+        if (advisingReason) {
+            filter.advisingReasons = advisingReason;
+        }
+        // Requirement 52: Filter by schedule status
+        if (scheduleStatus) {
+            const validStatuses = [
+             "Draft",
+            "Ready for Student Review",
+            "Processed"
+        ];
+
+        if (!validStatuses.includes(scheduleStatus)) {
+            return res.status(400).json({
+            message: "Invalid schedule status"
+         });
+        }  
+
+    const schedules = await Schedule.find({
+        status: scheduleStatus,
+        scheduleType: "advising"
+    }).select("student");
+
+    const studentIds = schedules.map(schedule => schedule.student);
+
+    filter._id = {
+        $in: studentIds
+    };
+}
+    
+// Requirement 52: Filter by pending request type
+if (pendingRequestType) {
+    const requestModels = {
+        mandatory_removal: {
+            model: MandatoryRemovalRequest,
+            statusField: "status"
+        },
+        extra_hours: {
+            model: ExtraHoursRequest,
+            statusField: "requestStatus"
+        },
+        slot_change: {
+            model: SlotChangeRequest,
+            statusField: "status"
+        },
+        exit_exam: {
+            model: ExitExamRequest,
+            statusField: "status"
+        }
+    };
+
+    const selectedRequest = requestModels[pendingRequestType];
+
+    if (!selectedRequest) {
+        return res.status(400).json({
+            message: "Invalid pending request type"
+        });
+    }
+
+    const pendingRequests = await selectedRequest.model.find({
+        [selectedRequest.statusField]: "Pending"
+    }).select("student");
+
+    const studentIds = pendingRequests.map(request => request.student);
+
+    // Intersect with any existing student ID filter,
+    // including the schedule status filter.
+    if (filter._id?.$in) {
+        const allowedIds = new Set(studentIds.map(String));
+
+        filter._id.$in = filter._id.$in.filter(id =>
+            allowedIds.has(String(id))
+        );
+    } else {
+        filter._id = { $in: studentIds };
+    }
+}
+
 
         if (currentSemester) {
             const semester = Number(currentSemester);
@@ -69,7 +155,35 @@ const getStudents = async (req, res) => {
                 $in: userIds
             };
         }
+        // Advisors may only retrieve advising students
+        if (req.user.role === "advisor") {
+            filter.studentType = "advising";
+        }
 
+        // Requirement 51: Search advising students
+        if (typeof search === "string" && search.trim()) {
+            const searchText = search.trim();
+
+        // Escape special regex characters
+            const escapedSearch = searchText.replace(
+             /[.*+?^${}()|[\]\\]/g,
+            "\\$&"
+            );
+
+        // Search student names and emails in User collection
+         const matchingUsers = await User.find({
+            $or: [
+            { fullName: { $regex: escapedSearch, $options: "i" } },
+            { email: { $regex: escapedSearch, $options: "i" } }
+            ]
+        }).select("_id");
+
+        // Search by student ID, name, or email
+        filter.$or = [
+        { studentId: { $regex: escapedSearch, $options: "i" } },
+        { user: { $in: matchingUsers.map(user => user._id) } }
+        ];
+    }
         const students = await Student.find(filter)
             .populate(
                 "user",
@@ -322,9 +436,42 @@ const getMandatoryCourseCandidates = async (req, res) => {
         });
     }
 };
+    
+const getStudentById = async (req, res) => {
+    try {
+        const { studentId } = req.params;
+
+        if (!mongoose.isValidObjectId(studentId)) {
+            return res.status(400).json({
+                message: "Invalid student ID"
+            });
+        }
+
+        const student = await Student.findById(studentId)
+            .populate("user", "fullName email role enrollmentStatus")
+            .populate("assignedAdvisor", "fullName email");
+
+        if (!student || student.studentType !== "advising") {
+            return res.status(404).json({
+                message: "Advising student not found"
+            });
+        }
+
+        return res.status(200).json({
+            student
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to retrieve student details"
+        });
+    }
+};
+
 
 module.exports = {
     getStudents,
+    getStudentById,
     assignStandardScheduleGroup,
     getMandatoryCourseCandidates
 };

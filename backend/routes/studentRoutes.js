@@ -1,11 +1,9 @@
+
 const express = require("express");
 
 const router = express.Router();
 
-const {
-    protect,
-    authorize
-} = require("../middleware/auth");
+const { protect, authorize } = require("../middleware/auth");
 
 const {
     getStudents,
@@ -17,17 +15,21 @@ const {
 router.get(
     "/",
     protect,
-    authorize("coordinator", "administrator"),
+    authorize("advisor", "coordinator", "administrator"),
     getStudents
 );
 
 router.get(
     "/:studentId/mandatory-course-candidates",
+    protect,
+    authorize("advisor", "coordinator"),
     getMandatoryCourseCandidates
 );
 
 router.patch(
     "/:studentId/standard-group",
+    protect,
+    authorize("coordinator"),
     assignStandardScheduleGroup
 );
 

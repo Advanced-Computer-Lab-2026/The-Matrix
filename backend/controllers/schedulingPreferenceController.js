@@ -77,6 +77,13 @@ const submitSchedulingPreferences = async (req, res) => {
             });
         }
 
+        // Ensure the logged-in student owns this student record
+        if (String(student.user) !== String(req.user._id)) {
+            return res.status(403).json({
+                message: "You can only submit your own scheduling preferences"
+            });
+        }
+
         // Only advising students can submit preferences
         if (student.studentType !== "advising") {
             return res.status(403).json({

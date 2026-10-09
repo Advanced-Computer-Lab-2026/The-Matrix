@@ -1,4 +1,12 @@
+
 const AcademicTerm = require("../models/AcademicTerm");
+const SchedulingPreference = require("../models/SchedulingPreference");
+const CourseOffering = require("../models/CourseOffering");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const Schedule = require("../models/Schedule");
+const AcademicRecord = require("../models/AcademicRecord");
+const ScheduleTemplate = require("../models/ScheduleTemplate");
+const SwapRequest = require("../models/SwapRequest");
 
 function sendError(res, error) {
     if (error.code === 11000) {
@@ -89,7 +97,6 @@ const updateTerm = async (req, res) => {
             }
         }
 
-        // Validate all dates in the resulting document.
         await term.save();
 
         return res.status(200).json({
@@ -103,9 +110,7 @@ const updateTerm = async (req, res) => {
 
 const deleteTerm = async (req, res) => {
     try {
-        const term = await AcademicTerm.findByIdAndDelete(
-            req.params.id
-        );
+        const term = await AcademicTerm.findById(req.params.id);
 
         if (!term) {
             return res.status(404).json({
@@ -114,10 +119,38 @@ const deleteTerm = async (req, res) => {
             });
         }
 
+        // Prevent deletion if other records reference this term.
+        const dependentModels = [
+            SchedulingPreference,
+            CourseOffering,
+            ExtraHoursRequest,
+            Schedule,
+            AcademicRecord,
+            ScheduleTemplate,
+            SwapRequest
+        ];
+
+        const references = await Promise.all(
+            dependentModels.map(Model =>
+                Model.exists({ term: term._id })
+            )
+        );
+
+        if (references.some(Boolean)) {
+            return res.status(409).json({
+                success: false,
+                error:
+                    "Cannot delete an academic term that is referenced by existing records"
+            });
+        }
+
+        await AcademicTerm.findByIdAndDelete(term._id);
+
         return res.status(200).json({
             success: true,
             message: "Term deleted successfully"
         });
+
     } catch (error) {
         return sendError(res, error);
     }

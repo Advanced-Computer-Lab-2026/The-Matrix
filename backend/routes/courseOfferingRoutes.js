@@ -10,13 +10,10 @@ const {
     getCourseOfferingById
 } = require("../controllers/courseOfferingController");
 
-// Only administrators can manage course offerings
-router.use(protect, authorize("administrator"));
-
-router.post("/", createCourseOffering);
-
-router.get("/", getCourseOfferings);
-
-router.get("/:id", getCourseOfferingById);
+// Administrators manage offerings; coordinators may read published/draft
+// offerings when building standard schedule templates.
+router.post("/", protect, authorize("administrator"), createCourseOffering);
+router.get("/", protect, authorize("administrator", "coordinator"), getCourseOfferings);
+router.get("/:id", protect, authorize("administrator", "coordinator"), getCourseOfferingById);
 
 module.exports = router;

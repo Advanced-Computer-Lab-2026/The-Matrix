@@ -1,5 +1,6 @@
 const csv = require("csv-parser");
 const { Readable } = require("stream");
+const mongoose = require("mongoose");
 
 const Course = require("../models/Course");
 
@@ -106,7 +107,7 @@ const importCoursesFromCsv = async (req, res) => {
                         }
 
                         if (
-                            Number.isNaN(creditHours) ||
+                            !Number.isFinite(creditHours) ||
                             creditHours < 0
                         ) {
                             rowErrors.push(
@@ -277,8 +278,11 @@ const importCoursesFromCsv = async (req, res) => {
                      * CSV already exist before we create references.
                      */
 
-                    for (const row of validatedRows) {
-                        await Course.findOneAndUpdate(
+                    const session = await mongoose.startSession();
+                    try {
+                        await session.withTransaction(async () => {
+                            for (const row of validatedRows) {
+                                await Course.findOneAndUpdate(
                             {
                                 code: row.code
                             },
@@ -297,18 +301,20 @@ const importCoursesFromCsv = async (req, res) => {
                             {
                                 upsert: true,
                                 new: true,
-                                runValidators: true
+                                runValidators: true,
+                                session
                             }
-                        );
-                    }
+                                );
+                            }
 
                     /*
                      * Fetch courses again so newly-created courses
                      * now have MongoDB ObjectIds.
                      */
 
-                    const allCourses = await Course.find()
-                        .select("_id code");
+                            const allCourses = await Course.find()
+                                .select("_id code")
+                                .session(session);
 
                     const courseMap = new Map();
 
@@ -323,21 +329,26 @@ const importCoursesFromCsv = async (req, res) => {
                      * Second pass: assign prerequisite ObjectIds.
                      */
 
-                    for (const row of validatedRows) {
-                        const prerequisiteIds =
-                            row.prerequisiteCodes.map(
-                                code => courseMap.get(code)
-                            );
+                            for (const row of validatedRows) {
+                                const prerequisiteIds =
+                                    row.prerequisiteCodes.map(
+                                        code => courseMap.get(code)
+                                    );
 
-                        await Course.updateOne(
+                                await Course.updateOne(
                             {
                                 code: row.code
                             },
                             {
                                 prerequisites:
                                     prerequisiteIds
+                            },
+                                    { session }
+                                );
                             }
-                        );
+                        });
+                    } finally {
+                        await session.endSession();
                     }
 
                     return res.status(200).json({
@@ -349,23 +360,19 @@ const importCoursesFromCsv = async (req, res) => {
 
                 } catch (error) {
                     return res.status(500).json({
-                        message:
-                            "Failed to import CSV",
-                        error: error.message
+                        message: "Failed to import CSV"
                     });
                 }
             })
             .on("error", (error) => {
                 return res.status(400).json({
-                    message: "Invalid CSV file",
-                    error: error.message
+                    message: "Invalid CSV file"
                 });
             });
 
     } catch (error) {
         return res.status(500).json({
-            message: "Failed to import courses",
-            error: error.message
+            message: "Failed to import courses"
         });
     }
 };

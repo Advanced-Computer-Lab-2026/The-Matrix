@@ -1,6 +1,32 @@
 const ScheduleTemplate = require("../models/ScheduleTemplate");
 const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
+const Course = require("../models/Course");
+const { validateScheduleItems } = require("../services/scheduleValidation");
+
+const getScheduleTemplates = async (req, res) => {
+    try {
+        const filter = {};
+        if (req.query.term) filter.term = req.query.term;
+        if (req.query.major) filter.major = req.query.major;
+        if (req.query.semester) filter.semester = Number(req.query.semester);
+        if (req.query.isPublished !== undefined) {
+            filter.isPublished = req.query.isPublished === "true";
+        }
+
+        const templates = await ScheduleTemplate.find(filter)
+            .populate("term")
+            .populate({
+                path: "courses.courseOffering",
+                populate: { path: "course", select: "code name creditHours" }
+            })
+            .sort({ term: -1, major: 1, semester: 1, studyGroup: 1 });
+
+        return res.status(200).json({ count: templates.length, templates });
+    } catch (error) {
+        return res.status(500).json({ message: "Failed to retrieve schedule templates" });
+    }
+};
 
 const createScheduleTemplate = async (req, res) => {
     try {
@@ -50,6 +76,7 @@ const createScheduleTemplate = async (req, res) => {
         }
 
         // 4. Validate every selected course offering
+        const validationItems = [];
         for (const courseItem of courses) {
 
             const offering = await CourseOffering.findById(
@@ -61,6 +88,11 @@ const createScheduleTemplate = async (req, res) => {
                     message:
                         "One of the selected course offerings was not found"
                 });
+            }
+
+            const course = await Course.findById(offering.course);
+            if (!course) {
+                return res.status(404).json({ message: "Course not found for offering" });
             }
 
             // Offering must belong to selected term
@@ -122,7 +154,22 @@ const createScheduleTemplate = async (req, res) => {
                     });
                 }
             }
+
+            validationItems.push({
+                course,
+                offering,
+                selectedSlots: courseItem.selectedSlots
+            });
         }
+
+        validateScheduleItems(validationItems, {
+            term,
+            major,
+            semester,
+            requireComplete: false,
+            requirePublished: true,
+            errorStatus: 400
+        });
 
         // 5. All validation passed → create the template
         const scheduleTemplate = await ScheduleTemplate.create({
@@ -140,11 +187,10 @@ const createScheduleTemplate = async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
+        console.error("Schedule template creation failed");
 
-        return res.status(500).json({
-            message:
-                "Server error while creating schedule template"
+        return res.status(error.status || 500).json({
+            message: error.status ? error.message : "Server error while creating schedule template"
         });
     }
 };
@@ -179,8 +225,14 @@ const updateScheduleTemplate = async (req, res) => {
         const updatedCourses =
             courses !== undefined ? courses : scheduleTemplate.courses;
 
-        if (isPublished !== undefined) {
-            scheduleTemplate.isPublished = isPublished;
+        const desiredPublished = isPublished === undefined
+            ? scheduleTemplate.isPublished
+            : isPublished;
+
+        if (typeof desiredPublished !== "boolean") {
+            return res.status(400).json({
+                message: "isPublished must be true or false"
+            });
         }
         // 3. Check that the academic term exists
         const academicTerm = await AcademicTerm.findById(updatedTerm);
@@ -208,6 +260,7 @@ const updateScheduleTemplate = async (req, res) => {
         }
 
         // 5. Validate every course offering
+        const validationItems = [];
         for (const courseItem of updatedCourses) {
 
             const offering = await CourseOffering.findById(
@@ -219,6 +272,11 @@ const updateScheduleTemplate = async (req, res) => {
                     message:
                         "One of the selected course offerings was not found"
                 });
+            }
+
+            const course = await Course.findById(offering.course);
+            if (!course) {
+                return res.status(404).json({ message: "Course not found for offering" });
             }
 
             if (
@@ -276,14 +334,29 @@ const updateScheduleTemplate = async (req, res) => {
                     });
                 }
             }
+
+            validationItems.push({
+                course,
+                offering,
+                selectedSlots: courseItem.selectedSlots
+            });
         }
-        // More validation will go here
+
+        validateScheduleItems(validationItems, {
+            term: updatedTerm,
+            major: updatedMajor,
+            semester: updatedSemester,
+            requireComplete: desiredPublished,
+            requirePublished: true,
+            errorStatus: 400
+        });
         // 6. Apply the updates
         scheduleTemplate.term = updatedTerm;
         scheduleTemplate.major = updatedMajor;
         scheduleTemplate.semester = updatedSemester;
         scheduleTemplate.studyGroup = updatedStudyGroup;
         scheduleTemplate.courses = updatedCourses;
+        scheduleTemplate.isPublished = desiredPublished;
 
         await scheduleTemplate.save();
 
@@ -293,14 +366,15 @@ const updateScheduleTemplate = async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
+        console.error("Schedule template update failed");
 
-        return res.status(500).json({
-            message: "Server error while updating schedule template"
+        return res.status(error.status || 500).json({
+            message: error.status ? error.message : "Server error while updating schedule template"
         });
     }
 };
 module.exports = {
+    getScheduleTemplates,
     createScheduleTemplate,
     updateScheduleTemplate
 };

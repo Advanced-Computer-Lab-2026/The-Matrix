@@ -3,6 +3,40 @@ const Schedule = require("../models/Schedule");
 
 const ScheduleTemplate = require("../models/ScheduleTemplate");
 
+function minutes(value) {
+    if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+    const [hours, mins] = value.split(":").map(Number);
+    return hours * 60 + mins;
+}
+
+function validateUpdatedSlot(slot) {
+    const start = minutes(slot.startTime);
+    const end = minutes(slot.endTime);
+    if (start == null || end == null || start >= end) {
+        throw new Error("Slot end time must be after a valid start time");
+    }
+    if (!Number.isInteger(Number(slot.maximumCapacity)) || Number(slot.maximumCapacity) < 1) {
+        throw new Error("Maximum capacity must be a positive integer");
+    }
+}
+
+function validateOfferingMetadata({ instructors, eligibleMajors, eligibleSemesters }) {
+    if (!Array.isArray(instructors) || instructors.length === 0 || instructors.some(instructor =>
+        !instructor || typeof instructor.name !== "string" || !instructor.name.trim() ||
+        typeof instructor.email !== "string" || !instructor.email.trim()
+    )) {
+        throw new Error("At least one instructor with a name and email is required");
+    }
+    if (!Array.isArray(eligibleMajors) || eligibleMajors.length === 0 ||
+        eligibleMajors.some(major => !["CSEN", "DMET"].includes(String(major)))) {
+        throw new Error("eligibleMajors must contain CSEN and/or DMET");
+    }
+    if (!Array.isArray(eligibleSemesters) || eligibleSemesters.length === 0 ||
+        eligibleSemesters.some(value => !Number.isInteger(Number(value)) || Number(value) < 1)) {
+        throw new Error("eligibleSemesters must contain positive integers");
+    }
+}
+
 // REQ 25 - Update general course offering information
 const updateCourseOffering = async (req, res) => {
     try {
@@ -19,6 +53,12 @@ const updateCourseOffering = async (req, res) => {
             eligibleMajors,
             eligibleSemesters
         } = req.body;
+
+        validateOfferingMetadata({
+            instructors: instructors === undefined ? offering.instructors : instructors,
+            eligibleMajors: eligibleMajors === undefined ? offering.eligibleMajors : eligibleMajors,
+            eligibleSemesters: eligibleSemesters === undefined ? offering.eligibleSemesters : eligibleSemesters
+        });
 
         if (instructors !== undefined) {
             offering.instructors = instructors;
@@ -107,6 +147,16 @@ const updateSlot = async (req, res) => {
         const newStartTime = startTime ?? slot.startTime;
         const newEndTime = endTime ?? slot.endTime;
 
+        validateUpdatedSlot({
+            ...slot.toObject(),
+            type: type ?? slot.type,
+            groupNumber: groupNumber ?? slot.groupNumber,
+            day: newDay,
+            startTime: newStartTime,
+            endTime: newEndTime,
+            maximumCapacity: maximumCapacity ?? slot.maximumCapacity
+        });
+
         const conflict = offering.slots.some(otherSlot => {
 
             if (
@@ -130,6 +180,35 @@ const updateSlot = async (req, res) => {
             return res.status(409).json({
                 message: "Updated slot creates a timetable conflict"
             });
+        }
+
+        const affectedSchedules = await Schedule.find({
+            "courses.offering": offering._id
+        }).populate("courses.offering");
+        for (const schedule of affectedSchedules) {
+            for (const courseItem of schedule.courses || []) {
+                if (String(courseItem.offering?._id || courseItem.offering) === String(offering._id)) {
+                    continue;
+                }
+                const otherOffering = courseItem.offering?.slots
+                    ? courseItem.offering
+                    : await CourseOffering.findById(courseItem.offering);
+                for (const selectedId of courseItem.selectedSlots || []) {
+                    const otherSlot = (otherOffering?.slots || []).find(item =>
+                        String(item._id) === String(selectedId)
+                    );
+                    if (!otherSlot || otherSlot.day !== newDay) continue;
+                    const otherStart = minutes(otherSlot.startTime);
+                    const otherEnd = minutes(otherSlot.endTime);
+                    if (otherStart != null && otherEnd != null &&
+                        newStartTime < otherSlot.endTime && newEndTime > otherSlot.startTime &&
+                        minutes(newStartTime) < otherEnd && minutes(newEndTime) > otherStart) {
+                        return res.status(409).json({
+                            message: "Updated slot creates a timetable conflict for an assigned student"
+                        });
+                    }
+                }
+            }
         }
 
         if (type !== undefined) {

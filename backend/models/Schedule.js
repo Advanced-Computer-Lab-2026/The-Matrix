@@ -69,6 +69,7 @@ const scheduleSchema = new mongoose.Schema(
             enum: [
                 "Draft",
                 "Ready for Student Review",
+                "Ready to Process",
                 "Processed"
             ],
             default: "Draft"

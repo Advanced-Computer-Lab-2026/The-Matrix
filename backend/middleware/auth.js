@@ -48,4 +48,4 @@ const authorize = (...roles) => (req, res, next) => {
     next();
 };
 
-module.exports = { protect, authorize };
+module.exports = { protect, authorize };

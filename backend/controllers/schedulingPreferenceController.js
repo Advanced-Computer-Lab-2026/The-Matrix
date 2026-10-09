@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const Student = require("../models/Student");
 const AcademicTerm = require("../models/AcademicTerm");
 const SchedulingPreference = require("../models/SchedulingPreference");
+const { assertBeforeDeadline } = require("../services/termDeadlines");
 
 const validTypes = [
     "preferred_day",
@@ -99,6 +100,8 @@ const submitSchedulingPreferences = async (req, res) => {
                 message: "Academic term not found"
             });
         }
+
+        assertBeforeDeadline(academicTerm, "advising");
 
         // Validate each submitted preference
         const validatedPreferences = [];
@@ -229,11 +232,10 @@ const submitSchedulingPreferences = async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
+        console.error("Scheduling preference submission failed");
 
-        return res.status(500).json({
-            message: "Failed to submit scheduling preferences",
-            error: error.message
+        return res.status(error.status || 500).json({
+            message: error.status ? error.message : "Failed to submit scheduling preferences"
         });
     }
 };
@@ -265,6 +267,14 @@ const getSchedulingPreferences = async (req, res) => {
         if (!student) {
             return res.status(404).json({
                 message: "Student not found"
+            });
+        }
+
+        // Students may retrieve only their own stored preferences.
+        if (req.user.role === "advising_student" &&
+            String(student.user) !== String(req.user._id)) {
+            return res.status(403).json({
+                message: "You can only view your own scheduling preferences"
             });
         }
 

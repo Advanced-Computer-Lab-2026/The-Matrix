@@ -5,9 +5,13 @@ const Schedule = require("../models/Schedule");
 const CourseOffering = require("../models/CourseOffering");
 const AcademicRecord = require("../models/AcademicRecord");
 const MandatoryRemovalRequest = require("../models/MandatoryRemovalRequest");
-const { calculate } = require("../services/studentWorkflow");
+const { calculate, resolveTerm } = require("../services/studentWorkflow");
+const { validateScheduleItems } = require("../services/scheduleValidation");
 const Course = require("../models/Course");
 const mongoose = require("mongoose");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const SlotChangeRequest = require("../models/SlotChangeRequest");
+const ExitExamRequest = require("../models/ExitExamRequest");
 
 // Requirements 6 and 7: list and search students.
 const getStudents = async (req, res) => {
@@ -21,9 +25,11 @@ const getStudents = async (req, res) => {
             academicStanding,
             workflowStatus,
             blockingStep,
-            enrollmentStatus
-        } = req.query;
-
+            enrollmentStatus,
+            advisingReason,
+            scheduleStatus,
+            pendingRequestType
+            } = req.query;
         const filter = {};
         const userFilter = {};
 
@@ -38,6 +44,92 @@ const getStudents = async (req, res) => {
         if (major) {
             filter.major = major;
         }
+        // Requirement 52: Filter by advising reason
+        if (advisingReason) {
+            filter.advisingReasons = advisingReason;
+        }
+        // Requirement 52: Filter by schedule status
+        if (scheduleStatus) {
+            const validStatuses = [
+             "Draft",
+            "Ready for Student Review",
+            "Processed"
+        ];
+
+        if (!validStatuses.includes(scheduleStatus)) {
+            return res.status(400).json({
+            message: "Invalid schedule status"
+         });
+        }
+
+    const scheduleTerm = await resolveTerm(req.query.termId);
+    const schedules = await Schedule.find({
+        status: scheduleStatus,
+        scheduleType: "advising",
+        term: scheduleTerm._id
+    }).select("student");
+
+    const studentIds = schedules.map(schedule => schedule.student);
+
+    filter._id = {
+        $in: studentIds
+    };
+}
+
+// Requirement 52: Filter by pending request type
+if (pendingRequestType) {
+    const requestModels = {
+        mandatory_removal: {
+            model: MandatoryRemovalRequest,
+            statusField: "status"
+        },
+        extra_hours: {
+            model: ExtraHoursRequest,
+            statusField: "requestStatus"
+        },
+        slot_change: {
+            model: SlotChangeRequest,
+            statusField: "status"
+        },
+        exit_exam: {
+            model: ExitExamRequest,
+            statusField: "status"
+        }
+    };
+
+    if (!Object.prototype.hasOwnProperty.call(requestModels, pendingRequestType)) {
+        return res.status(400).json({
+            message: "Invalid pending request type"
+        });
+    }
+
+    const selectedRequest = requestModels[pendingRequestType];
+
+    if (!selectedRequest) {
+        return res.status(400).json({
+            message: "Invalid pending request type"
+        });
+    }
+
+    const pendingRequests = await selectedRequest.model.find({
+        [selectedRequest.statusField]: "Pending"
+    }).select("student");
+
+    const studentIds = pendingRequests.map(request => request.student);
+
+    // Intersect with any existing student ID filter,
+    // including the schedule status filter.
+    if (filter._id?.$in) {
+        const allowedIds = new Set(studentIds.map(String));
+
+        filter._id.$in = filter._id.$in.filter(id =>
+            allowedIds.has(String(id))
+        );
+    } else {
+        filter._id = { $in: studentIds };
+    }
+}
+
 
         if (currentSemester) {
             const semester = Number(currentSemester);
@@ -114,7 +206,7 @@ const getStudents = async (req, res) => {
         const students = await Student.find(filter)
             .select(
                 "user studentId studentType major currentSemester " +
-                "assignedAdvisor academicStanding workflowStatus " +
+                "assignedAdvisor academicStanding advisingReasons workflowStatus " +
                 "blockingStep workflowLastUpdated createdAt"
             )
             .populate(
@@ -253,6 +345,7 @@ const assignStandardScheduleGroup = async (req, res) => {
             );
 
             const scheduleCourses = [];
+            const validationItems = [];
             const seenOfferings = new Set();
             let selectedCreditHours = 0;
 
@@ -292,6 +385,12 @@ const assignStandardScheduleGroup = async (req, res) => {
 
                 selectedCreditHours += course.creditHours;
 
+                validationItems.push({
+                    course,
+                    offering,
+                    selectedSlots: item.selectedSlots
+                });
+
                 scheduleCourses.push({
                     course: offering.course,
                     offering: offering._id,
@@ -300,6 +399,16 @@ const assignStandardScheduleGroup = async (req, res) => {
                     extraHours: false
                 });
             }
+
+            const validation = validateScheduleItems(validationItems, {
+                term,
+                major: student.major,
+                semester: student.currentSemester,
+                requireComplete: true,
+                requirePublished: true,
+                errorStatus: 409
+            });
+            selectedCreditHours = validation.selectedCreditHours;
 
             // Recalculate occupancy from actual schedules.
             const counts = new Map(
@@ -564,8 +673,48 @@ const getMandatoryCourseCandidates = async (req, res) => {
     }
 };
 
+const getStudentById = async (req, res) => {
+    try {
+        const { studentId } = req.params;
+
+        if (!mongoose.isValidObjectId(studentId)) {
+            return res.status(400).json({
+                message: "Invalid student ID"
+            });
+        }
+
+        const student = await Student.findById(studentId)
+            .populate("user", "fullName email role enrollmentStatus")
+            .populate("assignedAdvisor", "fullName email");
+
+        if (!student) {
+            return res.status(404).json({
+                message: "Student not found"
+            });
+        }
+
+        if (student.studentType !== "advising" &&
+            !["coordinator", "administrator"].includes(req.user?.role)) {
+            return res.status(404).json({
+                message: "Student not found"
+            });
+        }
+
+        return res.status(200).json({
+            student
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to retrieve student details"
+        });
+    }
+};
+
+
 module.exports = {
     getStudents,
+    getStudentById,
     assignStandardScheduleGroup,
     getMandatoryCourseCandidates
 };

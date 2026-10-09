@@ -3,6 +3,16 @@ const Schedule = require("../models/Schedule");
 const SwapRequest = require("../models/SwapRequest");
 const ScheduleActivity = require("../models/ScheduleActivity");
 const AcademicTerm = require("../models/AcademicTerm");
+let ExtraHoursRequest;
+let SlotChangeRequest;
+let MandatoryRemovalRequest;
+try {
+    ExtraHoursRequest = require("../models/ExtraHoursRequest");
+    SlotChangeRequest = require("../models/SlotChangeRequest");
+    MandatoryRemovalRequest = require("../models/MandatoryRemovalRequest");
+} catch (error) {
+    // Isolated workflow tests may intentionally inject only the core models.
+}
 
 function timestamp(value) {
     return value ? new Date(value).getTime() : 0;
@@ -50,7 +60,8 @@ function derive(
     term,
     schedule,
     swaps = [],
-    activities = []
+    activities = [],
+    requests = {}
 ) {
     const normalStudent = student.studentType === "normal";
 
@@ -132,62 +143,95 @@ result = {
         return result;
     }
 
-    if (!schedule) {
-        return result;
-    }
-
-    const blockingSteps = {
-        Draft: "Advisor action required",
-        "Ready for Student Review": "Student review required",
-        Processed: null
-    };
-
-  
-result = {
-    workflowStatus: schedule.status,
-    blockingStep: blockingSteps[schedule.status] ?? null,
-    workflowLastUpdated:
-        schedule.status === "Processed"
-            ? schedule.processedAt || schedule.updatedAt || null
-            : schedule.updatedAt || null
-};
-
-
-    // Only activities belonging to the current schedule version
-    // can determine its processing/reopening state.
-    const relevantActivities = activities.filter(activity =>
-        String(activity.schedule) === String(schedule._id) &&
-        activity.scheduleVersion === schedule.version
-    );
-
-    relevantActivities.sort(
-        (a, b) =>
-            timestamp(b.performedAt) -
-            timestamp(a.performedAt)
-    );
-
-
-const latestActivity = relevantActivities[0];
-
-if (latestActivity) {
-    const isReopened =
-        latestActivity.action === "Reopened" &&
-        schedule.status === "Draft";
-
-    const isProcessed =
-        latestActivity.action === "Processed" &&
-        schedule.status === "Processed";
-
-    if (isReopened || isProcessed) {
-        result = {
-            workflowStatus: latestActivity.action,
-            blockingStep: isReopened
-                ? "Advisor action required"
-                : null,
-            workflowLastUpdated: latestActivity.performedAt
+    if (schedule) {
+        const blockingSteps = {
+            Draft: "Advisor action required",
+            "Ready for Student Review": "Student review required",
+            "Ready to Process": "Advisor processing required",
+            Processed: null
         };
+
+        result = {
+            workflowStatus: schedule.status,
+            blockingStep: blockingSteps[schedule.status] ?? null,
+            workflowLastUpdated:
+                schedule.status === "Processed"
+                    ? schedule.processedAt || schedule.updatedAt || null
+                    : schedule.updatedAt || null
+        };
+
+        // Only activities belonging to the current schedule version can
+        // determine its processing/reopening state.
+        const relevantActivities = activities.filter(activity =>
+            String(activity.schedule) === String(schedule._id) &&
+            activity.scheduleVersion === schedule.version
+        );
+
+        relevantActivities.sort(
+            (a, b) => timestamp(b.performedAt) - timestamp(a.performedAt)
+        );
+
+        const latestActivity = relevantActivities[0];
+        if (latestActivity) {
+            const isReopened =
+                latestActivity.action === "Reopened" &&
+                schedule.status === "Draft";
+
+            const isProcessed =
+                latestActivity.action === "Processed" &&
+                schedule.status === "Processed";
+
+            if (isReopened || isProcessed) {
+                result = {
+                    workflowStatus: latestActivity.action,
+                    blockingStep: isReopened
+                        ? "Advisor action required"
+                        : null,
+                    workflowLastUpdated: latestActivity.performedAt
+                };
+            }
+        }
     }
-}
+
+    // Request records are the source of truth for later advising states. They
+    // must be considered independently of ScheduleActivity because a request
+    // may be submitted before the next schedule activity is recorded.
+    if (requests.slotChanges?.some(item => item.status === "Pending")) {
+        result = {
+            workflowStatus: "Change Request Pending",
+            blockingStep: "Slot-change request review",
+            workflowLastUpdated: requests.slotChanges
+                .map(item => item.updatedAt || item.submittedAt)
+                .filter(Boolean)
+                .sort((a, b) => timestamp(b) - timestamp(a))[0] || result.workflowLastUpdated
+        };
+    } else if (
+        requests.mandatoryRemovals?.some(item => item.status === "Pending") ||
+        requests.extraHours?.some(item => item.requestStatus === "Pending")
+    ) {
+        result = {
+            workflowStatus: "Pending Approval",
+            blockingStep: "Coordinator approval",
+            workflowLastUpdated: (requests.mandatoryRemovals || [])
+                .concat(requests.extraHours || [])
+                .map(item => item.updatedAt || item.submittedAt)
+                .filter(Boolean)
+                .sort((a, b) => timestamp(b) - timestamp(a))[0] || result.workflowLastUpdated
+        };
+    } else {
+        const settlement = requests.extraHours?.find(item =>
+            ["Awaiting Payment Choice", "Deferred to Next Installment"].includes(item.settlementStatus)
+        );
+        if (settlement) {
+            result = {
+                workflowStatus: settlement.settlementStatus,
+                blockingStep: settlement.settlementStatus === "Awaiting Payment Choice"
+                    ? "Student payment choice"
+                    : "Next installment",
+                workflowLastUpdated: settlement.updatedAt || settlement.decidedAt || result.workflowLastUpdated
+            };
+        }
+    }
 
 
     return result;
@@ -197,7 +241,7 @@ async function calculate(students, termId = null) {
     const term = await resolveTerm(termId);
     const studentIds = students.map(student => student._id);
 
-    const [schedules, swaps] = await Promise.all([
+    const [schedules, swaps, slotChanges, extraHours, mandatoryRemovals] = await Promise.all([
         Schedule.find({
             student: { $in: studentIds },
             term: term._id
@@ -209,7 +253,19 @@ async function calculate(students, termId = null) {
                 { requester: { $in: studentIds } },
                 { completedWith: { $in: studentIds } }
             ]
-        }).lean()
+        }).lean(),
+        SlotChangeRequest
+            ? SlotChangeRequest.find({ student: { $in: studentIds }, status: "Pending" }).lean()
+            : [],
+        ExtraHoursRequest
+            ? ExtraHoursRequest.find({
+                student: { $in: studentIds },
+                term: term._id
+            }).lean()
+            : [],
+        MandatoryRemovalRequest
+            ? MandatoryRemovalRequest.find({ student: { $in: studentIds }, status: "Pending" }).lean()
+            : []
     ]);
 
     const activities = await ScheduleActivity.find({
@@ -241,7 +297,15 @@ async function calculate(students, termId = null) {
                 term,
                 schedule,
                 studentSwaps,
-                activities
+                activities,
+                {
+                    slotChanges: slotChanges.filter(item =>
+                        String(item.student) === String(student._id) &&
+                        (!item.schedule || !schedule || String(item.schedule) === String(schedule._id))
+                    ),
+                    extraHours: extraHours.filter(item => String(item.student) === String(student._id)),
+                    mandatoryRemovals: mandatoryRemovals.filter(item => String(item.student) === String(student._id))
+                }
             )
         };
     });
@@ -249,5 +313,6 @@ async function calculate(students, termId = null) {
 
 module.exports = {
     calculate,
-    derive
+    derive,
+    resolveTerm
 };

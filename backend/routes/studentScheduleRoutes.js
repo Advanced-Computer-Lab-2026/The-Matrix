@@ -9,6 +9,14 @@ const {
     getAlternativeGroups,
     downloadProcessedSchedule
 } = require("../controllers/studentScheduleController");
+const {
+    updateAdvisingScheduleStatus,
+    confirmAdvisingSchedule
+} = require("../controllers/advisingScheduleWorkflowController");
+const {
+    createSwapRequest,
+    withdrawSwapRequest
+} = require("../controllers/swapController");
 
 // All routes require login
 router.use(protect);
@@ -42,10 +50,7 @@ const checkScheduleAccess = (allowStaff = false) => async (req, res, next) => {
         const canStaffView = allowStaff && (
             role === "advisor" ||
             role === "administrator" ||
-            (
-                role === "coordinator" &&
-                student.studentType === "advising"
-            )
+            role === "coordinator"
         );
 
         if (!isOwner && !canStaffView) {
@@ -62,6 +67,34 @@ const checkScheduleAccess = (allowStaff = false) => async (req, res, next) => {
         });
     }
 };
+
+// Advising workflow transitions. Staff can send a complete draft for review,
+// process a student-confirmed schedule, or reopen a processed schedule.
+router.patch(
+    "/:studentId/status",
+    checkScheduleAccess(true),
+    updateAdvisingScheduleStatus
+);
+
+// The advising student confirms a review-ready draft before staff processing.
+router.post(
+    "/:studentId/confirm",
+    checkScheduleAccess(),
+    confirmAdvisingSchedule
+);
+
+// Normal-student whole-schedule swap workflow.
+router.post(
+    "/:studentId/swaps",
+    checkScheduleAccess(),
+    createSwapRequest
+);
+
+router.delete(
+    "/:studentId/swaps/:swapId",
+    checkScheduleAccess(),
+    withdrawSwapRequest
+);
 
 // Requirement 34 - View alternative groups
 router.get(

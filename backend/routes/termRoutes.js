@@ -1,7 +1,17 @@
 const express = require("express");
 const router = express.Router();
 const { protect, authorize } = require("../middleware/auth");
-const { createTerm, updateTerm, deleteTerm } = require("../controllers/termController");
+const {
+    getTerms,
+    getTermById,
+    createTerm,
+    updateTerm,
+    deleteTerm
+} = require("../controllers/termController");
+
+// Authenticated users need read-only term data for schedules and preferences.
+router.get("/", protect, getTerms);
+router.get("/:id", protect, getTermById);
 
 // Only administrators can manage academic terms
 router.use(protect, authorize("administrator"));

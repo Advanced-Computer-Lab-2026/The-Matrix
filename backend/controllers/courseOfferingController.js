@@ -2,6 +2,59 @@ const CourseOffering = require("../models/CourseOffering");
 const Course = require("../models/Course");
 const AcademicTerm = require("../models/AcademicTerm");
 
+function minutes(value) {
+    if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+    const [h, m] = value.split(":").map(Number);
+    return h * 60 + m;
+}
+
+function validateOfferingMetadata({ instructors, eligibleMajors, eligibleSemesters }) {
+    if (!Array.isArray(instructors) || instructors.length === 0 || instructors.some(instructor =>
+        !instructor || typeof instructor.name !== "string" || !instructor.name.trim() ||
+        typeof instructor.email !== "string" || !instructor.email.trim()
+    )) {
+        throw new Error("At least one instructor with a name and email is required");
+    }
+    if (!Array.isArray(eligibleMajors) || eligibleMajors.length === 0 ||
+        eligibleMajors.some(major => !["CSEN", "DMET"].includes(String(major)))) {
+        throw new Error("eligibleMajors must contain CSEN and/or DMET");
+    }
+    if (!Array.isArray(eligibleSemesters) || eligibleSemesters.length === 0 ||
+        eligibleSemesters.some(value => !Number.isInteger(Number(value)) || Number(value) < 1)) {
+        throw new Error("eligibleSemesters must contain positive integers");
+    }
+}
+
+function validateSlots(slots) {
+    if (!Array.isArray(slots) || slots.length === 0) {
+        throw new Error("At least one slot is required");
+    }
+    for (const slot of slots) {
+        const start = minutes(slot.startTime);
+        const end = minutes(slot.endTime);
+        if (start == null || end == null || start >= end) {
+            throw new Error("Every slot must have a valid end time after its start time");
+        }
+        if (!Number.isInteger(Number(slot.maximumCapacity)) || Number(slot.maximumCapacity) < 1) {
+            throw new Error("maximumCapacity must be a positive integer");
+        }
+        if (slot.assignedStudentCount != null &&
+            (!Number.isInteger(Number(slot.assignedStudentCount)) || Number(slot.assignedStudentCount) < 0 ||
+                Number(slot.assignedStudentCount) > Number(slot.maximumCapacity))) {
+            throw new Error("assignedStudentCount must be a non-negative integer within capacity");
+        }
+    }
+    for (let i = 0; i < slots.length; i += 1) {
+        for (let j = i + 1; j < slots.length; j += 1) {
+            const a = slots[i], b = slots[j];
+            if (String(a.groupNumber) === String(b.groupNumber) && a.day === b.day &&
+                minutes(a.startTime) < minutes(b.endTime) && minutes(b.startTime) < minutes(a.endTime)) {
+                throw new Error("Slots in the same group cannot overlap");
+            }
+        }
+    }
+}
+
 const createCourseOffering = async (req, res) => {
     try {
         const {
@@ -12,6 +65,9 @@ const createCourseOffering = async (req, res) => {
             eligibleSemesters,
             slots
         } = req.body;
+
+        validateOfferingMetadata({ instructors, eligibleMajors, eligibleSemesters });
+        validateSlots(slots);
 
         const existingCourse = await Course.findById(course);
 

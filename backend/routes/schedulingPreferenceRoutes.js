@@ -23,7 +23,7 @@ router.put(
 router.get(
     "/:studentId/scheduling-preferences",
     protect,
-    authorize("advisor", "coordinator"),
+    authorize("advising_student", "advisor", "coordinator"),
     getSchedulingPreferences
 );
 

@@ -1,0 +1,1703 @@
+{
+  "users": [
+    {
+      "_id": "000000000000000000000001",
+      "fullName": "Omar El Sherif",
+      "email": "omar.elsherif@guc.edu.eg",
+      "role": "administrator",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "000000000000000000000002",
+      "fullName": "Noha Hamid",
+      "email": "noha.hamid@guc.edu.eg",
+      "role": "coordinator",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "000000000000000000000003",
+      "fullName": "Ahmed Hassan",
+      "email": "ahmed.hassan@guc.edu.eg",
+      "role": "advisor",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": true
+    },
+    {
+      "_id": "000000000000000000000004",
+      "fullName": "Nour El Din Mahmoud",
+      "email": "nour.mahmoud@guc.edu.eg",
+      "role": "advisor",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": true
+    },
+    {
+      "_id": "000000000000000000000005",
+      "fullName": "Sara Mohamed",
+      "email": "sara.mohamed@guc.edu.eg",
+      "role": "advisor",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": true
+    },
+    {
+      "_id": "000000000000000000000006",
+      "fullName": "Karim Adel",
+      "email": "karim.adel@guc.edu.eg",
+      "role": "advisor",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": true
+    },
+    {
+      "_id": "000000000000000000000007",
+      "fullName": "Yasmine Khaled",
+      "email": "yasmine.khaled@guc.edu.eg",
+      "role": "advisor",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": true
+    },
+    {
+      "_id": "000000000000000000000008",
+      "fullName": "Fares Abdelgawad",
+      "email": "fares.abdelgawad@student.guc.edu.eg",
+      "role": "advising_student",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "000000000000000000000009",
+      "fullName": "Hana Abdelhalim",
+      "email": "hana.abdelhalim@student.guc.edu.eg",
+      "role": "advising_student",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "00000000000000000000000a",
+      "fullName": "Abdullah Reda",
+      "email": "abdullah.reda@student.guc.edu.eg",
+      "role": "advising_student",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "00000000000000000000000b",
+      "fullName": "Amr Obaia",
+      "email": "amr.obaia@student.guc.edu.eg",
+      "role": "advising_student",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "00000000000000000000000c",
+      "fullName": "Eman Abdelbary",
+      "email": "eman.abdelbary@student.guc.edu.eg",
+      "role": "advising_student",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "00000000000000000000000d",
+      "fullName": "Merna Sabra",
+      "email": "merna.sabra@student.guc.edu.eg",
+      "role": "normal_student",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "00000000000000000000000e",
+      "fullName": "Salma Mohamed Anwar",
+      "email": "salma.anwarmohamed@student.guc.edu.eg",
+      "role": "normal_student",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "00000000000000000000000f",
+      "fullName": "Jana Alsayed",
+      "email": "jana.alsayed@student.guc.edu.eg",
+      "role": "normal_student",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "000000000000000000000010",
+      "fullName": "Fatema Hossam",
+      "email": "fatma.hammouda@student.guc.edu.eg",
+      "role": "normal_student",
+      "enrollmentStatus": "inactive",
+      "isInAdvisingSystem": false
+    },
+    {
+      "_id": "000000000000000000000011",
+      "fullName": "Abdelrahman Aiad",
+      "email": "abdelrahman.aiad@student.guc.edu.eg",
+      "role": "normal_student",
+      "enrollmentStatus": "active",
+      "isInAdvisingSystem": false
+    }
+  ],
+  "students": [
+    {
+      "userEmail": "fares.abdelgawad@student.guc.edu.eg",
+      "studentId": "64-10001",
+      "studentType": "advising",
+      "faculty": "MET",
+      "major": "CSEN",
+      "currentSemester": 3,
+      "studyGroup": 1,
+      "gpa": 2.35,
+      "academicStanding": "Good Academic Standing",
+      "advisorEmail": "ahmed.hassan@guc.edu.eg",
+      "advisingReasons": ["more_than_two_failed_courses_in_a_season"],
+      "completedCreditHours": 52,
+      "walletBalance": 0,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Advisor action required",
+      "_id": "000000000000000000000064",
+      "user": {
+        "_id": "000000000000000000000008",
+        "fullName": "Fares Abdelgawad",
+        "email": "fares.abdelgawad@student.guc.edu.eg",
+        "role": "advising_student",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": {
+        "_id": "000000000000000000000003",
+        "fullName": "Ahmed Hassan",
+        "email": "ahmed.hassan@guc.edu.eg",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
+      },
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    },
+    {
+      "userEmail": "hana.abdelhalim@student.guc.edu.eg",
+      "studentId": "64-10002",
+      "studentType": "advising",
+      "faculty": "MET",
+      "major": "DMET",
+      "currentSemester": 4,
+      "studyGroup": 2,
+      "gpa": 3.82,
+      "academicStanding": "Probation",
+      "advisorEmail": "nour.mahmoud@guc.edu.eg",
+      "advisingReasons": ["probation"],
+      "completedCreditHours": 64,
+      "walletBalance": 0,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Advisor action required",
+      "_id": "000000000000000000000065",
+      "user": {
+        "_id": "000000000000000000000009",
+        "fullName": "Hana Abdelhalim",
+        "email": "hana.abdelhalim@student.guc.edu.eg",
+        "role": "advising_student",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": {
+        "_id": "000000000000000000000004",
+        "fullName": "Nour El Din Mahmoud",
+        "email": "nour.mahmoud@guc.edu.eg",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
+      },
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    },
+    {
+      "userEmail": "abdullah.reda@student.guc.edu.eg",
+      "studentId": "64-10003",
+      "studentType": "advising",
+      "faculty": "MET",
+      "major": "CSEN",
+      "currentSemester": 5,
+      "studyGroup": 1,
+      "gpa": 2.71,
+      "academicStanding": "Good Academic Standing",
+      "advisorEmail": "sara.mohamed@guc.edu.eg",
+      "advisingReasons": ["unattended_courses"],
+      "completedCreditHours": 76,
+      "walletBalance": 150,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Advisor action required",
+      "_id": "000000000000000000000066",
+      "user": {
+        "_id": "00000000000000000000000a",
+        "fullName": "Abdullah Reda",
+        "email": "abdullah.reda@student.guc.edu.eg",
+        "role": "advising_student",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": {
+        "_id": "000000000000000000000005",
+        "fullName": "Sara Mohamed",
+        "email": "sara.mohamed@guc.edu.eg",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
+      },
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    },
+    {
+      "userEmail": "amr.obaia@student.guc.edu.eg",
+      "studentId": "64-10004",
+      "studentType": "advising",
+      "faculty": "MET",
+      "major": "DMET",
+      "currentSemester": 5,
+      "studyGroup": 3,
+      "gpa": 3.12,
+      "academicStanding": "Good Academic Standing",
+      "advisorEmail": "karim.adel@guc.edu.eg",
+      "advisingReasons": ["transfer"],
+      "completedCreditHours": 70,
+      "walletBalance": 0,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Advisor action required",
+      "_id": "000000000000000000000067",
+      "user": {
+        "_id": "00000000000000000000000b",
+        "fullName": "Amr Obaia",
+        "email": "amr.obaia@student.guc.edu.eg",
+        "role": "advising_student",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": {
+        "_id": "000000000000000000000006",
+        "fullName": "Karim Adel",
+        "email": "karim.adel@guc.edu.eg",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
+      },
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    },
+    {
+      "userEmail": "eman.abdelbary@student.guc.edu.eg",
+      "studentId": "64-10005",
+      "studentType": "advising",
+      "faculty": "MET",
+      "major": "CSEN",
+      "currentSemester": 6,
+      "studyGroup": 2,
+      "gpa": 2.94,
+      "academicStanding": "Good Academic Standing",
+      "advisorEmail": "yasmine.khaled@guc.edu.eg",
+      "advisingReasons": ["more_than_two_failed_courses_in_a_season"],
+      "completedCreditHours": 88,
+      "walletBalance": 0,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Advisor action required",
+      "_id": "000000000000000000000068",
+      "user": {
+        "_id": "00000000000000000000000c",
+        "fullName": "Eman Abdelbary",
+        "email": "eman.abdelbary@student.guc.edu.eg",
+        "role": "advising_student",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": {
+        "_id": "000000000000000000000007",
+        "fullName": "Yasmine Khaled",
+        "email": "yasmine.khaled@guc.edu.eg",
+        "role": "advisor",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": true
+      },
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    },
+    {
+      "userEmail": "merna.sabra@student.guc.edu.eg",
+      "studentId": "64-10006",
+      "studentType": "normal",
+      "faculty": "MET",
+      "major": "CSEN",
+      "currentSemester": 6,
+      "studyGroup": 1,
+      "gpa": 3.76,
+      "academicStanding": "Good Academic Standing",
+      "advisorEmail": null,
+      "advisingReasons": [],
+      "completedCreditHours": 90,
+      "walletBalance": 300,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Standard schedule assignment",
+      "_id": "000000000000000000000069",
+      "user": {
+        "_id": "00000000000000000000000d",
+        "fullName": "Merna Sabra",
+        "email": "merna.sabra@student.guc.edu.eg",
+        "role": "normal_student",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": null,
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    },
+    {
+      "userEmail": "salma.anwarmohamed@student.guc.edu.eg",
+      "studentId": "64-10007",
+      "studentType": "normal",
+      "faculty": "MET",
+      "major": "DMET",
+      "currentSemester": 7,
+      "studyGroup": 4,
+      "gpa": 2.53,
+      "academicStanding": "Good Academic Standing",
+      "advisorEmail": null,
+      "advisingReasons": [],
+      "completedCreditHours": 104,
+      "walletBalance": 0,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Standard schedule assignment",
+      "_id": "00000000000000000000006a",
+      "user": {
+        "_id": "00000000000000000000000e",
+        "fullName": "Salma Mohamed Anwar",
+        "email": "salma.anwarmohamed@student.guc.edu.eg",
+        "role": "normal_student",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": null,
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    },
+    {
+      "userEmail": "jana.alsayed@student.guc.edu.eg",
+      "studentId": "64-10008",
+      "studentType": "normal",
+      "faculty": "MET",
+      "major": "CSEN",
+      "currentSemester": 7,
+      "studyGroup": 3,
+      "gpa": 3.04,
+      "academicStanding": "Good Academic Standing",
+      "advisorEmail": null,
+      "advisingReasons": [],
+      "completedCreditHours": 106,
+      "walletBalance": 0,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Standard schedule assignment",
+      "_id": "00000000000000000000006b",
+      "user": {
+        "_id": "00000000000000000000000f",
+        "fullName": "Jana Alsayed",
+        "email": "jana.alsayed@student.guc.edu.eg",
+        "role": "normal_student",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": null,
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    },
+    {
+      "userEmail": "fatma.hammouda@student.guc.edu.eg",
+      "studentId": "64-10009",
+      "studentType": "normal",
+      "faculty": "MET",
+      "major": "DMET",
+      "currentSemester": 8,
+      "studyGroup": 2,
+      "gpa": 3.33,
+      "academicStanding": "Good Academic Standing",
+      "advisorEmail": null,
+      "advisingReasons": [],
+      "completedCreditHours": 120,
+      "walletBalance": 0,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Standard schedule assignment",
+      "_id": "00000000000000000000006c",
+      "user": {
+        "_id": "000000000000000000000010",
+        "fullName": "Fatema Hossam",
+        "email": "fatma.hammouda@student.guc.edu.eg",
+        "role": "normal_student",
+        "enrollmentStatus": "inactive",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": null,
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    },
+    {
+      "userEmail": "abdelrahman.aiad@student.guc.edu.eg",
+      "studentId": "64-10010",
+      "studentType": "normal",
+      "faculty": "MET",
+      "major": "CSEN",
+      "currentSemester": 8,
+      "studyGroup": 2,
+      "gpa": 2.86,
+      "academicStanding": "Good Academic Standing",
+      "advisorEmail": null,
+      "advisingReasons": [],
+      "completedCreditHours": 121,
+      "walletBalance": 50,
+      "workflowStatus": "Not Started",
+      "blockingStep": "Standard schedule assignment",
+      "_id": "00000000000000000000006d",
+      "user": {
+        "_id": "000000000000000000000011",
+        "fullName": "Abdelrahman Aiad",
+        "email": "abdelrahman.aiad@student.guc.edu.eg",
+        "role": "normal_student",
+        "enrollmentStatus": "active",
+        "isInAdvisingSystem": false
+      },
+      "assignedAdvisor": null,
+      "workflowLastUpdated": "2026-10-08T15:30:00Z"
+    }
+  ],
+  "courses": [
+    {
+      "code": "CSEN102",
+      "name": "Introduction to Computer Science",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 1,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000012c",
+      "prerequisites": []
+    },
+    {
+      "code": "MATH103",
+      "name": "Maths",
+      "creditHours": 8,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 1,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000012d",
+      "prerequisites": []
+    },
+    {
+      "code": "CHEMP102",
+      "name": "Chemistry",
+      "creditHours": 2,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 1,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000012e",
+      "prerequisites": []
+    },
+    {
+      "code": "CHEMT102",
+      "name": "Chemistry",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 1,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000012f",
+      "prerequisites": []
+    },
+    {
+      "code": "PHYS101",
+      "name": "Physics",
+      "creditHours": 5,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 1,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000130",
+      "prerequisites": []
+    },
+    {
+      "code": "EDPT201",
+      "name": "Production Technology",
+      "creditHours": 3,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 1,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000131",
+      "prerequisites": []
+    },
+    {
+      "code": "MATH203",
+      "name": "Mathematics I",
+      "creditHours": 8,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 2,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["MATH103"],
+      "_id": "000000000000000000000132",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000012d",
+          "code": "MATH103",
+          "name": "Maths"
+        }
+      ]
+    },
+    {
+      "code": "PHYS202",
+      "name": "Physics II",
+      "creditHours": 5,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 2,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["PHYS101"],
+      "_id": "000000000000000000000133",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000130",
+          "code": "PHYS101",
+          "name": "Physics"
+        }
+      ]
+    },
+    {
+      "code": "CSEN202",
+      "name": "Introduction to Computer Programming",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 2,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["CSEN102"],
+      "_id": "000000000000000000000134",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000012c",
+          "code": "CSEN102",
+          "name": "Introduction to Computer Science"
+        }
+      ]
+    },
+    {
+      "code": "ENGD301",
+      "name": "Engineering Drawing & Design",
+      "creditHours": 3,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 2,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000135",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT201",
+      "name": "Digital Logic Design",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 2,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000136",
+      "prerequisites": []
+    },
+    {
+      "code": "MATH301",
+      "name": "Mathematics III",
+      "creditHours": 8,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 3,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["MATH103", "MATH203"],
+      "_id": "000000000000000000000137",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000012d",
+          "code": "MATH103",
+          "name": "Maths"
+        },
+        {
+          "_id": "000000000000000000000132",
+          "code": "MATH203",
+          "name": "Mathematics I"
+        }
+      ]
+    },
+    {
+      "code": "PHYSP301",
+      "name": "Physics III (p)",
+      "creditHours": 2,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 3,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000138",
+      "prerequisites": []
+    },
+    {
+      "code": "PHYST301",
+      "name": "Physics III (t)",
+      "creditHours": 5,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 3,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["PHYS101", "PHYS202"],
+      "_id": "000000000000000000000139",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000130",
+          "code": "PHYS101",
+          "name": "Physics"
+        },
+        {
+          "_id": "000000000000000000000133",
+          "code": "PHYS202",
+          "name": "Physics II"
+        }
+      ]
+    },
+    {
+      "code": "ELCT301",
+      "name": "Electric Circuits I",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 3,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000013a",
+      "prerequisites": []
+    },
+    {
+      "code": "CSEN301",
+      "name": "Data Structures and Algorithms",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 3,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["CSEN102", "CSEN202"],
+      "_id": "00000000000000000000013b",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000012c",
+          "code": "CSEN102",
+          "name": "Introduction to Computer Science"
+        },
+        {
+          "_id": "000000000000000000000134",
+          "code": "CSEN202",
+          "name": "Introduction to Computer Programming"
+        }
+      ]
+    },
+    {
+      "code": "MATH401",
+      "name": "Mathematics IV Probability and Statistics",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 4,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["MATH103", "MATH203", "MATH301"],
+      "_id": "00000000000000000000013c",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000012d",
+          "code": "MATH103",
+          "name": "Maths"
+        },
+        {
+          "_id": "000000000000000000000132",
+          "code": "MATH203",
+          "name": "Mathematics I"
+        },
+        {
+          "_id": "000000000000000000000137",
+          "code": "MATH301",
+          "name": "Mathematics III"
+        }
+      ]
+    },
+    {
+      "code": "CSEN403",
+      "name": "Concepts of Programming Languages",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 4,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["CSEN202"],
+      "_id": "00000000000000000000013d",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000134",
+          "code": "CSEN202",
+          "name": "Introduction to Computer Programming"
+        }
+      ]
+    },
+    {
+      "code": "CSIS402",
+      "name": "Computer Organization and System Programming",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 4,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["ELCT201"],
+      "_id": "00000000000000000000013e",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000136",
+          "code": "ELCT201",
+          "name": "Digital Logic Design"
+        }
+      ]
+    },
+    {
+      "code": "CSEN401",
+      "name": "Computer Programming Lab",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 4,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["CSEN202", "CSEN301"],
+      "_id": "00000000000000000000013f",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000134",
+          "code": "CSEN202",
+          "name": "Introduction to Computer Programming"
+        },
+        {
+          "_id": "00000000000000000000013b",
+          "code": "CSEN301",
+          "name": "Data Structures and Algorithms"
+        }
+      ]
+    },
+    {
+      "code": "ELCT401",
+      "name": "Electric Circuits II",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 4,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["ELCT301"],
+      "_id": "000000000000000000000140",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000013a",
+          "code": "ELCT301",
+          "name": "Electric Circuits I"
+        }
+      ]
+    },
+    {
+      "code": "COMM401",
+      "name": "Signal and System Theory",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 4,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["MATH103"],
+      "_id": "000000000000000000000141",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000012d",
+          "code": "MATH103",
+          "name": "Maths"
+        }
+      ]
+    },
+    {
+      "code": "MATH501",
+      "name": "Mathematics V (Discrete Math)",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 5,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000142",
+      "prerequisites": []
+    },
+    {
+      "code": "DMET501",
+      "name": "Introduction to Media Engineering",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 5,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["CSEN202"],
+      "_id": "000000000000000000000143",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000134",
+          "code": "CSEN202",
+          "name": "Introduction to Computer Programming"
+        }
+      ]
+    },
+    {
+      "code": "CSEN501",
+      "name": "Data Base I",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 5,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000144",
+      "prerequisites": []
+    },
+    {
+      "code": "CSEN503",
+      "name": "Introduction to Communication Networks",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 5,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["CSEN301"],
+      "_id": "000000000000000000000145",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000013b",
+          "code": "CSEN301",
+          "name": "Data Structures and Algorithms"
+        }
+      ]
+    },
+    {
+      "code": "CSEN605",
+      "name": "Digital System Design",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 5,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000146",
+      "prerequisites": []
+    },
+    {
+      "code": "CSEN502",
+      "name": "Theory of Computation",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 5,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["CSEN202"],
+      "_id": "000000000000000000000147",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000134",
+          "code": "CSEN202",
+          "name": "Introduction to Computer Programming"
+        }
+      ]
+    },
+    {
+      "code": "DMET502",
+      "name": "Computer Graphics",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET", "CSEN"],
+      "recommendedSemester": 5,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["CSEN202", "CSEN301"],
+      "recommendedSemestersByMajor": {
+        "DMET": 5,
+        "CSEN": 7
+      },
+      "_id": "000000000000000000000148",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000134",
+          "code": "CSEN202",
+          "name": "Introduction to Computer Programming"
+        },
+        {
+          "_id": "00000000000000000000013b",
+          "code": "CSEN301",
+          "name": "Data Structures and Algorithms"
+        }
+      ]
+    },
+    {
+      "code": "CSEN601",
+      "name": "Computer System Architecture",
+      "creditHours": 6,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 6,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["ELCT201", "CSIS402"],
+      "_id": "000000000000000000000149",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000136",
+          "code": "ELCT201",
+          "name": "Digital Logic Design"
+        },
+        {
+          "_id": "00000000000000000000013e",
+          "code": "CSIS402",
+          "name": "Computer Organization and System Programming"
+        }
+      ]
+    },
+    {
+      "code": "CSEN602",
+      "name": "Operating Systems",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 6,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["CSEN301"],
+      "_id": "00000000000000000000014a",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000013b",
+          "code": "CSEN301",
+          "name": "Data Structures and Algorithms"
+        }
+      ]
+    },
+    {
+      "code": "MNGT601",
+      "name": "Introduction to Management",
+      "creditHours": 2,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 6,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000014b",
+      "prerequisites": []
+    },
+    {
+      "code": "DMET602",
+      "name": "Network and Media lab",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 6,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["CSEN503"],
+      "_id": "00000000000000000000014c",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000145",
+          "code": "CSEN503",
+          "name": "Introduction to Communication Networks"
+        }
+      ]
+    },
+    {
+      "code": "CSEN603",
+      "name": "Software Engineering",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 6,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000014d",
+      "prerequisites": []
+    },
+    {
+      "code": "CSEN604",
+      "name": "Data Bases II",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 6,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["CSEN501"],
+      "_id": "00000000000000000000014e",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000144",
+          "code": "CSEN501",
+          "name": "Data Base I"
+        }
+      ]
+    },
+    {
+      "code": "DMET601",
+      "name": "Web Technologies and Usability",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 6,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["CSEN202"],
+      "_id": "00000000000000000000014f",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000134",
+          "code": "CSEN202",
+          "name": "Introduction to Computer Programming"
+        }
+      ]
+    },
+    {
+      "code": "DMET603",
+      "name": "Digital Signal Processing",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 6,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["COMM401"],
+      "_id": "000000000000000000000150",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000141",
+          "code": "COMM401",
+          "name": "Signal and System Theory"
+        }
+      ]
+    },
+    {
+      "code": "CSEN701",
+      "name": "Embedded System Architecture",
+      "creditHours": 5,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 7,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000151",
+      "prerequisites": []
+    },
+    {
+      "code": "CSEN703",
+      "name": "Analysis and Design of Algorithms",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 7,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000152",
+      "prerequisites": []
+    },
+    {
+      "code": "CSEN702",
+      "name": "Microprocessors",
+      "creditHours": 5,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 7,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["CSEN601"],
+      "_id": "000000000000000000000153",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000149",
+          "code": "CSEN601",
+          "name": "Computer System Architecture"
+        }
+      ]
+    },
+    {
+      "code": "CSEN704",
+      "name": "Advanced Computer Lab",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 7,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000154",
+      "prerequisites": []
+    },
+    {
+      "code": "DMET702",
+      "name": "Visualization and Animation",
+      "creditHours": 7,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 7,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["CSEN202", "CSEN301", "DMET502"],
+      "_id": "000000000000000000000155",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000134",
+          "code": "CSEN202",
+          "name": "Introduction to Computer Programming"
+        },
+        {
+          "_id": "00000000000000000000013b",
+          "code": "CSEN301",
+          "name": "Data Structures and Algorithms"
+        },
+        {
+          "_id": "000000000000000000000148",
+          "code": "DMET502",
+          "name": "Computer Graphics"
+        }
+      ]
+    },
+    {
+      "code": "DMET703",
+      "name": "Video and Audio Technology",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 7,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["DMET603"],
+      "_id": "000000000000000000000156",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000150",
+          "code": "DMET603",
+          "name": "Digital Signal Processing"
+        }
+      ]
+    },
+    {
+      "code": "DMET704",
+      "name": "Multimedia & Networking",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 7,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["CSEN503"],
+      "_id": "000000000000000000000157",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000145",
+          "code": "CSEN503",
+          "name": "Introduction to Communication Networks"
+        }
+      ]
+    },
+    {
+      "code": "DMET706",
+      "name": "Advanced Media Lab",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 7,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000158",
+      "prerequisites": []
+    },
+    {
+      "code": "DMET901",
+      "name": "Computer Vision",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["DMET502"],
+      "_id": "000000000000000000000159",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000148",
+          "code": "DMET502",
+          "name": "Computer Graphics"
+        }
+      ]
+    },
+    {
+      "code": "CSEN901",
+      "name": "Artificial Intelligence",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["CSEN301"],
+      "_id": "00000000000000000000015a",
+      "prerequisites": [
+        {
+          "_id": "00000000000000000000013b",
+          "code": "CSEN301",
+          "name": "Data Structures and Algorithms"
+        }
+      ]
+    },
+    {
+      "code": "CSEN903",
+      "name": "Advanced Computer Lab",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000015b",
+      "prerequisites": []
+    },
+    {
+      "code": "DMET902",
+      "name": "Advanced Video Processing",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": ["DMET603", "DMET703"],
+      "_id": "00000000000000000000015c",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000150",
+          "code": "DMET603",
+          "name": "Digital Signal Processing"
+        },
+        {
+          "_id": "000000000000000000000156",
+          "code": "DMET703",
+          "name": "Video and Audio Technology"
+        }
+      ]
+    },
+    {
+      "code": "DMET904",
+      "name": "Advanced Media Lab",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000015d",
+      "prerequisites": []
+    },
+    {
+      "code": "HUMA1001",
+      "name": "Project Management",
+      "creditHours": 4,
+      "courseType": "huma",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000015e",
+      "prerequisites": []
+    },
+    {
+      "code": "CSEN1001",
+      "name": "Computer and Network Security",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000015f",
+      "prerequisites": []
+    },
+    {
+      "code": "CSEN1002",
+      "name": "Advanced Computer Lab",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000160",
+      "prerequisites": []
+    },
+    {
+      "code": "CSEN1003",
+      "name": "Compiler",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["CSEN502"],
+      "_id": "000000000000000000000161",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000147",
+          "code": "CSEN502",
+          "name": "Theory of Computation"
+        }
+      ]
+    },
+    {
+      "code": "DMET1001",
+      "name": "Image Processing",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["DMET603"],
+      "_id": "000000000000000000000162",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000150",
+          "code": "DMET603",
+          "name": "Digital Signal Processing"
+        }
+      ]
+    },
+    {
+      "code": "DMET1002",
+      "name": "Advanced Media Lab",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000163",
+      "prerequisites": []
+    },
+    {
+      "code": "DMET1003",
+      "name": "Audio and Acoustics",
+      "creditHours": 4,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": ["DMET603", "COMM401"],
+      "_id": "000000000000000000000164",
+      "prerequisites": [
+        {
+          "_id": "000000000000000000000150",
+          "code": "DMET603",
+          "name": "Digital Signal Processing"
+        },
+        {
+          "_id": "000000000000000000000141",
+          "code": "COMM401",
+          "name": "Signal and System Theory"
+        }
+      ]
+    },
+    {
+      "code": "AS102",
+      "name": "English for Academic Purposes",
+      "creditHours": 2,
+      "courseType": "huma",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 1,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000165",
+      "prerequisites": []
+    },
+    {
+      "code": "SM101",
+      "name": "Scientific Methods",
+      "creditHours": 2,
+      "courseType": "huma",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 1,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000166",
+      "prerequisites": []
+    },
+    {
+      "code": "CPS402",
+      "name": "Communication and Presentation Skills",
+      "creditHours": 2,
+      "courseType": "huma",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 4,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000167",
+      "prerequisites": []
+    },
+    {
+      "code": "RPW401",
+      "name": "Research Paper Writing",
+      "creditHours": 2,
+      "courseType": "huma",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 4,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000168",
+      "prerequisites": []
+    },
+    {
+      "code": "DE101",
+      "name": "German 1",
+      "creditHours": 4,
+      "courseType": "huma",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 1,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000169",
+      "prerequisites": []
+    },
+    {
+      "code": "DE202",
+      "name": "German 2",
+      "creditHours": 4,
+      "courseType": "huma",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 2,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000016a",
+      "prerequisites": []
+    },
+    {
+      "code": "DE303",
+      "name": "German 3",
+      "creditHours": 4,
+      "courseType": "huma",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 3,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000016b",
+      "prerequisites": []
+    },
+    {
+      "code": "DE404",
+      "name": "German 4",
+      "creditHours": 4,
+      "courseType": "huma",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 4,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000016c",
+      "prerequisites": []
+    },
+    {
+      "code": "SEMINAR1001",
+      "name": "Seminar",
+      "creditHours": 2,
+      "courseType": "core",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000016d",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT901",
+      "name": "Elective 1",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000016e",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT902",
+      "name": "Elective 2",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "00000000000000000000016f",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT903",
+      "name": "Elective 3",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000170",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT904",
+      "name": "Elective 4",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000171",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT905",
+      "name": "Elective 5",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 9,
+      "offeringSeasons": ["Winter"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000172",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT1001",
+      "name": "Elective 6",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000173",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT1002",
+      "name": "Elective 7",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000174",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT1003",
+      "name": "Elective 8",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000175",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT1004",
+      "name": "Elective 9",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000176",
+      "prerequisites": []
+    },
+    {
+      "code": "ELCT1005",
+      "name": "Elective 10",
+      "creditHours": 4,
+      "courseType": "elective",
+      "faculty": "engineering",
+      "majors": ["CSEN", "DMET"],
+      "recommendedSemester": 10,
+      "offeringSeasons": ["Spring"],
+      "prerequisiteCodes": [],
+      "_id": "000000000000000000000177",
+      "prerequisites": []
+    }
+  ]
+}

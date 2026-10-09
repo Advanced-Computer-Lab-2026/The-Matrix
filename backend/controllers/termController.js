@@ -8,6 +8,25 @@ const AcademicRecord = require("../models/AcademicRecord");
 const ScheduleTemplate = require("../models/ScheduleTemplate");
 const SwapRequest = require("../models/SwapRequest");
 
+const getTerms = async (req, res) => {
+    try {
+        const terms = await AcademicTerm.find().sort({ academicYear: -1, season: 1 });
+        return res.status(200).json({ count: terms.length, terms });
+    } catch (error) {
+        return res.status(500).json({ message: "Failed to retrieve academic terms" });
+    }
+};
+
+const getTermById = async (req, res) => {
+    try {
+        const term = await AcademicTerm.findById(req.params.id);
+        if (!term) return res.status(404).json({ message: "Term not found" });
+        return res.status(200).json({ term });
+    } catch (error) {
+        return res.status(400).json({ message: "Invalid term ID" });
+    }
+};
+
 function sendError(res, error) {
     if (error.code === 11000) {
         const activeTermConflict =
@@ -157,6 +176,8 @@ const deleteTerm = async (req, res) => {
 };
 
 module.exports = {
+    getTerms,
+    getTermById,
     createTerm,
     updateTerm,
     deleteTerm

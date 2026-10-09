@@ -7,6 +7,7 @@ const { protect, authorize } = require("../middleware/auth");
 
 const {
     getStudents,
+    getStudentById,
     assignStandardScheduleGroup,
     getMandatoryCourseCandidates
 } = require("../controllers/studentController");
@@ -31,6 +32,13 @@ router.patch(
     protect,
     authorize("coordinator"),
     assignStandardScheduleGroup
+);
+
+router.get(
+    "/:studentId",
+    protect,
+    authorize("advisor", "coordinator", "administrator"),
+    getStudentById
 );
 
 module.exports = router;

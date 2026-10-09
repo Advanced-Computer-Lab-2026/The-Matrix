@@ -7,6 +7,7 @@ const {
     formatScheduleCourses,
     buildWeeklyTimetable
 } = require("../utils/scheduleFormatter");
+const { validateScheduleItems } = require("../services/scheduleValidation");
 const getStudentSchedule = async (req, res) => {
     try {
         const { studentId } = req.params;
@@ -44,7 +45,10 @@ const getStudentSchedule = async (req, res) => {
                 message: "Schedule not found"
             });
         }
-        if (student.studentType === "normal" &&
+        const isStaff = ["advisor", "coordinator", "administrator"]
+            .includes(req.user?.role);
+
+        if (!isStaff && student.studentType === "normal" &&
             schedule.status !== "Processed") {
 
             return res.status(403).json({
@@ -52,11 +56,41 @@ const getStudentSchedule = async (req, res) => {
             });
         }
 
-        if (student.studentType === "advising" &&
-            !["Ready for Student Review", "Processed"].includes(schedule.status)) {
+        if (student.studentType === "advising") {
+            const studentMayView = [
+                "Ready for Student Review",
+                "Ready to Process",
+                "Processed"
+            ]
+                .includes(schedule.status);
+            if (!isStaff && !studentMayView) {
+                return res.status(403).json({
+                    message: "Schedule is not ready for student review"
+                });
+            }
+        }
 
-            return res.status(403).json({
-                message: "Schedule is not ready for student review"
+        try {
+            const validation = validateScheduleItems(schedule.courses.map(item => ({
+                course: item.course,
+                offering: item.offering,
+                selectedSlots: item.selectedSlots
+            })), {
+                term: activeTerm._id,
+                major: student.major,
+                semester: student.currentSemester,
+                requireComplete: schedule.status !== "Draft",
+                requirePublished: true,
+                errorStatus: 409
+            });
+            if (schedule.status !== "Draft" && validation.selectedCreditHours < 0) {
+                throw new Error("Invalid schedule credit hours");
+            }
+        } catch (error) {
+            return res.status(isStaff ? (error.status || 409) : 403).json({
+                message: isStaff
+                    ? error.message
+                    : "Schedule is not ready for student review"
             });
         }
         const formattedCourses = formatScheduleCourses(schedule);
@@ -223,6 +257,23 @@ const getAlternativeGroups = async (req, res) => {
                     selectedSlots: item.selectedSlots
                 }))
             });
+
+            try {
+                validateScheduleItems(template.courses.map(item => ({
+                    course: item.courseOffering.course,
+                    offering: item.courseOffering,
+                    selectedSlots: item.selectedSlots
+                })), {
+                    term: activeTerm._id,
+                    major: student.major,
+                    semester: student.currentSemester,
+                    requireComplete: true,
+                    requirePublished: true,
+                    errorStatus: 400
+                });
+            } catch (error) {
+                continue;
+            }
 
             const weeklyTimetable = buildWeeklyTimetable(formattedCourses);
 

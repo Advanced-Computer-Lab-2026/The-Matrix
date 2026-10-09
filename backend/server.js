@@ -2,6 +2,9 @@ const express = require("express");
 const dotenv = require("dotenv");
 const connectDB = require("./config/db");
 const path = require("path");
+dotenv.config({
+    path: path.join(__dirname, ".env")
+});
 const scheduleTemplateRoutes = require("./routes/scheduleTemplateRoutes");
 const offeringManagementRoutes = require("./routes/offeringManagementRoutes");
 const courseOfferingRoutes = require("./routes/courseOfferingRoutes");
@@ -16,9 +19,6 @@ const userRoutes = require("./routes/userRoutes");
 
 
 const schedulingPreferenceRoutes = require("./routes/schedulingPreferenceRoutes");
-dotenv.config({
-    path: path.join(__dirname, ".env")
-});
 
 connectDB();
 
@@ -28,6 +28,10 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/student-schedules", studentScheduleRoutes);
+app.use("/api/swaps", require("./routes/swapRoutes"));
+app.use("/api/slot-change-requests", require("./routes/slotChangeRoutes"));
+app.use("/api/graduation-plans", require("./routes/graduationPlanRoutes"));
+app.use("/api/workflow-requests", require("./routes/workflowRequestRoutes"));
 app.use("/api/course-offerings", courseOfferingRoutes);
 app.use("/api/profile", require("./routes/profileRoutes"));
 app.use("/api/wallet", require("./routes/walletRoutes"));
@@ -39,6 +43,11 @@ app.use("/api/courses", courseRoutes);
 app.use("/api/schedule-templates", scheduleTemplateRoutes);
 app.use("/api/courses/import", courseImportRoutes);
 app.use("/api/auth", passwordResetRoutes);
+
+// Routes
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/advisors', require('./routes/advisorRoutes'));
+app.use('/api/students', require('./routes/academicRoutes')); // Area 9
 
 app.get("/", function (req, res) {
     res.send("The Matrix API is running");

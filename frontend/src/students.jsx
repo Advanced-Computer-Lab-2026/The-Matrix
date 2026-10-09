@@ -1,0 +1,1114 @@
+import React, { useEffect, useState } from "react";
+import {
+  Badge,
+  Empty,
+  ErrorBox,
+  Field,
+  Loading,
+  Notice,
+  Panel,
+  Select,
+  Table,
+  Confirm,
+  date,
+  idOf,
+  pretty,
+  useResource,
+} from "./components.jsx";
+import { PageTitle, AcademicHistory, Wallet } from "./App.jsx";
+import { saveBlob } from "./api.js";
+export const DAYS = [
+  "Saturday",
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+];
+export function termsFrom(offerings) {
+  return [
+    ...new Map(
+      offerings.filter((o) => o.term?._id).map((o) => [o.term._id, o.term]),
+    ).values(),
+  ];
+}
+export function useTerms(ctx) {
+  const resource = useResource(
+    (signal) =>
+      ctx.demo
+        ? Promise.resolve({ terms: ctx.demo.db.terms })
+        : ctx.api("/terms", { signal }),
+    [ctx.api, ctx.demo],
+  );
+  return {
+    ...resource,
+    terms: ctx.demo
+      ? ctx.demo.db.terms
+      : resource.data?.terms || termsFrom(resource.data?.offerings || []),
+  };
+}
+const workflow = [
+  "Schedule Assigned",
+  "Swap Request Open",
+  "Swap Completed",
+  "Swap Withdrawn",
+  "Swap Expired",
+  "Not Started",
+  "Draft",
+  "Ready for Student Review",
+  "Change Request Pending",
+  "Pending Approval",
+  "Awaiting Payment Choice",
+  "Deferred to Next Installment",
+  "Ready to Process",
+  "Processed",
+  "Reopened",
+];
+
+export function Students({ ctx, resource, onSelect }) {
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState({});
+  const [advanced, setAdvanced] = useState(false);
+  const update = (key, value) => setFilters({ ...filters, [key]: value });
+  const pendingResource = useResource(
+    (signal) =>
+      filters.pendingRequestType
+        ? ctx.api(
+            `/students?pendingRequestType=${encodeURIComponent(filters.pendingRequestType)}`,
+            { signal },
+          )
+        : Promise.resolve({ students: ctx.students }),
+    [ctx.api, filters.pendingRequestType, ctx.students],
+  );
+  const source =
+    ctx.role === "advisor"
+      ? (pendingResource.data?.students || []).filter(
+          (s) => s.studentType === "advising",
+        )
+      : pendingResource.data?.students || ctx.students;
+  const advisors = [
+    ...new Map(
+      source
+        .filter((s) => s.assignedAdvisor?._id)
+        .map((s) => [s.assignedAdvisor._id, s.assignedAdvisor]),
+    ).values(),
+  ];
+  const shown = source.filter((s) => {
+    const text =
+      `${s.studentId} ${s.user?.fullName} ${s.user?.email}`.toLowerCase();
+    if (!text.includes(search.toLowerCase().trim())) return false;
+    return Object.entries(filters).every(
+      ([k, v]) =>
+        !v ||
+        k === "pendingRequestType" ||
+        (k === "assignedAdvisor"
+          ? idOf(s.assignedAdvisor) === v
+          : k === "enrollmentStatus"
+            ? s.user?.enrollmentStatus === v
+            : k === "advisingReasons"
+              ? s.advisingReasons?.includes(v)
+              : String(s[k] ?? "") === v),
+    );
+  });
+  return (
+    <>
+      <PageTitle
+        title={ctx.role === "advisor" ? "Advising students" : "Students"}
+        description="Search, filter, and open a student's academic workspace."
+        action={<button onClick={resource.reload}>Refresh</button>}
+      />
+      <ErrorBox
+        error={resource.error || pendingResource.error}
+        retry={() => {
+          resource.reload();
+          pendingResource.reload();
+        }}
+      />
+      <div className="search-panel">
+        <Field label="Search students">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Student ID, name, or GUC email"
+          />
+        </Field>
+        <Select
+          label="Major"
+          value={filters.major || ""}
+          onChange={(v) => update("major", v)}
+          empty="All majors"
+          options={["CSEN", "DMET", "undeclared"]}
+        />
+        <Select
+          label="Workflow status"
+          value={filters.workflowStatus || ""}
+          onChange={(v) => update("workflowStatus", v)}
+          empty="All statuses"
+          options={workflow}
+        />
+        <button onClick={() => setAdvanced(!advanced)}>
+          {advanced ? "Fewer filters" : "More filters"}
+        </button>
+      </div>
+      {advanced && (
+        <div className="filter-panel form-grid">
+          <Select
+            label="Student type"
+            value={filters.studentType || ""}
+            onChange={(v) => update("studentType", v)}
+            empty="All types"
+            options={
+              ctx.role === "advisor" ? ["advising"] : ["normal", "advising"]
+            }
+          />
+          <Select
+            label="Assigned advisor"
+            value={filters.assignedAdvisor || ""}
+            onChange={(v) => update("assignedAdvisor", v)}
+            empty="All advisors"
+            options={advisors.map((a) => ({
+              value: a._id,
+              label:
+                a.fullName +
+                (a._id === ctx.user.id ? " (My assigned students)" : ""),
+            }))}
+          />
+          <Select
+            label="Semester"
+            value={filters.currentSemester || ""}
+            onChange={(v) => update("currentSemester", v)}
+            empty="All semesters"
+            options={Array.from({ length: 10 }, (_, i) => String(i + 1))}
+          />
+          <Select
+            label="Academic standing"
+            value={filters.academicStanding || ""}
+            onChange={(v) => update("academicStanding", v)}
+            empty="All standings"
+            options={["Good Academic Standing", "Probation"]}
+          />
+          <Select
+            label="Blocking step"
+            value={filters.blockingStep || ""}
+            onChange={(v) => update("blockingStep", v)}
+            empty="All steps"
+            options={[
+              ...new Set(source.map((s) => s.blockingStep).filter(Boolean)),
+            ]}
+          />
+          <Select
+            label="Account status"
+            value={filters.enrollmentStatus || ""}
+            onChange={(v) => update("enrollmentStatus", v)}
+            empty="All accounts"
+            options={["active", "inactive"]}
+          />
+          {ctx.role === "advisor" && (
+            <Select
+              label="Advising reason"
+              value={filters.advisingReasons || ""}
+              onChange={(v) => update("advisingReasons", v)}
+              empty="All reasons"
+              options={[
+                "probation",
+                "more_than_two_failed_courses_in_a_season",
+                "unattended_courses",
+                "undeclared_major",
+                "transfer",
+              ]}
+            />
+          )}
+          {ctx.role === "advisor" && (
+            <Select
+              label="Pending request type"
+              value={filters.pendingRequestType || ""}
+              onChange={(v) => update("pendingRequestType", v)}
+              empty="All request types"
+              options={[
+                { value: "mandatory_removal", label: "Mandatory removal" },
+                { value: "extra_hours", label: "Extra hours" },
+                { value: "slot_change", label: "Slot change" },
+                { value: "exit_exam", label: "Exit exam" },
+              ]}
+            />
+          )}
+          <button
+            onClick={() => {
+              setSearch("");
+              setFilters({});
+            }}
+          >
+            Clear all filters
+          </button>
+        </div>
+      )}
+      <div className="results-label">
+        <b>{shown.length} students</b>
+        <span>Statuses come from workflow records.</span>
+      </div>
+      {resource.loading || pendingResource.loading ? (
+        <Loading />
+      ) : (
+        <Panel title="Student directory">
+          <Table
+            rows={shown}
+            columns={[
+              {
+                label: "Student",
+                render: (s) => (
+                  <button className="student-link" onClick={() => onSelect(s)}>
+                    <b>{s.user?.fullName || "Unnamed account"}</b>
+                    <small>
+                      {s.studentId} · {s.user?.email}
+                    </small>
+                  </button>
+                ),
+              },
+              {
+                label: "Academic",
+                render: (s) => (
+                  <>
+                    <b>
+                      {s.major} · Semester {s.currentSemester}
+                    </b>
+                    <small>{pretty(s.studentType)} student</small>
+                  </>
+                ),
+              },
+              {
+                label: "Advisor",
+                render: (s) => s.assignedAdvisor?.fullName || "Not assigned",
+              },
+              {
+                label: "Workflow",
+                render: (s) => (
+                  <>
+                    <Badge>{s.workflowStatus}</Badge>
+                    <small>{s.blockingStep || "No blocking step"}</small>
+                  </>
+                ),
+              },
+              {
+                label: "Last update",
+                render: (s) => date(s.workflowLastUpdated),
+              },
+              {
+                label: "Account",
+                render: (s) => (
+                  <Badge>{s.user?.enrollmentStatus || "Unknown"}</Badge>
+                ),
+              },
+            ]}
+            empty="No students match these filters."
+          />
+        </Panel>
+      )}
+    </>
+  );
+}
+
+export function StudentDetail({ student, ctx, onBack }) {
+  const [tab, setTab] = useState("details");
+  const [confirm, setConfirm] = useState(false);
+  const [current, setCurrent] = useState(student);
+  const [advisor, setAdvisor] = useState(idOf(student.assignedAdvisor));
+  const [advisorEmail, setAdvisorEmail] = useState("");
+  const [term, setTerm] = useState("");
+  const [group, setGroup] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const terms = useTerms(ctx);
+  const details = useResource(
+    (signal) => ctx.demo
+      ? Promise.resolve({ student })
+      : ctx.api(`/students/${student._id}`, { signal }),
+    [ctx.api, ctx.demo, student._id],
+  );
+  useEffect(() => {
+    if (details.data?.student) setCurrent(details.data.student);
+  }, [details.data]);
+  const tabs = [
+    "details",
+    "schedule",
+    ...(student.studentType === "advising" && ["advisor", "coordinator"].includes(ctx.role)
+      ? ["preferences", "mandatory", "history"]
+      : []),
+  ];
+  return (
+    <>
+      <button className="text-button back" onClick={onBack}>
+        Back to student directory
+      </button>
+      <PageTitle
+        title={current.user?.fullName || current.studentId}
+        description={`${current.studentId} · ${current.major} · Semester ${current.currentSemester}`}
+        action={<Badge>{current.workflowStatus}</Badge>}
+      />
+      <ErrorBox error={details.error} retry={details.reload} />
+      {details.loading && <Loading />}
+      <div className="tabs">
+        {tabs.map((t) => (
+          <button
+            key={t}
+            className={tab === t ? "active" : ""}
+            onClick={() => setTab(t)}
+          >
+            {pretty(t)}
+          </button>
+        ))}
+      </div>
+      {tab === "details" && (
+        <>
+          <Panel title="Student details">
+            <div className="detail-grid">
+              {[
+                ["GUC email", current.user?.email],
+                ["Student type", pretty(current.studentType)],
+                ["Academic standing", current.academicStanding],
+                ["GPA", current.gpa],
+                ["Completed credit hours", current.completedCreditHours],
+                [
+                  "Assigned advisor",
+                  current.assignedAdvisor?.fullName || "Not assigned",
+                ],
+                ["Advisor email", current.assignedAdvisor?.email || "—"],
+                ["Blocking step", current.blockingStep || "None"],
+                ["Last update", date(current.workflowLastUpdated)],
+                ["Account status", current.user?.enrollmentStatus],
+              ].map(([l, v]) => (
+                <div key={l}>
+                  <small>{l}</small>
+                  <b>{v ?? "—"}</b>
+                </div>
+              ))}
+            </div>
+          </Panel>
+          {ctx.role === "administrator" && (
+            <Panel title="Account access">
+              <p>
+                Deactivation prevents login and preserves the student's records.
+              </p>
+              <button
+                className={
+                  current.user?.enrollmentStatus === "active" ? "danger" : ""
+                }
+                onClick={() => setConfirm(true)}
+              >
+                {current.user?.enrollmentStatus === "active"
+                  ? "Deactivate account"
+                  : "Activate account"}
+              </button>
+            </Panel>
+          )}
+          {ctx.role === "coordinator" && current.studentType === "advising" && (
+            <Panel title="Assign an advisor">
+              {ctx.demo ? (
+                <Select
+                  label="Advisor"
+                  value={advisor}
+                  onChange={setAdvisor}
+                  options={(
+                    ctx.demo.db.users.filter(
+                      (u) => u.role === "advisor" && u.isInAdvisingSystem,
+                    ) || []
+                  ).map((u) => ({ value: u._id, label: u.fullName }))}
+                />
+              ) : (
+                <Field label="Advisor GUC email">
+                  <input
+                    type="email"
+                    required
+                    value={advisorEmail}
+                    onChange={(e) => setAdvisorEmail(e.target.value)}
+                    placeholder="advisor@guc.edu.eg"
+                  />
+                </Field>
+              )}
+              <button
+                className="primary"
+                disabled={busy || (ctx.demo ? !advisor : !advisorEmail)}
+                onClick={async () => {
+                  setBusy(true);
+                  setError(null);
+                  try {
+                    if (ctx.demo) {
+                      const a = ctx.demo.db.users.find((u) => u._id === advisor);
+                      ctx.demo.db.students.find(
+                        (s) => s._id === current._id,
+                      ).assignedAdvisor = a;
+                      setCurrent({ ...current, assignedAdvisor: a });
+                    } else {
+                      const result = await ctx.api(
+                        `/students/${current._id}/advisor`,
+                        {
+                          method: "PATCH",
+                          body: { advisorEmail },
+                        },
+                      );
+                      setCurrent({
+                        ...current,
+                        assignedAdvisor: result.advisor || null,
+                      });
+                    }
+                    ctx.reloadStudents();
+                    ctx.notify("Advisor assignment updated.");
+                  } catch (e) {
+                    setError(e);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {busy ? "Saving…" : "Assign advisor"}
+              </button>
+              <ErrorBox error={error} />
+            </Panel>
+          )}
+          {ctx.role === "coordinator" && current.studentType === "normal" && (
+            <Panel title="Assign standard schedule group">
+              <ErrorBox error={terms.error} />
+              <Notice>
+                Only a published template matching the student’s term, major,
+                semester, and group can be assigned.
+              </Notice>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setBusy(true);
+                  setError(null);
+                  try {
+                    const result = await ctx.api(
+                      `/students/${current._id}/standard-group`,
+                      {
+                        method: "PATCH",
+                        body: {
+                          term,
+                          studyGroup: Number(group),
+                          coordinatorId: ctx.user.id,
+                        },
+                      },
+                    );
+                    setCurrent({ ...current, ...result.student });
+                    ctx.reloadStudents();
+                    ctx.notify("Standard group assigned.");
+                  } catch (e) {
+                    setError(e);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <div className="form-grid">
+                  <Select
+                    required
+                    label="Academic term"
+                    value={term}
+                    onChange={setTerm}
+                    options={terms.terms.map((t) => ({
+                      value: t._id,
+                      label: t.season + " " + t.academicYear,
+                    }))}
+                  />
+                  <Field label="Study group number">
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      value={group}
+                      onChange={(e) => setGroup(e.target.value)}
+                    />
+                  </Field>
+                </div>
+                <ErrorBox error={error} />
+                <button
+                  className="primary"
+                  disabled={busy || !terms.terms.length}
+                >
+                  {busy ? "Assigning…" : "Assign group"}
+                </button>
+              </form>
+            </Panel>
+          )}
+        </>
+      )}
+      {tab === "schedule" && <Schedule student={current} ctx={ctx} />}{" "}
+      {tab === "preferences" && (
+        <Preferences student={current} ctx={ctx} readOnly />
+      )}
+      {tab === "mandatory" && <Mandatory student={current} ctx={ctx} />}{" "}
+      {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
+      {confirm && (
+        <Confirm
+          title="Change account access?"
+          text={`Change ${current.user?.fullName}'s account to ${current.user?.enrollmentStatus === "active" ? "inactive" : "active"}?`}
+          onClose={() => setConfirm(false)}
+          onConfirm={async () => {
+            const enrollmentStatus =
+              current.user?.enrollmentStatus === "active"
+                ? "inactive"
+                : "active";
+            await ctx.api(`/users/${idOf(current.user)}/status`, {
+              method: "PATCH",
+              body: { enrollmentStatus },
+            });
+            setCurrent({
+              ...current,
+              user: { ...current.user, enrollmentStatus },
+            });
+            ctx.reloadStudents();
+            ctx.notify("Account status updated.");
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+export function Calendar({ courses = [] }) {
+  const slots = courses.flatMap((c, i) =>
+    (c.slots || []).map((s) => ({
+      ...s,
+      courseCode: c.courseCode,
+      courseName: c.courseName,
+      index: i,
+    })),
+  );
+  const minutes = (t) => {
+    const [h, m] = String(t || "08:00")
+      .split(":")
+      .map(Number);
+    return h * 60 + m;
+  };
+  const start = Math.min(480, ...slots.map((s) => minutes(s.startTime)));
+  const end = Math.max(1020, ...slots.map((s) => minutes(s.endTime)));
+  const range = end - start;
+  return (
+    <div className="calendar-scroll">
+      <div className="calendar">
+        <div className="calendar-time">
+          <div className="day-heading">TIME</div>
+          <div className="calendar-body">
+            {Array.from({ length: Math.ceil(range / 60) + 1 }, (_, i) => (
+              <span
+                className="hour"
+                key={i}
+                style={{ top: ((i * 60) / range) * 100 + "%" }}
+              >
+                {String(Math.floor(start / 60) + i).padStart(2, "0")}:00
+              </span>
+            ))}
+          </div>
+        </div>
+        {DAYS.map((day) => {
+          const entries = slots.filter((s) => s.day === day);
+          return (
+            <div className="calendar-day" key={day}>
+              <div className="day-heading">
+                {day.slice(0, 3)}
+                {!entries.length && <small>Day off</small>}
+              </div>
+              <div className="calendar-body">
+                {entries.map((s, i) => (
+                  <div
+                    key={i}
+                    className={"session color-" + (s.index % 4)}
+                    style={{
+                      top: ((minutes(s.startTime) - start) / range) * 100 + "%",
+                      height:
+                        ((minutes(s.endTime) - minutes(s.startTime)) / range) *
+                          100 +
+                        "%",
+                    }}
+                    title={`${s.courseName} · ${s.type} · ${s.room}`}
+                  >
+                    <b>{s.courseCode}</b>
+                    <span>
+                      {pretty(s.type)} · G{s.groupNumber}
+                    </span>
+                    <small>
+                      {s.startTime}–{s.endTime}
+                    </small>
+                    <small>{s.room}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+export function Schedule({ student, ctx, alternatives = false }) {
+  const resource = useResource(
+    (signal) =>
+      ctx.api(
+        `/student-schedules/${encodeURIComponent(student.studentId)}${alternatives ? "/alternatives" : ""}`,
+        { signal },
+      ),
+    [ctx.api, student.studentId, alternatives],
+  );
+  const [selected, setSelected] = useState(null);
+  const [group, setGroup] = useState("");
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const data = resource.data;
+  const canDownload = ctx.role.endsWith("_student") || !!ctx.demo;
+  const groups = data?.alternativeGroups || [];
+  const active = alternatives
+    ? groups.find((g) => g.group === group) || groups[0]
+    : data;
+  const courses = active?.courses || [];
+  return (
+    <>
+      <PageTitle
+        title={alternatives ? "Eligible schedule groups" : "Weekly schedule"}
+        description={
+          alternatives
+            ? "Groups with exactly the same registered courses."
+            : "Your classes, times, rooms, and days off."
+        }
+        action={
+          !alternatives && canDownload && data?.status === "Processed" ? (
+            <div className="inline-actions">
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  if (ctx.demo) {
+                    window.print();
+                    return;
+                  }
+                  setBusy(true);
+                  setError(null);
+                  try {
+                    const blob = await ctx.api(
+                      `/student-schedules/${encodeURIComponent(student.studentId)}/download`,
+                      { binary: true },
+                    );
+                    saveBlob(blob, `schedule-${student.studentId}.pdf`);
+                  } catch (e) {
+                    setError(e);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Download PDF
+              </button>
+              <button onClick={() => window.print()}>Print</button>
+            </div>
+          ) : null
+        }
+      />
+      <ErrorBox error={resource.error || error} retry={resource.reload} />
+      {resource.loading ? (
+        <Loading />
+      ) : active ? (
+        <>
+          <div className="schedule-summary">
+            <div>
+              <strong>
+                {active.term?.season || data?.term?.season || "Schedule group"}{" "}
+                {active.term?.academicYear || ""}
+              </strong>
+              <small>
+                {student.studentId} ·{" "}
+                {alternatives ? active.group : active.status}
+              </small>
+            </div>
+            <div>
+              <b>
+                {alternatives
+                  ? courses.reduce((n, c) => n + Number(c.creditHours || 0), 0)
+                  : data.totalRegisteredCreditHours}{" "}
+                CH
+              </b>
+              <span>Registered credits</span>
+            </div>
+            <div>
+              <b>{courses.length}</b>
+              <span>Registered courses</span>
+            </div>
+          </div>
+          {alternatives && (
+            <Select
+              label="Destination group"
+              value={group || groups[0]?.group || ""}
+              onChange={setGroup}
+              options={groups.map((g) => g.group)}
+            />
+          )}
+          <Calendar courses={courses} />
+          <Panel title="Registered courses">
+            <Table
+              rows={courses}
+              rowKey="courseCode"
+              columns={[
+                {
+                  label: "Course",
+                  render: (c) => (
+                    <button
+                      className="student-link"
+                      onClick={() =>
+                        setSelected(
+                          selected === c.courseCode ? null : c.courseCode,
+                        )
+                      }
+                    >
+                      <b>{c.courseCode}</b>
+                      <small>{c.courseName}</small>
+                    </button>
+                  ),
+                },
+                { label: "Credit hours", key: "creditHours" },
+                {
+                  label: "Assigned sessions",
+                  render: (c) =>
+                    (c.slots || []).map((s) => pretty(s.type)).join(" · "),
+                },
+              ]}
+            />
+            {selected && (
+              <div className="course-detail">
+                <h3>
+                  {courses.find((c) => c.courseCode === selected)?.courseName}
+                </h3>
+                <Table
+                  rows={
+                    courses.find((c) => c.courseCode === selected)?.slots || []
+                  }
+                  columns={[
+                    { label: "Type", render: (s) => pretty(s.type) },
+                    { label: "Group", key: "groupNumber" },
+                    { label: "Day", key: "day" },
+                    {
+                      label: "Time",
+                      render: (s) => `${s.startTime}–${s.endTime}`,
+                    },
+                    { label: "Room", key: "room" },
+                  ]}
+                />
+                <button onClick={() => setSelected(null)}>
+                  Close course details
+                </button>
+              </div>
+            )}
+          </Panel>
+        </>
+      ) : (
+        !resource.error && (
+          <Empty
+            title={
+              alternatives ? "No eligible groups" : "No schedule available"
+            }
+          >
+            {alternatives
+              ? "No published group matches your exact registered course set."
+              : "A schedule must be available for the current term."}
+          </Empty>
+        )
+      )}
+    </>
+  );
+}
+
+const preferenceTypes = [
+  "preferred_day",
+  "avoided_day",
+  "preferred_time",
+  "avoided_time",
+  "preferred_group",
+  "desired_day_off",
+];
+export function Preferences({ student, ctx, readOnly = false }) {
+  const terms = useTerms(ctx);
+  const [term, setTerm] = useState("");
+  const activeTerm =
+    term ||
+    terms.terms.find((t) => t.isActive)?._id ||
+    terms.terms[0]?._id ||
+    "";
+  const selectedTerm = terms.terms.find((t) => t._id === activeTerm);
+  const [items, setItems] = useState(null);
+  const [note, setNote] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const resource = useResource(
+    (signal) =>
+      activeTerm
+        ? ctx.api(
+            `/students/${student._id}/scheduling-preferences?term=${encodeURIComponent(activeTerm)}`,
+            { signal },
+          )
+        : Promise.resolve({ preferences: [], note: "" }),
+    [ctx.api, student._id, activeTerm],
+  );
+  const preferences = items ?? resource.data?.preferences ?? [];
+  const currentNote = note ?? resource.data?.note ?? "";
+  const expired =
+    selectedTerm?.advisingDeadline &&
+    new Date(selectedTerm.advisingDeadline) < new Date();
+  const update = (i, key, value) =>
+    setItems(preferences.map((p, n) => (n === i ? { ...p, [key]: value } : p)));
+  return (
+    <>
+      <PageTitle
+        title="Scheduling preferences"
+        description={
+          readOnly
+            ? `${student.user?.fullName}'s latest preferences.`
+            : "Rank your preferences. Academic and scheduling rules take priority."
+        }
+      />
+      <ErrorBox
+        error={terms.error || resource.error || error}
+        retry={resource.reload}
+      />
+      {!terms.loading && !activeTerm && (
+        <Notice>
+          No academic terms are available. Ask your administrator to configure
+          the academic term before submitting preferences.
+        </Notice>
+      )}
+      <div className="form-grid">
+        <Select
+          label="Academic term"
+          value={activeTerm}
+          onChange={(v) => {
+            setTerm(v);
+            setItems(null);
+            setNote(null);
+            setError(null);
+          }}
+          options={terms.terms.map((t) => ({
+            value: t._id,
+            label: `${t.season} ${t.academicYear}`,
+          }))}
+        />
+        <div className="deadline">
+          <small>Advising deadline</small>
+          <b>{date(selectedTerm?.advisingDeadline)}</b>
+        </div>
+      </div>
+      {expired && !readOnly && (
+        <Notice kind="error">
+          The advising deadline has passed. Preferences cannot be changed.
+        </Notice>
+      )}
+      {resource.loading || terms.loading ? (
+        <Loading />
+      ) : (
+        <Panel
+          title={readOnly ? "Submitted preferences" : "Your priority list"}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setError(null);
+              try {
+                await ctx.api(
+                  `/students/${student._id}/scheduling-preferences`,
+                  {
+                    method: "PUT",
+                    body: {
+                      term: activeTerm,
+                      preferences: preferences.map((p, i) => ({
+                        ...p,
+                        priority: i + 1,
+                      })),
+                      note: currentNote,
+                    },
+                  },
+                );
+                ctx.notify("Scheduling preferences saved.");
+                setItems(null);
+                setNote(null);
+                resource.reload();
+              } catch (e) {
+                setError(e);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {preferences.map((p, i) => (
+              <div className="preference-row" key={i}>
+                <span className="priority">{i + 1}</span>
+                <Select
+                  label="Preference"
+                  disabled={readOnly || expired}
+                  required
+                  value={p.type}
+                  onChange={(v) => update(i, "type", v)}
+                  options={preferenceTypes}
+                />
+                {["preferred_day", "avoided_day", "desired_day_off"].includes(
+                  p.type,
+                ) && (
+                  <Select
+                    label="Day"
+                    disabled={readOnly || expired}
+                    required
+                    value={p.day || ""}
+                    onChange={(v) => update(i, "day", v)}
+                    options={DAYS}
+                  />
+                )}{" "}
+                {["preferred_time", "avoided_time"].includes(p.type) && (
+                  <>
+                    <Field label="Start time">
+                      <input
+                        type="time"
+                        required
+                        disabled={readOnly || expired}
+                        value={p.startTime || ""}
+                        onChange={(e) => update(i, "startTime", e.target.value)}
+                      />
+                    </Field>
+                    <Field label="End time">
+                      <input
+                        type="time"
+                        required
+                        disabled={readOnly || expired}
+                        value={p.endTime || ""}
+                        min={p.startTime || undefined}
+                        onChange={(e) => update(i, "endTime", e.target.value)}
+                      />
+                    </Field>
+                  </>
+                )}
+                {p.type === "preferred_group" && (
+                  <Field label="Group number">
+                    <input
+                      required
+                      disabled={readOnly || expired}
+                      value={p.groupNumber || ""}
+                      onChange={(e) => update(i, "groupNumber", e.target.value)}
+                    />
+                  </Field>
+                )}
+                {!readOnly && (
+                  <div className="inline-actions">
+                    <button
+                      type="button"
+                      aria-label={`Move preference ${i + 1} up`}
+                      disabled={i === 0 || expired}
+                      onClick={() => {
+                        const next = [...preferences];
+                        [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                        setItems(next);
+                      }}
+                    >
+                      Move up
+                    </button>
+                    <button
+                      type="button"
+                      disabled={expired}
+                      onClick={() =>
+                        setItems(preferences.filter((_, n) => n !== i))
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {!preferences.length && (
+              <Empty title="No preferences submitted">
+                A student can receive a schedule without submitting preferences.
+              </Empty>
+            )}
+            {!readOnly && (
+              <button
+                type="button"
+                disabled={expired || !activeTerm}
+                onClick={() =>
+                  setItems([
+                    ...preferences,
+                    {
+                      type: "preferred_day",
+                      day: "Sunday",
+                      priority: preferences.length + 1,
+                    },
+                  ])
+                }
+              >
+                Add preference
+              </button>
+            )}
+            <Field label="Optional note">
+              <textarea
+                rows="3"
+                readOnly={readOnly}
+                disabled={expired && !readOnly}
+                value={currentNote}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Field>
+            {readOnly ? (
+              <small>Last updated: {date(resource.data?.lastUpdatedAt)}</small>
+            ) : (
+              <div className="form-actions">
+                <button
+                  className="primary"
+                  disabled={busy || expired || !activeTerm}
+                >
+                  {busy ? "Saving…" : "Save preferences"}
+                </button>
+              </div>
+            )}
+          </form>
+        </Panel>
+      )}
+    </>
+  );
+}
+function Mandatory({ student, ctx }) {
+  const r = useResource(
+    (signal) =>
+      ctx.api(`/students/${student._id}/mandatory-course-candidates`, {
+        signal,
+      }),
+    [ctx.api, student._id],
+  );
+  return (
+    <>
+      <PageTitle
+        title="Mandatory course candidates"
+        description="Failed and unattended courses, excluding approved removals and completed courses."
+      />
+      <ErrorBox error={r.error} retry={r.reload} />
+      {r.loading ? (
+        <Loading />
+      ) : (
+        <Panel title="Mandatory candidates">
+          <Table
+            rows={r.data?.mandatoryCourseCandidates || []}
+            rowKey="courseCode"
+            columns={[
+              {
+                label: "Course",
+                render: (c) => (
+                  <>
+                    <b>{c.courseCode}</b>
+                    <small>{c.courseName}</small>
+                  </>
+                ),
+              },
+              { label: "Credit hours", key: "creditHours" },
+              {
+                label: "Academic status",
+                render: (c) =>
+                  (c.academicStatuses || []).map(pretty).join(", "),
+              },
+            ]}
+          />
+        </Panel>
+      )}
+    </>
+  );
+}

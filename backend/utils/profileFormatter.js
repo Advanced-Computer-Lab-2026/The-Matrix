@@ -20,10 +20,17 @@ const buildBaseProfile = (user) => ({
 
 // Extra fields for students only (explicit whitelist, never the raw document)
 const buildStudentProfile = (student) => ({
+    // Keep the public university ID separate from the MongoDB identifier. The
+    // frontend needs the latter for ownership-scoped preference routes while
+    // schedule routes use the former.
+    studentObjectId: String(student._id),
     studentId: student.studentId,
     studentType: student.studentType,
     major: student.major,
     currentSemester: student.currentSemester,
+    gpa: student.gpa,
+    completedCreditHours: student.completedCreditHours,
+    walletBalance: student.walletBalance,
     academicStanding: student.academicStanding,
     assignedAdvisor: student.assignedAdvisor
         ? {
@@ -31,7 +38,10 @@ const buildStudentProfile = (student) => ({
               email: student.assignedAdvisor.email
           }
         : null,
-    scheduleStatus: student.workflowStatus
+    scheduleStatus: student.workflowStatus,
+    workflowStatus: student.workflowStatus,
+    blockingStep: student.blockingStep,
+    workflowLastUpdated: student.workflowLastUpdated
 });
 
 module.exports = {

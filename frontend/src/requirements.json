@@ -1,0 +1,370 @@
+[
+  {
+    "id": 1,
+    "action": "log in using my GUC email and password",
+    "roles": "Normal Student / Advising Student / Advisor / Coordinator / Administrator",
+    "page": "home",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 2,
+    "action": "reset my password using a one-time password sent to my GUC email",
+    "roles": "Normal Student / Advising Student / Advisor / Coordinator / Administrator",
+    "page": "home",
+    "status": "API available",
+    "note": "OTP request and password reset endpoints are connected."
+  },
+  {
+    "id": 3,
+    "action": "log out from the system",
+    "roles": "Normal Student / Advising Student / Advisor / Coordinator / Administrator",
+    "page": "home",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 4,
+    "action": "view my profile information applicable to my role",
+    "roles": "Normal Student / Advising Student / Advisor / Coordinator / Administrator",
+    "page": "profile",
+    "status": "API available",
+    "note": "The authenticated own-profile endpoint is connected."
+  },
+  {
+    "id": 5,
+    "action": "view my in-app notifications and mark them as read",
+    "roles": "Normal Student / Advising Student / Advisor / Coordinator / Administrator",
+    "page": "notifications",
+    "status": "API available",
+    "note": "Notification list and mark-as-read endpoints are connected."
+  },
+  {
+    "id": 6,
+    "action": "view a list of all GUC students and their current scheduling workflow status",
+    "roles": "Coordinator / Administrator",
+    "page": "students",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 7,
+    "action": "search for a GUC student using the student ID, full name or GUC email",
+    "roles": "Coordinator / Administrator",
+    "page": "students",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 8,
+    "action": "filter GUC students by student type, assigned Advisor, major, current semester, academic standing, workflow status, blocking step and account status",
+    "roles": "Coordinator / Administrator",
+    "page": "students",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 9,
+    "action": "view and select a GUC student from the displayed search or filter results to open the student's details",
+    "roles": "Coordinator / Administrator",
+    "page": "students",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 10,
+    "action": "activate or deactivate a user account",
+    "roles": "Administrator",
+    "page": "students",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 11,
+    "action": "add an advisor using the advisor's GUC email",
+    "roles": "Coordinator",
+    "page": "advisors",
+    "status": "API available",
+    "note": "Advisor list and add endpoint are connected."
+  },
+  {
+    "id": 12,
+    "action": "remove an advisor from the advising system using the advisor's GUC email",
+    "roles": "Coordinator",
+    "page": "advisors",
+    "status": "API available",
+    "note": "Advisor removal endpoint is connected."
+  },
+  {
+    "id": 13,
+    "action": "receive an email when I am added to or removed from the advising system",
+    "roles": "Advisor",
+    "page": "advisors",
+    "status": "API available",
+    "note": "Membership changes use the backend email service."
+  },
+  {
+    "id": 14,
+    "action": "assign or reassign an advisor to an advising student",
+    "roles": "Coordinator",
+    "page": "students",
+    "status": "API available",
+    "note": "Coordinator advisor assignment is connected."
+  },
+  {
+    "id": 15,
+    "action": "view the name and GUC email of my assigned advisor",
+    "roles": "Advising Student",
+    "page": "profile",
+    "status": "API available",
+    "note": "Own profile includes the assigned advisor."
+  },
+  {
+    "id": 16,
+    "action": "create an academic term and define its registration and advising-season dates",
+    "roles": "Administrator",
+    "page": "terms",
+    "status": "API available",
+    "note": "Term list, create, and update endpoints are connected."
+  },
+  {
+    "id": 17,
+    "action": "update an academic term and its registration and advising-season dates",
+    "roles": "Administrator",
+    "page": "terms",
+    "status": "API available",
+    "note": "Term list/detail, create, and update endpoints are connected."
+  },
+  {
+    "id": 18,
+    "action": "create a course in the course catalogue",
+    "roles": "Administrator",
+    "page": "courses",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 19,
+    "action": "view the course catalogue and the details of each course",
+    "roles": "Administrator",
+    "page": "courses",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 20,
+    "action": "update a course in the course catalogue",
+    "roles": "Administrator",
+    "page": "courses",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 21,
+    "action": "delete a course from the course catalogue",
+    "roles": "Administrator",
+    "page": "courses",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 22,
+    "action": "create a course offering and its lecture, tutorial and lab slots",
+    "roles": "Administrator",
+    "page": "offerings",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 23,
+    "action": "view course offerings for an academic term and select an offering to view all of its details and slots",
+    "roles": "Administrator",
+    "page": "offerings",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 25,
+    "action": "update a course offering or one of its lecture, tutorial or lab slots",
+    "roles": "Administrator",
+    "page": "offerings",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 26,
+    "action": "delete a course offering or one of its lecture, tutorial or lab slots",
+    "roles": "Administrator",
+    "page": "offerings",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 27,
+    "action": "publish or unpublish course offerings for a term",
+    "roles": "Administrator",
+    "page": "offerings",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 28,
+    "action": "create a standard schedule template for normal students by major, semester and study group",
+    "roles": "Coordinator",
+    "page": "templates",
+    "status": "API available",
+    "note": "Template list, create, update, and publication are connected."
+  },
+  {
+    "id": 29,
+    "action": "update a standard schedule template for normal students by major, semester and study group",
+    "roles": "Coordinator",
+    "page": "templates",
+    "status": "API available",
+    "note": "Template update and publication are connected."
+  },
+  {
+    "id": 30,
+    "action": "assign or reassign normal students to a standard schedule group",
+    "roles": "Coordinator",
+    "page": "templates",
+    "status": "API available",
+    "note": "Assignment uses published templates from the live API."
+  },
+  {
+    "id": 31,
+    "action": "view a student's current weekly schedule including course code, course name, lecture, tutorial and lab times and locations",
+    "roles": "Normal Student / Advising Student / Advisor / Coordinator / Administrator",
+    "page": "schedule",
+    "status": "API available",
+    "note": "Student and staff schedule access use the live schedule API."
+  },
+  {
+    "id": 32,
+    "action": "view my registered courses, the credit hours of each course and my total registered credit hours",
+    "roles": "Normal Student / Advising Student",
+    "page": "schedule",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 33,
+    "action": "select a registered course and view its assigned lecture, tutorial and lab details",
+    "roles": "Normal Student / Advising Student",
+    "page": "schedule",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 34,
+    "action": "view eligible destination group numbers and their complete weekly schedules for a whole-schedule swap",
+    "roles": "Normal Student",
+    "page": "alternatives",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 49,
+    "action": "download or print my processed schedule",
+    "roles": "Normal Student / Advising Student",
+    "page": "schedule",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 50,
+    "action": "view a list of advising students",
+    "roles": "Advisor",
+    "page": "students",
+    "status": "API available",
+    "note": "Advisor list is role-restricted by the backend."
+  },
+  {
+    "id": 51,
+    "action": "search for an advising student using the student ID, full name or GUC email",
+    "roles": "Advisor",
+    "page": "students",
+    "status": "API available",
+    "note": "Search works over the role-restricted student list."
+  },
+  {
+    "id": 52,
+    "action": "filter advising students by Advisor, major, advising reason, schedule status and pending-request type",
+    "roles": "Advisor",
+    "page": "students",
+    "status": "API available",
+    "note": "Advisor filters include pending-request type queries."
+  },
+  {
+    "id": 53,
+    "action": "view and select an advising student from the displayed search or filter results to open the student's advising details",
+    "roles": "Advisor",
+    "page": "students",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 54,
+    "action": "view a student's academic history organized into completed courses with grades, current courses and remaining courses",
+    "roles": "Advising Student / Advisor / Coordinator",
+    "page": "history",
+    "status": "API available",
+    "note": "Academic history is loaded from the live backend."
+  },
+  {
+    "id": 55,
+    "action": "select an attended academic year and view the corresponding transcript",
+    "roles": "Advising Student / Advisor / Coordinator",
+    "page": "history",
+    "status": "API available",
+    "note": "Attended-year transcript selection is connected."
+  },
+  {
+    "id": 56,
+    "action": "download the displayed transcript as a PDF",
+    "roles": "Advising Student / Advisor / Coordinator",
+    "page": "history",
+    "status": "API available",
+    "note": "Transcript PDF download is connected."
+  },
+  {
+    "id": 57,
+    "action": "submit or update my scheduling preferences before the advising deadline",
+    "roles": "Advising Student",
+    "page": "preferences",
+    "status": "API available",
+    "note": "Preferences use the live term, ownership, and deadline checks."
+  },
+  {
+    "id": 58,
+    "action": "view an advising student's submitted scheduling preferences while creating or updating the draft schedule",
+    "roles": "Advisor / Coordinator",
+    "page": "students",
+    "status": "API available",
+    "note": "Advisor and coordinator preference reads are connected."
+  },
+  {
+    "id": 61,
+    "action": "view an advising student's failed and unattended courses as mandatory-course candidates",
+    "roles": "Advisor / Coordinator",
+    "page": "students",
+    "status": "API available",
+    "note": "Route is present; requires live verification."
+  },
+  {
+    "id": 89,
+    "action": "view my wallet balance and wallet transaction history",
+    "roles": "Advising Student",
+    "page": "wallet",
+    "status": "API available",
+    "note": "Wallet balance and transaction history are connected."
+  },
+  {
+    "id": 128,
+    "action": "import multiple course records into the course catalogue from a CSV file",
+    "roles": "Administrator",
+    "page": "courses",
+    "status": "API available",
+    "note": "CSV validation uses the Course model's CSEN and DMET majors."
+  }
+]

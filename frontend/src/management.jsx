@@ -1,0 +1,1361 @@
+import React, { useEffect, useState } from "react";
+import {
+  Badge,
+  Confirm,
+  Empty,
+  ErrorBox,
+  Field,
+  Loading,
+  Modal,
+  Notice,
+  Panel,
+  Select,
+  Table,
+  date,
+  idOf,
+  pretty,
+  useResource,
+} from "./components.jsx";
+import { PageTitle } from "./App.jsx";
+import { DAYS, termsFrom, useTerms } from "./students.jsx";
+
+function Choices({ label, options, value, onChange }) {
+  return (
+    <fieldset className="choices">
+      <legend>{label}</legend>
+      {options.map((o) => {
+        const key = typeof o === "string" ? o : o.value;
+        return (
+          <label key={key}>
+            <input
+              type="checkbox"
+              checked={value.includes(key)}
+              onChange={(e) =>
+                onChange(
+                  e.target.checked
+                    ? [...value, key]
+                    : value.filter((v) => v !== key),
+                )
+              }
+            />
+            {typeof o === "string" ? o : o.label}
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+function Editor({ title, onClose, onSave, children, valid = true }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  return (
+    <Modal title={title} onClose={() => !busy && onClose()} wide>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(null);
+          try {
+            await onSave();
+            onClose();
+          } catch (e) {
+            setError(e);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {children}
+        <ErrorBox error={error} />
+        <div className="form-actions">
+          <button type="button" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button className="primary" disabled={busy || !valid}>
+            {busy ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+const courseBlank = {
+  code: "",
+  name: "",
+  creditHours: 3,
+  courseType: "core",
+  faculty: "engineering",
+  majors: ["CSEN"],
+  recommendedSemester: 1,
+  offeringSeasons: ["Winter"],
+  prerequisites: [],
+};
+
+export function Courses({ ctx }) {
+  const r = useResource((signal) => ctx.api("/courses", { signal }), [ctx.api]);
+  const courses = r.data?.data || [];
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [details, setDetails] = useState(null);
+  const [remove, setRemove] = useState(null);
+  const [csv, setCsv] = useState(null);
+  const [csvBusy, setCsvBusy] = useState(false);
+  const [csvError, setCsvError] = useState(null);
+  const [importResult, setImportResult] = useState(null);
+  const filtered = courses.filter((c) =>
+    `${c.code} ${c.name}`.toLowerCase().includes(search.toLowerCase()),
+  );
+  return (
+    <>
+      <PageTitle
+        title="Course catalogue"
+        description="Core, elective, and huma courses for CSEN and DMET."
+        action={
+          <button
+            className="primary"
+            onClick={() => setEditing({ ...courseBlank })}
+          >
+            Add course
+          </button>
+        }
+      />
+      <ErrorBox error={r.error} retry={r.reload} />
+      <Field label="Search catalogue">
+        <input
+          type="search"
+          placeholder="Course code or name"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </Field>
+      {r.loading ? (
+        <Loading />
+      ) : (
+        <Panel title={`${filtered.length} courses`}>
+          <Table
+            rows={filtered}
+            columns={[
+              {
+                label: "Course",
+                render: (c) => (
+                  <button
+                    className="student-link"
+                    onClick={() => setDetails(c)}
+                  >
+                    <b>{c.code}</b>
+                    <small>{c.name}</small>
+                  </button>
+                ),
+              },
+              { label: "Credits", key: "creditHours" },
+              { label: "Type", render: (c) => pretty(c.courseType) },
+              { label: "Major", render: (c) => (c.majors || []).join(", ") },
+              {
+                label: "Semester",
+                render: (c) => c.recommendedSemester || "See details",
+              },
+              {
+                label: "Season",
+                render: (c) => (c.offeringSeasons || []).join(", "),
+              },
+              {
+                label: "Actions",
+                render: (c) => (
+                  <div className="inline-actions">
+                    <button
+                      onClick={() =>
+                        setEditing({
+                          ...c,
+                          prerequisites: (c.prerequisites || []).map(idOf),
+                        })
+                      }
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="text-button red"
+                      onClick={() => setRemove(c)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ),
+              },
+            ]}
+            empty="Add your first course to the catalogue."
+          />
+        </Panel>
+      )}
+      <Panel title="Import courses from CSV">
+        <p>
+          Import new courses or update existing course codes. Invalid rows
+          prevent the import.
+        </p>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setCsvBusy(true);
+            setCsvError(null);
+            setImportResult(null);
+            try {
+              const body = new FormData();
+              body.append("file", csv);
+              const result = await ctx.api("/courses/import/csv", {
+                method: "POST",
+                body,
+              });
+              setImportResult(result);
+              r.reload();
+              ctx.notify("CSV import completed.");
+            } catch (e) {
+              setCsvError(e);
+            } finally {
+              setCsvBusy(false);
+            }
+          }}
+        >
+          <Field
+            label="Course CSV file"
+            hint="Required columns: code, name, creditHours, courseType, faculty, majors, recommendedSemester, offeringSeasons, prerequisites. Use | between multiple values."
+          >
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => {
+                setCsv(e.target.files[0] || null);
+                setCsvError(null);
+                setImportResult(null);
+              }}
+            />
+          </Field>
+          <ErrorBox error={csvError} />
+          {importResult && (
+            <Notice kind="success">
+              {importResult.message} · {importResult.importedCount ?? 0} rows
+              imported.
+            </Notice>
+          )}
+          {ctx.demo && (
+            <small>
+              CSV imports use the real backend; they are unavailable in sample
+              preview.
+            </small>
+          )}
+          <button className="primary" disabled={!csv || csvBusy || !!ctx.demo}>
+            {csvBusy ? "Validating and importing…" : "Validate and import"}
+          </button>
+        </form>
+        <a className="download-link" href="/course-import-example.csv" download>
+          Download example CSV
+        </a>
+      </Panel>
+      {editing && (
+        <CourseEditor
+          record={editing}
+          courses={courses}
+          onClose={() => setEditing(null)}
+          onSave={async (body) => {
+            await ctx.api("/courses" + (editing._id ? "/" + editing._id : ""), {
+              method: editing._id ? "PUT" : "POST",
+              body,
+            });
+            r.reload();
+            ctx.notify("Course saved.");
+          }}
+        />
+      )}
+      {details && (
+        <Modal
+          title={details.code + " · " + details.name}
+          onClose={() => setDetails(null)}
+        >
+          <div className="detail-grid">
+            {[
+              ["Credit hours", details.creditHours],
+              ["Type", pretty(details.courseType)],
+              ["Faculty", details.faculty],
+              ["Major", (details.majors || []).join(", ")],
+              [
+                "Semester",
+                details.recommendedSemester ||
+                  JSON.stringify(details.recommendedSemestersByMajor),
+              ],
+              ["Offering seasons", (details.offeringSeasons || []).join(", ")],
+              [
+                "Prerequisites",
+                (details.prerequisites || [])
+                  .map((p) =>
+                    typeof p === "object"
+                      ? p.code
+                      : courses.find((c) => c._id === p)?.code || p,
+                  )
+                  .join(", ") || "None",
+              ],
+            ].map(([l, v]) => (
+              <div key={l}>
+                <small>{l}</small>
+                <b>{v}</b>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {remove && (
+        <Confirm
+          title="Delete course?"
+          text={`Delete ${remove.code} from the course catalogue?`}
+          onClose={() => setRemove(null)}
+          onConfirm={async () => {
+            await ctx.api("/courses/" + remove._id, { method: "DELETE" });
+            r.reload();
+            ctx.notify("Course deleted.");
+          }}
+        />
+      )}
+    </>
+  );
+}
+function CourseEditor({ record, courses, onClose, onSave }) {
+  const [c, setC] = useState({ ...courseBlank, ...record });
+  const set = (k, v) => setC({ ...c, [k]: v });
+  return (
+    <Editor
+      title={record._id ? "Edit course" : "Add course"}
+      onClose={onClose}
+      valid={c.majors.length > 0 && c.offeringSeasons.length > 0}
+      onSave={() => {
+        const { _id, createdAt, updatedAt, __v, prerequisiteCodes, ...body } =
+          c;
+        return onSave({
+          ...body,
+          creditHours: Number(c.creditHours),
+          recommendedSemester: Number(c.recommendedSemester),
+          prerequisites: c.prerequisites.map(idOf),
+        });
+      }}
+    >
+      <div className="form-grid">
+        <Field label="Course code">
+          <input
+            required
+            value={c.code}
+            onChange={(e) => set("code", e.target.value.toUpperCase())}
+          />
+        </Field>
+        <Field label="Course name">
+          <input
+            required
+            value={c.name}
+            onChange={(e) => set("name", e.target.value)}
+          />
+        </Field>
+        <Field label="Credit hours">
+          <input
+            type="number"
+            min="0"
+            required
+            value={c.creditHours}
+            onChange={(e) => set("creditHours", e.target.value)}
+          />
+        </Field>
+        <Select
+          label="Course type"
+          required
+          value={c.courseType}
+          onChange={(v) => set("courseType", v)}
+          options={["core", "elective", "huma"]}
+        />
+        <Field label="Recommended semester">
+          <input
+            type="number"
+            min="1"
+            max="10"
+            required
+            value={c.recommendedSemester || 1}
+            onChange={(e) => set("recommendedSemester", e.target.value)}
+          />
+        </Field>
+        <Field label="Faculty">
+          <input value="Engineering" readOnly />
+        </Field>
+      </div>
+      <Choices
+        label="Majors"
+        options={["CSEN", "DMET"]}
+        value={c.majors}
+        onChange={(v) => set("majors", v)}
+      />
+      <Choices
+        label="Offering seasons"
+        options={["Winter", "Spring", "Summer"]}
+        value={c.offeringSeasons}
+        onChange={(v) => set("offeringSeasons", v)}
+      />
+      <Choices
+        label="Prerequisites"
+        options={courses
+          .filter((x) => x._id !== c._id)
+          .map((x) => ({ value: x._id, label: x.code }))}
+        value={c.prerequisites.map(idOf)}
+        onChange={(v) => set("prerequisites", v)}
+      />
+    </Editor>
+  );
+}
+
+const blankSlot = () => ({
+  type: "lecture",
+  groupNumber: "1",
+  day: "Sunday",
+  startTime: "08:30",
+  endTime: "10:00",
+  room: "",
+  maximumCapacity: 40,
+});
+function SlotFields({ slot, onChange }) {
+  return (
+    <div className="form-grid">
+      <Select
+        label="Session type"
+        value={slot.type}
+        onChange={(v) => onChange({ ...slot, type: v })}
+        required
+        options={["lecture", "tutorial", "lab"]}
+      />
+      <Field label="Group number">
+        <input
+          required
+          value={slot.groupNumber}
+          onChange={(e) => onChange({ ...slot, groupNumber: e.target.value })}
+        />
+      </Field>
+      <Select
+        label="Day"
+        value={slot.day}
+        onChange={(v) => onChange({ ...slot, day: v })}
+        required
+        options={DAYS}
+      />
+      <Field label="Room">
+        <input
+          required
+          value={slot.room}
+          onChange={(e) => onChange({ ...slot, room: e.target.value })}
+        />
+      </Field>
+      <Field label="Start time">
+        <input
+          type="time"
+          required
+          value={slot.startTime}
+          onChange={(e) => onChange({ ...slot, startTime: e.target.value })}
+        />
+      </Field>
+      <Field label="End time">
+        <input
+          type="time"
+          required
+          min={slot.startTime}
+          value={slot.endTime}
+          onChange={(e) => onChange({ ...slot, endTime: e.target.value })}
+        />
+      </Field>
+      <Field label="Maximum capacity">
+        <input
+          type="number"
+          min={Math.max(1, slot.assignedStudentCount || 0)}
+          required
+          value={slot.maximumCapacity}
+          onChange={(e) =>
+            onChange({ ...slot, maximumCapacity: Number(e.target.value) })
+          }
+        />
+      </Field>
+    </div>
+  );
+}
+export function Offerings({ ctx }) {
+  const r = useResource(
+    (signal) => ctx.api("/course-offerings", { signal }),
+    [ctx.api],
+  );
+  const cr = useResource(
+    (signal) => ctx.api("/courses", { signal }),
+    [ctx.api],
+  );
+  const courses = cr.data?.data || [];
+  const offerings = r.data?.offerings || [];
+  const termResource = useTerms(ctx);
+  const terms = termResource.terms;
+  const [filter, setFilter] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [slotEdit, setSlotEdit] = useState(null);
+  const [remove, setRemove] = useState(null);
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState("");
+  return (
+    <>
+      <PageTitle
+        title="Course offerings"
+        description="Teaching groups, rooms, capacity, and publication."
+        action={
+          <button
+            className="primary"
+            onClick={() =>
+              setEditing({
+                instructors: [{ name: "", email: "" }],
+                eligibleMajors: ["CSEN"],
+                eligibleSemesters: [1],
+                slots: [blankSlot()],
+              })
+            }
+          >
+            Create offering
+          </button>
+        }
+      />
+      <ErrorBox error={r.error || cr.error || error} retry={r.reload} />
+      <div className="form-grid">
+        <Select
+          label="Academic term"
+          empty="All terms"
+          value={filter}
+          onChange={setFilter}
+          options={terms.map((t) => ({
+            value: t._id,
+            label: t.season + " " + t.academicYear,
+          }))}
+        />
+      </div>
+      {r.loading ? (
+        <Loading />
+      ) : (
+        <Panel title="Offerings">
+          <Table
+            rows={offerings.filter((o) => !filter || idOf(o.term) === filter)}
+            columns={[
+              {
+                label: "Course",
+                render: (o) => (
+                  <button className="student-link" onClick={() => setDetail(o)}>
+                    <b>{o.course?.code}</b>
+                    <small>{o.course?.name}</small>
+                  </button>
+                ),
+              },
+              {
+                label: "Term",
+                render: (o) =>
+                  `${o.term?.season || ""} ${o.term?.academicYear || ""}`,
+              },
+              {
+                label: "Eligible",
+                render: (o) =>
+                  `${(o.eligibleMajors || []).join(", ")} · Sem ${(o.eligibleSemesters || []).join(", ")}`,
+              },
+              {
+                label: "Publication",
+                render: (o) => (
+                  <Badge>{o.isPublished ? "Published" : "Draft"}</Badge>
+                ),
+              },
+              {
+                label: "Actions",
+                render: (o) => (
+                  <div className="inline-actions">
+                    <button onClick={() => setEditing(o)}>Edit</button>
+                    <button
+                      disabled={pending === o._id}
+                      onClick={async () => {
+                        setPending(o._id);
+                        setError(null);
+                        try {
+                          await ctx.api(
+                            `/course-offerings/${o._id}/publication`,
+                            {
+                              method: "PATCH",
+                              body: { isPublished: !o.isPublished },
+                            },
+                          );
+                          r.reload();
+                          setDetail(null);
+                          ctx.notify("Publication updated.");
+                        } catch (e) {
+                          setError(e);
+                        } finally {
+                          setPending("");
+                        }
+                      }}
+                    >
+                      {o.isPublished ? "Unpublish" : "Publish"}
+                    </button>
+                    <button
+                      className="text-button red"
+                      onClick={() => setRemove({ offering: o })}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ),
+              },
+            ]}
+            empty="Create an offering for an existing term and catalogue course."
+          />
+        </Panel>
+      )}
+      {editing && (
+        <OfferingEditor
+          record={editing}
+          courses={courses}
+          terms={terms}
+          onClose={() => setEditing(null)}
+          onSave={async (body) => {
+            await ctx.api(
+              "/course-offerings" + (editing._id ? "/" + editing._id : ""),
+              { method: editing._id ? "PUT" : "POST", body },
+            );
+            r.reload();
+            ctx.notify("Offering saved.");
+          }}
+        />
+      )}
+      {detail && (
+        <Modal
+          title={`${detail.course?.code} · Teaching groups`}
+          onClose={() => setDetail(null)}
+          wide
+        >
+          <p>
+            {detail.term?.season} {detail.term?.academicYear} ·{" "}
+            <Badge>{detail.isPublished ? "Published" : "Draft"}</Badge>
+          </p>
+          <p>
+            Instructors:{" "}
+            {(detail.instructors || [])
+              .map((i) => `${i.name} (${i.email})`)
+              .join(", ") || "None assigned"}
+          </p>
+          <Table
+            rows={detail.slots || []}
+            columns={[
+              {
+                label: "Session",
+                render: (s) => `${pretty(s.type)} G${s.groupNumber}`,
+              },
+              {
+                label: "Day / time",
+                render: (s) => (
+                  <>
+                    {s.day}
+                    <small>
+                      {s.startTime}–{s.endTime}
+                    </small>
+                  </>
+                ),
+              },
+              { label: "Room", key: "room" },
+              {
+                label: "Capacity",
+                render: (s) => (
+                  <>
+                    {s.assignedStudentCount || 0} / {s.maximumCapacity}
+                    <small>
+                      {s.maximumCapacity - (s.assignedStudentCount || 0)}{" "}
+                      remaining
+                    </small>
+                  </>
+                ),
+              },
+              {
+                label: "Actions",
+                render: (s) => (
+                  <div className="inline-actions">
+                    <button
+                      onClick={() => {
+                        setSlotEdit({ offering: detail, slot: s });
+                        setDetail(null);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      disabled={s.assignedStudentCount > 0}
+                      onClick={() => {
+                        setRemove({ offering: detail, slot: s });
+                        setDetail(null);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </Modal>
+      )}
+      {slotEdit && (
+        <SlotEditor
+          item={slotEdit}
+          onClose={() => setSlotEdit(null)}
+          onSave={async (slot) => {
+            await ctx.api(
+              `/course-offerings/${slotEdit.offering._id}/slots/${slotEdit.slot._id}`,
+              { method: "PUT", body: slot },
+            );
+            r.reload();
+            ctx.notify("Session updated.");
+          }}
+        />
+      )}
+      {remove && (
+        <Confirm
+          title={remove.slot ? "Delete teaching session?" : "Delete offering?"}
+          text="Assigned students must be moved or removed before deleting an offering or session."
+          onClose={() => setRemove(null)}
+          onConfirm={async () => {
+            await ctx.api(
+              `/course-offerings/${remove.offering._id}${remove.slot ? "/slots/" + remove.slot._id : ""}`,
+              { method: "DELETE" },
+            );
+            r.reload();
+            ctx.notify("Deleted successfully.");
+          }}
+        />
+      )}
+    </>
+  );
+}
+function OfferingEditor({ record, courses, terms, onClose, onSave }) {
+  const [o, setO] = useState({
+    ...record,
+    course: idOf(record.course),
+    term: idOf(record.term),
+  });
+  const set = (k, v) => setO({ ...o, [k]: v });
+  const [termId, setTermId] = useState("");
+  return (
+    <Editor
+      title={record._id ? "Edit offering" : "Create offering"}
+      onClose={onClose}
+      valid={o.eligibleMajors.length > 0 && o.eligibleSemesters.length > 0}
+      onSave={() => {
+        if ((o.slots || []).some((s) => s.startTime >= s.endTime))
+          throw new Error("Every session must end after it starts.");
+        return onSave(
+          record._id
+            ? {
+                instructors: o.instructors,
+                eligibleMajors: o.eligibleMajors,
+                eligibleSemesters: o.eligibleSemesters,
+              }
+            : { ...o, term: o.term || termId },
+        );
+      }}
+    >
+      {!record._id && (
+        <div className="form-grid">
+          <Select
+            label="Course"
+            value={o.course}
+            onChange={(v) => set("course", v)}
+            required
+            options={courses.map((c) => ({
+              value: c._id,
+              label: `${c.code} · ${c.name}`,
+            }))}
+          />
+          <Select
+            label="Academic term"
+            value={o.term}
+            onChange={(v) => set("term", v)}
+            required={!termId}
+            options={terms.map((t) => ({
+              value: t._id,
+              label: t.season + " " + t.academicYear,
+            }))}
+          />
+        </div>
+      )}
+      {!record._id && (
+        <details>
+          <summary>Term not listed?</summary>
+          <Notice>
+            The current backend has no term-list endpoint. A newly created
+            term's ID is shown on the Academic terms screen.
+          </Notice>
+          <Field label="Existing academic term ID">
+            <input
+              pattern="[a-fA-F0-9]{24}"
+              value={termId}
+              onChange={(e) => setTermId(e.target.value)}
+              placeholder="ID from the Academic terms screen"
+            />
+          </Field>
+        </details>
+      )}
+      <Choices
+        label="Eligible majors"
+        options={["CSEN", "DMET"]}
+        value={o.eligibleMajors}
+        onChange={(v) => set("eligibleMajors", v)}
+      />
+      <Choices
+        label="Eligible semesters"
+        options={Array.from({ length: 10 }, (_, i) => ({
+          value: i + 1,
+          label: String(i + 1),
+        }))}
+        value={o.eligibleSemesters}
+        onChange={(v) => set("eligibleSemesters", v)}
+      />
+      <h3>Instructors</h3>
+      {o.instructors.map((ins, i) => (
+        <div className="form-grid" key={i}>
+          <Field label="Instructor name">
+            <input
+              required
+              value={ins.name}
+              onChange={(e) =>
+                set(
+                  "instructors",
+                  o.instructors.map((x, n) =>
+                    n === i ? { ...x, name: e.target.value } : x,
+                  ),
+                )
+              }
+            />
+          </Field>
+          <Field label="GUC email">
+            <input
+              type="email"
+              required
+              value={ins.email}
+              onChange={(e) =>
+                set(
+                  "instructors",
+                  o.instructors.map((x, n) =>
+                    n === i ? { ...x, email: e.target.value } : x,
+                  ),
+                )
+              }
+            />
+          </Field>
+          <button
+            type="button"
+            onClick={() =>
+              set(
+                "instructors",
+                o.instructors.filter((_, n) => n !== i),
+              )
+            }
+          >
+            Remove instructor
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() =>
+          set("instructors", [...o.instructors, { name: "", email: "" }])
+        }
+      >
+        Add instructor
+      </button>
+      {!record._id && (
+        <>
+          <h3>Lecture, tutorial and lab sessions</h3>
+          {o.slots.map((s, i) => (
+            <div className="slot-editor" key={i}>
+              <h4>Session {i + 1}</h4>
+              <SlotFields
+                slot={s}
+                onChange={(v) =>
+                  set(
+                    "slots",
+                    o.slots.map((x, n) => (n === i ? v : x)),
+                  )
+                }
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  set(
+                    "slots",
+                    o.slots.filter((_, n) => n !== i),
+                  )
+                }
+              >
+                Remove session
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => set("slots", [...o.slots, blankSlot()])}
+          >
+            Add session
+          </button>
+        </>
+      )}
+      {record._id && (
+        <Notice>
+          Edit individual session times and rooms from the offering's
+          teaching-group details.
+        </Notice>
+      )}
+    </Editor>
+  );
+}
+function SlotEditor({ item, onClose, onSave }) {
+  const [slot, setSlot] = useState(item.slot);
+  return (
+    <Editor
+      title="Edit teaching session"
+      onClose={onClose}
+      onSave={() => {
+        if (slot.startTime >= slot.endTime)
+          throw new Error("End time must be after start time.");
+        return onSave(slot);
+      }}
+    >
+      <SlotFields slot={slot} onChange={setSlot} />
+    </Editor>
+  );
+}
+
+const emptyTerm = {
+  academicYear: "2026/2027",
+  season: "Winter",
+  termStart: "",
+  termEnd: "",
+  teachingStart: "",
+  teachingEnd: "",
+  advisingDeadline: "",
+  swapDeadline: "",
+  isActive: false,
+};
+export function Terms({ ctx }) {
+  const r = useTerms(ctx);
+  const [created, setCreated] = useState([]);
+  const [editing, setEditing] = useState(null);
+  const [last, setLast] = useState(null);
+  const terms = [
+    ...new Map([...r.terms, ...created].map((t) => [t._id, t])).values(),
+  ];
+  return (
+    <>
+      <PageTitle
+        title="Academic terms"
+        description="Registration, teaching, advising, and swap deadlines."
+        action={
+          <button
+            className="primary"
+            onClick={() => setEditing({ ...emptyTerm })}
+          >
+            Create term
+          </button>
+        }
+      />
+      <ErrorBox error={r.error} retry={r.reload} />
+      {last && (
+        <Notice kind="success">
+          Term saved: {last.season} {last.academicYear}.{" "}
+          <span className="record-id">Term ID: {last._id}</span>
+        </Notice>
+      )}
+      {r.loading ? (
+        <Loading />
+      ) : (
+        <Panel title="Academic terms">
+          <Table
+            rows={terms}
+            columns={[
+              {
+                label: "Term",
+                render: (t) => (
+                  <>
+                    <b>
+                      {t.season} {t.academicYear}
+                    </b>
+                    <small>{t.isActive ? "Active term" : "Inactive"}</small>
+                  </>
+                ),
+              },
+              {
+                label: "Term dates",
+                render: (t) =>
+                  `${String(t.termStart).slice(0, 10)} to ${String(t.termEnd).slice(0, 10)}`,
+              },
+              {
+                label: "Teaching dates",
+                render: (t) =>
+                  `${String(t.teachingStart).slice(0, 10)} to ${String(t.teachingEnd).slice(0, 10)}`,
+              },
+              {
+                label: "Advising deadline",
+                render: (t) => date(t.advisingDeadline),
+              },
+              { label: "Swap deadline", render: (t) => date(t.swapDeadline) },
+              {
+                label: "Actions",
+                render: (t) => (
+                  <button onClick={() => setEditing(t)}>Edit</button>
+                ),
+              },
+            ]}
+          />
+        </Panel>
+      )}
+      {editing && (
+        <TermEditor
+          record={editing}
+          onClose={() => setEditing(null)}
+          onSave={async (body) => {
+            const result = await ctx.api(
+              "/terms" + (editing._id ? "/" + editing._id : ""),
+              { method: editing._id ? "PUT" : "POST", body },
+            );
+            const term = result.data;
+            r.reload();
+            setCreated([...created.filter((t) => t._id !== term._id), term]);
+            setLast(term);
+            ctx.notify("Academic term saved.");
+          }}
+        />
+      )}
+    </>
+  );
+}
+function TermEditor({ record, onClose, onSave }) {
+  const [t, setT] = useState({ ...emptyTerm, ...record });
+  const set = (k, v) => setT({ ...t, [k]: v });
+  return (
+    <Editor
+      title={record._id ? "Edit academic term" : "Create academic term"}
+      onClose={onClose}
+      onSave={() => {
+        if (
+          t.termStart >= t.termEnd ||
+          t.teachingStart >= t.teachingEnd ||
+          t.teachingStart < t.termStart ||
+          t.teachingEnd > t.termEnd
+        )
+          throw new Error(
+            "Teaching dates must be ordered and lie within the term dates.",
+          );
+        const { _id, createdAt, updatedAt, __v, ...body } = t;
+        return onSave(body);
+      }}
+    >
+      <div className="form-grid">
+        <Field label="Academic year">
+          <input
+            required
+            pattern="[0-9]{4}/[0-9]{4}"
+            value={t.academicYear}
+            onChange={(e) => set("academicYear", e.target.value)}
+          />
+        </Field>
+        <Select
+          label="Season"
+          required
+          value={t.season}
+          onChange={(v) => set("season", v)}
+          options={["Winter", "Spring", "Summer"]}
+        />
+        {[
+          "termStart",
+          "termEnd",
+          "teachingStart",
+          "teachingEnd",
+          "advisingDeadline",
+          "swapDeadline",
+        ].map((k) => (
+          <Field
+            label={k
+              .replace(/([A-Z])/g, " $1")
+              .replace(/^./, (c) => c.toUpperCase())}
+            key={k}
+          >
+            <input
+              required
+              type="date"
+              value={String(t[k] || "").slice(0, 10)}
+              onChange={(e) => set(k, e.target.value)}
+            />
+          </Field>
+        ))}
+      </div>
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={t.isActive}
+          onChange={(e) => set("isActive", e.target.checked)}
+        />
+        Active academic term
+      </label>
+      <Notice>
+        Registration and advising deadline enforcement must also run in the
+        backend.
+      </Notice>
+    </Editor>
+  );
+}
+
+export function Templates({ ctx }) {
+  const r = useResource(
+    (signal) => ctx.api("/course-offerings", { signal }),
+    [ctx.api],
+  );
+  const templateResource = useResource(
+    (signal) =>
+      ctx.demo
+        ? Promise.resolve({ templates: ctx.demo.db.templates || [] })
+        : ctx.api("/schedule-templates", { signal }),
+    [ctx.api, ctx.demo],
+  );
+  const offerings = (r.data?.offerings || []).filter((o) => o.isPublished);
+  const termResource = useTerms(ctx);
+  const terms = termResource.terms;
+  const [templates, setTemplates] = useState([]);
+  useEffect(() => {
+    if (templateResource.data?.templates) setTemplates(templateResource.data.templates);
+  }, [templateResource.data]);
+  const [editing, setEditing] = useState(null);
+  const [existingId, setExistingId] = useState("");
+  return (
+    <>
+      <PageTitle
+        title="Standard schedule groups"
+        description="Normal-student templates by term, major, semester, and study group."
+        action={
+          <button
+            className="primary"
+            onClick={() =>
+              setEditing({
+                term: "",
+                major: "CSEN",
+                semester: 1,
+                studyGroup: "G1",
+                courses: [],
+              })
+            }
+          >
+            Create schedule group
+          </button>
+        }
+      />
+      <ErrorBox
+        error={r.error || templateResource.error}
+        retry={() => {
+          r.reload();
+          templateResource.reload();
+        }}
+      />
+      <Panel title="Schedule templates">
+        <Table
+          rows={templates}
+          columns={[
+            { label: "Group", key: "studyGroup" },
+            {
+              label: "Major / semester",
+              render: (t) => `${t.major} · Semester ${t.semester}`,
+            },
+            { label: "Courses", render: (t) => (t.courses || []).length },
+            {
+              label: "Publication",
+              render: (t) => (
+                <Badge>{t.isPublished ? "Published" : "Draft"}</Badge>
+              ),
+            },
+            {
+              label: "Actions",
+              render: (t) => (
+                <button onClick={() => setEditing(t)}>Edit</button>
+              ),
+            },
+          ]}
+        />
+      </Panel>
+      <details className="panel">
+        <summary>Update an existing template by ID</summary>
+        <Field label="Template ID">
+          <input
+            pattern="[a-fA-F0-9]{24}"
+            value={existingId}
+            onChange={(e) => setExistingId(e.target.value)}
+          />
+        </Field>
+        <button
+          disabled={!/^[a-f\d]{24}$/i.test(existingId)}
+          onClick={() =>
+            setEditing({
+              _id: existingId,
+              term: "",
+              major: "CSEN",
+              semester: 1,
+              studyGroup: "G1",
+              courses: [],
+            })
+          }
+        >
+          Enter replacement template details
+        </button>
+      </details>
+      {editing && (
+        <TemplateEditor
+          record={editing}
+          offerings={offerings}
+          terms={terms}
+          onClose={() => setEditing(null)}
+          onSave={async (body) => {
+            const result = await ctx.api(
+              "/schedule-templates" + (editing._id ? "/" + editing._id : ""),
+              { method: editing._id ? "PATCH" : "POST", body },
+            );
+            const t = result.template || result.scheduleTemplate;
+            if (t)
+              setTemplates([...templates.filter((x) => x._id !== t._id), t]);
+            templateResource.reload();
+            ctx.notify(t?.isPublished ? "Schedule template published." : "Schedule template saved.");
+          }}
+        />
+      )}
+    </>
+  );
+}
+function TemplateEditor({ record, offerings, terms, onClose, onSave }) {
+  const [t, setT] = useState({
+    ...record,
+    term: idOf(record.term),
+    courses: (record.courses || []).map((c) => ({
+      courseOffering: idOf(c.courseOffering),
+      selectedSlots: (c.selectedSlots || []).map(idOf),
+    })),
+  });
+  const set = (k, v) => setT({ ...t, [k]: v });
+  const eligible = offerings.filter(
+    (o) =>
+      idOf(o.term) === t.term &&
+      o.eligibleMajors.includes(t.major) &&
+      o.eligibleSemesters.includes(Number(t.semester)),
+  );
+  return (
+    <Editor
+      title={record._id ? "Update schedule group" : "Create schedule group"}
+      onClose={onClose}
+      valid={t.courses.length > 0}
+      onSave={() => onSave({ ...t, semester: Number(t.semester) })}
+    >
+      <div className="form-grid">
+        <Select
+          required
+          label="Term"
+          value={t.term}
+          onChange={(v) => setT({ ...t, term: v, courses: [] })}
+          options={terms.map((x) => ({
+            value: x._id,
+            label: x.season + " " + x.academicYear,
+          }))}
+        />
+        <Select
+          required
+          label="Major"
+          value={t.major}
+          onChange={(v) => setT({ ...t, major: v, courses: [] })}
+          options={["CSEN", "DMET"]}
+        />
+        <Field label="Semester">
+          <input
+            type="number"
+            required
+            min="1"
+            max="10"
+            value={t.semester}
+            onChange={(e) =>
+              setT({ ...t, semester: Number(e.target.value), courses: [] })
+            }
+          />
+        </Field>
+        <Field label="Study group">
+          <input
+            pattern="G[0-9]+"
+            required
+            value={t.studyGroup}
+            onChange={(e) => set("studyGroup", e.target.value)}
+            placeholder="G1"
+          />
+        </Field>
+      {record._id && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={!!t.isPublished}
+            onChange={(e) => set("isPublished", e.target.checked)}
+          />
+          Publish this schedule group for assignment
+        </label>
+      )}
+      </div>
+      <h3>Published course offerings</h3>
+      {eligible.map((o) => {
+        const selected = t.courses.find(
+          (c) => idOf(c.courseOffering) === o._id,
+        );
+        return (
+          <div className="slot-editor" key={o._id}>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={!!selected}
+                onChange={(e) =>
+                  set(
+                    "courses",
+                    e.target.checked
+                      ? [
+                          ...t.courses,
+                          { courseOffering: o._id, selectedSlots: [] },
+                        ]
+                      : t.courses.filter(
+                          (c) => idOf(c.courseOffering) !== o._id,
+                        ),
+                  )
+                }
+              />
+              <b>
+                {o.course.code} · {o.course.name}
+              </b>
+            </label>
+            {selected && (
+              <Choices
+                label="Assigned sessions"
+                options={o.slots.map((s) => ({
+                  value: s._id,
+                  label: `${pretty(s.type)} G${s.groupNumber} · ${s.day} ${s.startTime} · ${s.room}`,
+                }))}
+                value={selected.selectedSlots.map(idOf)}
+                onChange={(v) =>
+                  set(
+                    "courses",
+                    t.courses.map((c) =>
+                      idOf(c.courseOffering) === o._id
+                        ? { ...c, selectedSlots: v }
+                        : c,
+                    ),
+                  )
+                }
+              />
+            )}
+          </div>
+        );
+      })}
+      {!eligible.length && (
+        <Empty title="No eligible published offerings">
+          Choose a term, major, and semester with published offerings.
+        </Empty>
+      )}
+    </Editor>
+  );
+}

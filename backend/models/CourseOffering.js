@@ -20,12 +20,14 @@ const slotSchema = new mongoose.Schema(
 
         startTime: {
             type: String,
-            required: true
+            required: true,
+            match: [/^([01]\d|2[0-3]):[0-5]\d$/, "startTime must use HH:MM"]
         },
 
         endTime: {
             type: String,
-            required: true
+            required: true,
+            match: [/^([01]\d|2[0-3]):[0-5]\d$/, "endTime must use HH:MM"]
         },
 
         room: {
@@ -36,19 +38,33 @@ const slotSchema = new mongoose.Schema(
         maximumCapacity: {
             type: Number,
             required: true,
-            min: 1
+            min: 1,
+            validate: {
+                validator: value => Number.isInteger(value) && Number.isFinite(value),
+                message: "maximumCapacity must be a finite positive integer"
+            }
         },
 
         assignedStudentCount: {
             type: Number,
             default: 0,
-            min: 0
+            min: 0,
+            validate: {
+                validator: value => Number.isInteger(value) && Number.isFinite(value),
+                message: "assignedStudentCount must be a finite non-negative integer"
+            }
         }
     },
     {
         _id: true
     }
 );
+
+slotSchema.virtual("remainingCapacity").get(function () {
+    return Math.max(0, Number(this.maximumCapacity || 0) - Number(this.assignedStudentCount || 0));
+});
+slotSchema.set("toJSON", { virtuals: true });
+slotSchema.set("toObject", { virtuals: true });
 
 const courseOfferingSchema = new mongoose.Schema(
     {
@@ -107,10 +123,35 @@ const courseOfferingSchema = new mongoose.Schema(
     }
 );
 
+courseOfferingSchema.set("toJSON", { virtuals: true });
+courseOfferingSchema.set("toObject", { virtuals: true });
+
 courseOfferingSchema.index(
     { course: 1, term: 1 },
     { unique: true }
 );
+
+courseOfferingSchema.pre("validate", function () {
+    const validTime = value => typeof value === "string" &&
+        /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+    const minutes = value => {
+        const [hours, mins] = value.split(":").map(Number);
+        return hours * 60 + mins;
+    };
+
+    for (const slot of this.slots || []) {
+        if (Number(slot.assignedStudentCount || 0) > Number(slot.maximumCapacity || 0)) {
+            this.invalidate(
+                "slots",
+                "assignedStudentCount cannot exceed maximumCapacity"
+            );
+        }
+        if (validTime(slot.startTime) && validTime(slot.endTime) &&
+            minutes(slot.startTime) >= minutes(slot.endTime)) {
+            this.invalidate("slots", "Slot end time must be after start time");
+        }
+    }
+});
 
 module.exports = mongoose.model(
     "CourseOffering",

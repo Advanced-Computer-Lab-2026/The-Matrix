@@ -19,7 +19,11 @@ const courseSchema = new mongoose.Schema(
         creditHours: {
             type: Number,
             required: true,
-            min: 0
+            min: 0,
+            validate: {
+                validator: value => Number.isFinite(value),
+                message: "creditHours must be finite"
+            }
         },
 
         courseType: {
@@ -44,21 +48,44 @@ const courseSchema = new mongoose.Schema(
         },
 
         recommendedSemestersByMajor: {
-            CSEN: { type: Number, min: 1 },
-            DMET: { type: Number, min: 1 }
+            CSEN: {
+                type: Number,
+                min: 1,
+                validate: {
+                    validator: value => Number.isFinite(value),
+                    message: "CSEN recommended semester must be finite"
+                }
+            },
+            DMET: {
+                type: Number,
+                min: 1,
+                validate: {
+                    validator: value => Number.isFinite(value),
+                    message: "DMET recommended semester must be finite"
+                }
+            }
         },
 
         recommendedSemester: {
             type: Number,
-            min: 1
+            min: 1,
+            validate: {
+                validator: value => value == null || Number.isFinite(value),
+                message: "recommendedSemester must be finite"
+            }
         },
 
-        offeringSeasons: [
-            {
+        offeringSeasons: {
+            type: [{
                 type: String,
                 enum: ["Winter", "Spring", "Summer"]
+            }],
+            required: true,
+            validate: {
+                validator: values => Array.isArray(values) && values.length > 0,
+                message: "At least one offering season is required"
             }
-        ],
+        },
 
         prerequisites: [
             {

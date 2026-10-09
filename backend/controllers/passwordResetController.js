@@ -30,6 +30,12 @@ exports.forgotPassword = async (req, res) => {
             });
         }
 
+        // Check deployment configuration before any account lookup or OTP write.
+        // This failure is identical for all accounts and reveals no membership.
+        if (typeof sendEmail.validateConfiguration === "function") {
+            sendEmail.validateConfiguration();
+        }
+
         // Same response whether or not the account exists.
         const user = await User.findOne({ email });
 
@@ -110,10 +116,9 @@ exports.forgotPassword = async (req, res) => {
 
         } catch (mailErr) {
 
-            console.error(
-                "Password reset email delivery failed:",
-                mailErr.message
-            );
+            const safeCodes = ["EAUTH", "ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS", "ETLS", "EOAUTH2"];
+            console.error("Password reset email delivery failed" +
+                (safeCodes.includes(mailErr.code) ? ` (${mailErr.code})` : ""));
 
             // Clear only the OTP created by this request.
             // A newer OTP must not be deleted.
@@ -144,7 +149,13 @@ exports.forgotPassword = async (req, res) => {
         });
 
     } catch (err) {
-        console.error("forgotPassword error:", err);
+        if (err.code === "EMAIL_NOT_CONFIGURED") {
+            console.error("Password reset email is not configured");
+            return res.status(503).json({
+                message: "Password reset email is temporarily unavailable. Contact the system administrator."
+            });
+        }
+        console.error("Password reset request failed");
 
         return res.status(500).json({
             message: "Something went wrong."
@@ -243,7 +254,7 @@ exports.resetPassword = async (req, res) => {
         });
 
     } catch (err) {
-        console.error("resetPassword error:", err);
+        console.error("Password reset verification failed");
 
         return res.status(500).json({
             message: "Something went wrong."

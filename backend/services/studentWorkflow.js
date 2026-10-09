@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Schedule = require("../models/Schedule");
 const SwapRequest = require("../models/SwapRequest");
 const ScheduleActivity = require("../models/ScheduleActivity");
@@ -5,6 +6,43 @@ const AcademicTerm = require("../models/AcademicTerm");
 
 function timestamp(value) {
     return value ? new Date(value).getTime() : 0;
+}
+
+async function resolveTerm(termId) {
+    if (termId) {
+        if (!mongoose.isValidObjectId(termId)) {
+            const error = new Error("Invalid termId");
+            error.status = 400;
+            throw error;
+        }
+
+        const term = await AcademicTerm.findById(termId).lean();
+
+        if (!term) {
+            const error = new Error("Academic term not found");
+            error.status = 404;
+            throw error;
+        }
+
+        return term;
+    }
+
+    const activeTerms = await AcademicTerm.find({
+        isActive: true
+    }).lean();
+
+    if (activeTerms.length === 1) {
+        return activeTerms[0];
+    }
+
+    const error = new Error(
+        activeTerms.length === 0
+            ? "No active academic term. Select a term."
+            : "Multiple active terms. Specify termId."
+    );
+
+    error.status = 400;
+    throw error;
 }
 
 function derive(
@@ -16,35 +54,37 @@ function derive(
 ) {
     const normalStudent = student.studentType === "normal";
 
-    let result = {
-        workflowStatus: normalStudent
-            ? "Awaiting Schedule Assignment"
-            : "Not Started",
+ 
+let result = {
+    workflowStatus: normalStudent
+        ? "Awaiting Schedule Assignment"
+        : "Not Started",
 
-        blockingStep: normalStudent
-            ? "Standard schedule assignment"
-            : "Advisor action required",
+    blockingStep: normalStudent
+        ? "Standard schedule assignment"
+        : "Advisor action required",
 
-        workflowLastUpdated:
-            student.workflowLastUpdated ||
-            student.createdAt ||
-            term.createdAt ||
-            null
-    };
+    workflowLastUpdated: null
+};
+
 
     if (normalStudent) {
         if (!schedule || schedule.status !== "Processed") {
             return result;
         }
 
-        result = {
-            workflowStatus: "Schedule Assigned",
-            blockingStep: null,
-            workflowLastUpdated:
-                schedule.processedAt ||
-                schedule.updatedAt ||
-                null
-        };
+        
+
+result = {
+    workflowStatus: "Schedule Assigned",
+    blockingStep: null,
+    workflowLastUpdated:
+        schedule.processedAt ||
+        schedule.updatedAt ||
+        null
+};
+
+
 
         const swapEvents = swaps.map(swap => ({
             swap,
@@ -102,14 +142,16 @@ function derive(
         Processed: null
     };
 
-    result = {
-        workflowStatus: schedule.status,
-        blockingStep: blockingSteps[schedule.status] ?? null,
-        workflowLastUpdated:
-            schedule.processedAt ||
-            schedule.updatedAt ||
-            null
-    };
+  
+result = {
+    workflowStatus: schedule.status,
+    blockingStep: blockingSteps[schedule.status] ?? null,
+    workflowLastUpdated:
+        schedule.status === "Processed"
+            ? schedule.processedAt || schedule.updatedAt || null
+            : schedule.updatedAt || null
+};
+
 
     // Only activities belonging to the current schedule version
     // can determine its processing/reopening state.
@@ -124,41 +166,35 @@ function derive(
             timestamp(a.performedAt)
     );
 
-    const latestActivity = relevantActivities[0];
 
-    if (
-        latestActivity &&
-        timestamp(latestActivity.performedAt) >=
-            timestamp(result.workflowLastUpdated)
-    ) {
+const latestActivity = relevantActivities[0];
+
+if (latestActivity) {
+    const isReopened =
+        latestActivity.action === "Reopened" &&
+        schedule.status === "Draft";
+
+    const isProcessed =
+        latestActivity.action === "Processed" &&
+        schedule.status === "Processed";
+
+    if (isReopened || isProcessed) {
         result = {
             workflowStatus: latestActivity.action,
-            blockingStep:
-                latestActivity.action === "Reopened"
-                    ? "Advisor action required"
-                    : null,
+            blockingStep: isReopened
+                ? "Advisor action required"
+                : null,
             workflowLastUpdated: latestActivity.performedAt
         };
     }
+}
+
 
     return result;
 }
 
-async function calculate(students) {
-    const activeTerms = await AcademicTerm.find({
-        isActive: true
-    }).lean();
-
-    if (activeTerms.length !== 1) {
-        const error = new Error(
-            "Exactly one active academic term is required"
-        );
-
-        error.status = 409;
-        throw error;
-    }
-
-    const term = activeTerms[0];
+async function calculate(students, termId = null) {
+    const term = await resolveTerm(termId);
     const studentIds = students.map(student => student._id);
 
     const [schedules, swaps] = await Promise.all([

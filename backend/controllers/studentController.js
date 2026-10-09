@@ -122,8 +122,12 @@ const getStudents = async (req, res) => {
             )
             .sort({ studentId: 1 });
 
-        // Derive current-term status from workflow records.
-        const calculatedStudents = await calculate(students);
+       // Derive current-term status from workflow records.
+
+const calculatedStudents = await calculate(
+    students,
+    req.query.termId
+);
 
         // Apply workflow filters to calculated values.
         const results = calculatedStudents.filter(student =>

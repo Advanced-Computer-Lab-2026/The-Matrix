@@ -40,6 +40,11 @@ app.use("/api/schedule-templates", scheduleTemplateRoutes);
 app.use("/api/courses/import", courseImportRoutes);
 app.use("/api/auth", passwordResetRoutes);
 
+// Routes
+app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/advisors', require('./routes/advisorRoutes'));
+app.use('/api/students', require('./routes/academicRoutes')); // Area 9
+
 app.get("/", function (req, res) {
     res.send("The Matrix API is running");
 });

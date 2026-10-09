@@ -1,21 +1,23 @@
 const nodemailer = require('nodemailer');
 
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,           // e.g. smtp.gmail.com
-  port: Number(process.env.SMTP_PORT) || 587,
-  secure: process.env.SMTP_PORT === '465',
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,         // use an app password, not your real one
-  },
-});
+const sendEmail = async (options) => {
+    const transporter = nodemailer.createTransport({
+        host: process.env.EMAIL_HOST || 'smtp.mailtrap.io',
+        port: process.env.EMAIL_PORT || 2525,
+        auth: {
+            user: process.env.EMAIL_USERNAME || 'user',
+            pass: process.env.EMAIL_PASSWORD || 'pass'
+        }
+    });
 
-module.exports = async function sendEmail({ to, subject, text, html }) {
-  await transporter.sendMail({
-    from: process.env.EMAIL_FROM || process.env.SMTP_USER,
-    to,
-    subject,
-    text,
-    html,
-  });
+    const mailOptions = {
+        from: 'GUC Advising System <noreply@guc.edu.eg>',
+        to: options.email,
+        subject: options.subject,
+        text: options.message
+    };
+
+    await transporter.sendMail(mailOptions);
 };
+
+module.exports = sendEmail;

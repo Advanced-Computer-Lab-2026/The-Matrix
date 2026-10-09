@@ -1,6 +1,8 @@
 const CourseOffering = require("../models/CourseOffering");
 const Schedule = require("../models/Schedule");
 
+const ScheduleTemplate = require("../models/ScheduleTemplate");
+
 // REQ 25 - Update general course offering information
 const updateCourseOffering = async (req, res) => {
     try {
@@ -76,16 +78,24 @@ const updateSlot = async (req, res) => {
         } = req.body;
 
         // Cannot reduce capacity below currently assigned students
-        if (
-            maximumCapacity !== undefined &&
-            maximumCapacity < slot.assignedStudentCount
-        ) {
-            return res.status(400).json({
-                message:
-                    "Maximum capacity cannot be less than assigned student count"
+        // Check actual schedule assignments instead of trusting the counter
+        if (maximumCapacity !== undefined) {
+            const assignedCount = await Schedule.countDocuments({
+                courses: {
+                    $elemMatch: {
+                        offering: offering._id,
+                        selectedSlots: slot._id
+                    }
+                }
             });
-        }
 
+            if (maximumCapacity < assignedCount) {
+                return res.status(409).json({
+                    message:
+                        "Maximum capacity cannot be less than the number of assigned students"
+                });
+            }
+        }
         /*
          * Check for conflicts with another slot in the SAME offering.
          *
@@ -188,6 +198,22 @@ const deleteCourseOffering = async (req, res) => {
             });
         }
 
+        // Prevent deleting offerings referenced by schedules or templates
+        const [usedInSchedule, usedInTemplate] = await Promise.all([
+            Schedule.exists({
+                "courses.offering": offering._id
+            }),
+            ScheduleTemplate.exists({
+                "courses.courseOffering": offering._id
+            })
+        ]);
+
+        if (usedInSchedule || usedInTemplate) {
+            return res.status(409).json({
+                message: "Cannot delete an offering used by schedules or schedule templates"
+            });
+        }
+
         await CourseOffering.findByIdAndDelete(req.params.id);
 
         res.status(200).json({
@@ -226,6 +252,33 @@ const deleteSlot = async (req, res) => {
             return res.status(409).json({
                 message:
                     "Slot cannot be deleted because students are assigned to it"
+            });
+        }
+
+        // Prevent deleting slots used by student schedules or templates
+        const [usedInSchedule, usedInTemplate] = await Promise.all([
+            Schedule.exists({
+                courses: {
+                    $elemMatch: {
+                        offering: offering._id,
+                        selectedSlots: slot._id
+                    }
+                }
+            }),
+            ScheduleTemplate.exists({
+                courses: {
+                    $elemMatch: {
+                        courseOffering: offering._id,
+                        selectedSlots: slot._id
+                    }
+                }
+            })
+        ]);
+
+        if (usedInSchedule || usedInTemplate) {
+            return res.status(409).json({
+                message:
+                    "Cannot delete a slot used by student schedules or schedule templates"
             });
         }
 

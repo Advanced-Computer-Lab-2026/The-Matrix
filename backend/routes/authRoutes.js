@@ -1,8 +1,9 @@
 const express = require("express");
-const { login } = require("../controllers/authController");
-
 const router = express.Router();
+const { login, logout } = require("../controllers/authController");
+const { protect } = require("../middleware/auth");
 
 router.post("/login", login);
+router.post("/logout", protect, logout);   // requirement 3
 
 module.exports = router;

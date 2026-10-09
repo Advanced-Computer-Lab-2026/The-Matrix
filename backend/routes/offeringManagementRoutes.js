@@ -2,6 +2,8 @@ const express = require("express");
 
 const router = express.Router();
 
+const { protect, authorize } = require("../middleware/auth");
+
 
 const {
     updateCourseOffering,
@@ -11,6 +13,8 @@ const {
     updatePublicationStatus
 } = require("../controllers/offeringManagementController");
 
+// Only administrators can modify course offerings
+router.use(protect, authorize("administrator"));
 
 // Req 25
 router.put("/:id", updateCourseOffering);

@@ -1,5 +1,6 @@
 const express = require("express");
 const multer = require("multer");
+const { protect, authorize } = require("../middleware/auth");
 
 const {
     importCoursesFromCsv
@@ -16,6 +17,8 @@ const upload = multer({
 
 router.post(
     "/csv",
+    protect,
+    authorize("administrator"),
     upload.single("file"),
     importCoursesFromCsv
 );

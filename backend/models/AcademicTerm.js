@@ -73,6 +73,15 @@ academicTermSchema.index(
     { unique: true }
 );
 
+// Allow only one active academic term at a time
+academicTermSchema.index(
+    { isActive: 1 },
+    {
+        unique: true,
+        partialFilterExpression: { isActive: true }
+    }
+);
+
 module.exports = mongoose.model(
     "AcademicTerm",
     academicTermSchema

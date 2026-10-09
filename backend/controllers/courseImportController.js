@@ -75,7 +75,7 @@ const importCoursesFromCsv = async (req, res) => {
 
                         const majors = row.majors
                             ?.split("|")
-                            .map(value => value.trim().toLowerCase())
+                            .map(value => value.trim().toUpperCase())
                             .filter(Boolean);
 
                         const recommendedSemester =
@@ -134,11 +134,11 @@ const importCoursesFromCsv = async (req, res) => {
                             majors.length === 0 ||
                             majors.some(
                                 major =>
-                                    !["met", "dmet"].includes(major)
+                                    !["CSEN", "DMET"].includes(major)
                             )
                         ) {
                             rowErrors.push(
-                                "majors must contain met and/or dmet"
+                                "majors must contain CSEN and/or DMET"
                             );
                         }
 

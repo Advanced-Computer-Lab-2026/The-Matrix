@@ -11,6 +11,8 @@ const users = require("./data/users");
 const students = require("./data/students");
 const courses = require("./data/courses");
 const terms = require("./data/terms");
+const wallets = require("./data/walletTransactions");
+const { validateWalletData, seedWallets } = require("./helpers/walletSeeder");
 
 function unique(records, key, label) {
     const keys = records.map(key);
@@ -23,6 +25,7 @@ async function prepare() {
     unique(students, s => s.userEmail.toLowerCase(), "student account");
     unique(courses, c => c.code, "course code");
     unique(terms, t => `${t.academicYear}:${t.season}`, "term");
+    validateWalletData(wallets, students);
     const userDocs = new Map();
     for (const data of users) {
         const student = data.role.endsWith("_student");
@@ -121,6 +124,10 @@ async function main() {
         if (existing && !existing.user.equals(doc.user)) throw new Error(`Student ID belongs to another account: ${doc.studentId}`);
         await insertIfMissing(Student, { studentId: doc.studentId }, doc);
     }
+
+    // Wallet transactions (advising students only). Skips students who already have history.
+    await seedWallets(wallets, students);
+
     console.log("Database seed complete. Existing records were preserved.");
 }
 

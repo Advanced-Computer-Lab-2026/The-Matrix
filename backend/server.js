@@ -25,6 +25,7 @@ app.use(express.json());
 app.use("/api/student-schedules", studentScheduleRoutes);
 app.use("/api/course-offerings", courseOfferingRoutes);
 app.use("/api/profile", require("./routes/profileRoutes"));
+app.use("/api/wallet", require("./routes/walletRoutes"));
 app.use( "/api/course-offerings", offeringManagementRoutes);
 
 app.use("/api/terms", termRoutes);

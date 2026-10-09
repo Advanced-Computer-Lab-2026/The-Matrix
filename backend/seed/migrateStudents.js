@@ -10,6 +10,8 @@ const User = require("../models/User");
 const Student = require("../models/Student");
 const users = require("./data/users");
 const students = require("./data/students");
+const wallets = require("./data/walletTransactions");
+const { validateWalletData, seedWallets } = require("./helpers/walletSeeder");
 
 // Academic records are preserved. These records need review
 // before changing a student's type or advisor.
@@ -29,6 +31,8 @@ const relatedCollections = [
 ];
 
 async function prepareChanges(session = null) {
+    validateWalletData(wallets, students);
+
     const changes = [];
     const seenEmails = new Set();
     const seenStudentIds = new Set();
@@ -205,6 +209,9 @@ async function main() {
             );
         }
 
+        // Preview wallet seeding without writing anything
+        await seedWallets(wallets, students, { dryRun: true });
+
         console.log("Preview complete. No database records changed.");
         return;
     }
@@ -225,6 +232,9 @@ async function main() {
                     await student.save({ session });
                 }
             }
+
+            // Add wallet transactions after student changes, in the same transaction
+            await seedWallets(wallets, students, { session });
         });
 
         console.log(

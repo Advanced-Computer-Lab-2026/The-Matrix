@@ -18,7 +18,10 @@ const setAccountStatus = async (req, res) => {
         }
 
         // An admin must not lock themselves out
-        if (String(req.user._id) === id && enrollmentStatus === "inactive") {
+        if (
+            String(req.user._id).toLowerCase() === String(id).toLowerCase() &&
+            enrollmentStatus === "inactive"
+        ) {
             return res.status(400).json({ success: false, error: "You cannot deactivate your own account" });
         }
 

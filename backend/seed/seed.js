@@ -11,6 +11,8 @@ const users = require("./data/users");
 const students = require("./data/students");
 const courses = require("./data/courses");
 const terms = require("./data/terms");
+const wallets = require("./data/walletTransactions");
+const { validateWalletData, seedWallets } = require("./helpers/walletSeeder");
 
 function unique(records, key, label) {
     const keys = records.map(key);
@@ -23,6 +25,7 @@ async function prepare() {
     unique(students, s => s.userEmail.toLowerCase(), "student account");
     unique(courses, c => c.code, "course code");
     unique(terms, t => `${t.academicYear}:${t.season}`, "term");
+    validateWalletData(wallets, students);
     const userDocs = new Map();
     for (const data of users) {
         const student = data.role.endsWith("_student");
@@ -53,8 +56,10 @@ async function prepare() {
         const advisor = advisorEmail && userDocs.get(advisorEmail.toLowerCase());
         if (!user || user.role !== `${data.studentType}_student`) throw new Error(`Invalid student account: ${userEmail}`);
         if (advisorEmail && (!advisor || advisor.role !== "advisor" || !advisor.isInAdvisingSystem)) throw new Error(`Invalid advisor: ${advisorEmail}`);
-        const doc = new Student({ ...data, user: user._id, assignedAdvisor: advisor?._id,
-            advisorHistory: advisor ? [{ advisor: advisor._id }] : [] });
+        const doc = new Student({
+            ...data, user: user._id, assignedAdvisor: advisor?._id,
+            advisorHistory: advisor ? [{ advisor: advisor._id }] : []
+        });
         await doc.validate();
         studentDocs.push({ doc, userEmail, advisorEmail });
     }
@@ -121,6 +126,19 @@ async function main() {
         if (existing && !existing.user.equals(doc.user)) throw new Error(`Student ID belongs to another account: ${doc.studentId}`);
         await insertIfMissing(Student, { studentId: doc.studentId }, doc);
     }
+
+    // Wallet transactions (advising students only).
+    // Keep transaction history and student balances consistent.
+    const session = await mongoose.startSession();
+
+    try {
+        await session.withTransaction(async () => {
+            await seedWallets(wallets, students, { session });
+        });
+    } finally {
+        await session.endSession();
+    }
+
     console.log("Database seed complete. Existing records were preserved.");
 }
 

@@ -44,12 +44,25 @@ const userSchema = new mongoose.Schema(
             default: false
         },
 
+        // Stores the bcrypt HASH of the OTP, never the raw code
         resetOTP: {
             type: String,
             default: null
         },
 
         resetOTPExpiresAt: {
+            type: Date,
+            default: null
+        },
+
+        // NEW: wrong-guess counter (max 5 per OTP)
+        resetOTPAttempts: {
+            type: Number,
+            default: 0
+        },
+
+        // NEW: when the last OTP was sent (resend cooldown)
+        resetOTPSentAt: {
             type: Date,
             default: null
         }

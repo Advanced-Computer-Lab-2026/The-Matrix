@@ -8,7 +8,7 @@ const courseOfferingRoutes = require("./routes/courseOfferingRoutes");
 const termRoutes = require("./routes/termRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const studentRoutes = require("./routes/studentRoutes");
-
+const passwordResetRoutes = require("./routes/passwordResetRoutes");
 const studentScheduleRoutes = require("./routes/studentScheduleRoutes");
 const courseImportRoutes = require("./routes/courseImportRoutes");
 const authRoutes = require("./routes/authRoutes");
@@ -29,7 +29,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/student-schedules", studentScheduleRoutes);
 app.use("/api/course-offerings", courseOfferingRoutes);
-
+app.use("/api/profile", require("./routes/profileRoutes"));
+app.use("/api/wallet", require("./routes/walletRoutes"));
 app.use( "/api/course-offerings", offeringManagementRoutes);
 
 app.use("/api/terms", termRoutes);
@@ -37,6 +38,7 @@ app.use("/api/terms", termRoutes);
 app.use("/api/courses", courseRoutes);
 app.use("/api/schedule-templates", scheduleTemplateRoutes);
 app.use("/api/courses/import", courseImportRoutes);
+app.use("/api/auth", passwordResetRoutes);
 
 app.get("/", function (req, res) {
     res.send("The Matrix API is running");

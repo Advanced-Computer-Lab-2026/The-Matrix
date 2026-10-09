@@ -24,7 +24,7 @@ const semesterFor = (course, major) =>
 
 // Courses that belong to the student's major. An undeclared student sees the courses shared by both majors.
 const inMajor = (course, major) =>
-    major === "undeclared" ? ["met", "dmet"].every(m => course.majors.includes(m)) : course.majors.includes(major);
+    major === "undeclared" ? ["CSEN", "DMET"].every(m => course.majors.includes(m)) : course.majors.includes(major);
 
 /**
  * @param student  { studentId, major, currentSemester, gpa, completedCreditHours, academicStanding }

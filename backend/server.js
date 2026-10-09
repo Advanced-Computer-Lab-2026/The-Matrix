@@ -1,9 +1,21 @@
 const express = require("express");
 const dotenv = require("dotenv");
 const connectDB = require("./config/db");
-
 const path = require("path");
+const scheduleTemplateRoutes = require("./routes/scheduleTemplateRoutes");
+const offeringManagementRoutes = require("./routes/offeringManagementRoutes");
+const courseOfferingRoutes = require("./routes/courseOfferingRoutes");
+const termRoutes = require("./routes/termRoutes");
+const courseRoutes = require("./routes/courseRoutes");
+const studentRoutes = require("./routes/studentRoutes");
 
+const studentScheduleRoutes = require("./routes/studentScheduleRoutes");
+const courseImportRoutes = require("./routes/courseImportRoutes");
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+
+
+const schedulingPreferenceRoutes = require("./routes/schedulingPreferenceRoutes");
 dotenv.config({
     path: path.join(__dirname, ".env")
 });
@@ -13,6 +25,18 @@ connectDB();
 const app = express();
 
 app.use(express.json());
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/student-schedules", studentScheduleRoutes);
+app.use("/api/course-offerings", courseOfferingRoutes);
+
+app.use( "/api/course-offerings", offeringManagementRoutes);
+
+app.use("/api/terms", termRoutes);
+// 2. Tell the app to use the course routes for any requests to /api/courses
+app.use("/api/courses", courseRoutes);
+app.use("/api/schedule-templates", scheduleTemplateRoutes);
+app.use("/api/courses/import", courseImportRoutes);
 
 // Routes
 app.use('/api/notifications', require('./routes/notificationRoutes'));
@@ -23,7 +47,10 @@ app.get("/", function (req, res) {
     res.send("The Matrix API is running");
 });
 
+app.use("/api/students", studentRoutes);
+app.use("/api/students", schedulingPreferenceRoutes);
 const PORT = process.env.PORT || 5000;
+
 
 app.listen(PORT, function () {
     console.log("Server running on port " + PORT);

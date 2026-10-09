@@ -2,7 +2,7 @@
 // Returns a PDFKit document; the caller pipes it to the response and calls end().
 const PDFDocument = require("pdfkit");
 
-const MAJORS = { met: "MET (Computer Science and Engineering)", dmet: "DMET (Digital Media Engineering)", undeclared: "Undeclared" };
+const MAJORS = { CSEN: "CSEN (Computer Science and Engineering)", DMET: "DMET (Digital Media Engineering)", undeclared: "Undeclared" };
 const COLS = [
     { key: "code", label: "Code", width: 70 },
     { key: "name", label: "Course", width: 215 },

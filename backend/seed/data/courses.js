@@ -9,8 +9,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 1,
         "offeringSeasons": [
@@ -25,8 +25,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 1,
         "offeringSeasons": [
@@ -41,8 +41,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 1,
         "offeringSeasons": [
@@ -57,8 +57,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 1,
         "offeringSeasons": [
@@ -73,8 +73,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 1,
         "offeringSeasons": [
@@ -89,8 +89,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 1,
         "offeringSeasons": [
@@ -105,8 +105,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 2,
         "offeringSeasons": [
@@ -123,8 +123,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 2,
         "offeringSeasons": [
@@ -141,8 +141,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 2,
         "offeringSeasons": [
@@ -159,8 +159,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 2,
         "offeringSeasons": [
@@ -175,8 +175,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 2,
         "offeringSeasons": [
@@ -191,8 +191,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 3,
         "offeringSeasons": [
@@ -210,8 +210,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 3,
         "offeringSeasons": [
@@ -226,8 +226,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 3,
         "offeringSeasons": [
@@ -245,8 +245,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 3,
         "offeringSeasons": [
@@ -261,8 +261,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 3,
         "offeringSeasons": [
@@ -280,8 +280,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 4,
         "offeringSeasons": [
@@ -300,8 +300,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 4,
         "offeringSeasons": [
@@ -318,8 +318,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 4,
         "offeringSeasons": [
@@ -336,8 +336,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 4,
         "offeringSeasons": [
@@ -355,8 +355,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 4,
         "offeringSeasons": [
@@ -373,8 +373,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 4,
         "offeringSeasons": [
@@ -391,8 +391,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 5,
         "offeringSeasons": [
@@ -407,8 +407,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 5,
         "offeringSeasons": [
@@ -425,8 +425,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 5,
         "offeringSeasons": [
@@ -441,8 +441,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 5,
         "offeringSeasons": [
@@ -459,8 +459,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 5,
         "offeringSeasons": [
@@ -475,7 +475,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 5,
         "offeringSeasons": [
@@ -492,8 +492,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet",
-            "met"
+            "DMET",
+            "CSEN"
         ],
         "recommendedSemester": 5,
         "offeringSeasons": [
@@ -504,8 +504,8 @@ const courses = [
             "CSEN301"
         ],
         "recommendedSemestersByMajor": {
-            "dmet": 5,
-            "met": 7
+            "DMET": 5,
+            "CSEN": 7
         }
     },
     {
@@ -515,8 +515,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 6,
         "offeringSeasons": [
@@ -534,8 +534,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 6,
         "offeringSeasons": [
@@ -552,8 +552,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 6,
         "offeringSeasons": [
@@ -568,8 +568,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 6,
         "offeringSeasons": [
@@ -586,7 +586,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 6,
         "offeringSeasons": [
@@ -601,7 +601,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 6,
         "offeringSeasons": [
@@ -618,7 +618,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 6,
         "offeringSeasons": [
@@ -635,7 +635,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 6,
         "offeringSeasons": [
@@ -652,8 +652,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 7,
         "offeringSeasons": [
@@ -668,7 +668,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 7,
         "offeringSeasons": [
@@ -683,7 +683,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 7,
         "offeringSeasons": [
@@ -700,7 +700,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 7,
         "offeringSeasons": [
@@ -715,7 +715,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 7,
         "offeringSeasons": [
@@ -734,7 +734,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 7,
         "offeringSeasons": [
@@ -751,7 +751,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 7,
         "offeringSeasons": [
@@ -768,7 +768,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 7,
         "offeringSeasons": [
@@ -783,8 +783,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -801,7 +801,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -818,7 +818,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -833,7 +833,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -851,7 +851,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -866,8 +866,8 @@ const courses = [
         "courseType": "huma",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -882,7 +882,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -897,7 +897,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -912,7 +912,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met"
+            "CSEN"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -929,7 +929,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -946,7 +946,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -961,7 +961,7 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "dmet"
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -979,8 +979,8 @@ const courses = [
         "courseType": "huma",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 1,
         "offeringSeasons": [
@@ -995,8 +995,8 @@ const courses = [
         "courseType": "huma",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 1,
         "offeringSeasons": [
@@ -1011,8 +1011,8 @@ const courses = [
         "courseType": "huma",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 4,
         "offeringSeasons": [
@@ -1027,8 +1027,8 @@ const courses = [
         "courseType": "huma",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 4,
         "offeringSeasons": [
@@ -1043,8 +1043,8 @@ const courses = [
         "courseType": "huma",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 1,
         "offeringSeasons": [
@@ -1059,8 +1059,8 @@ const courses = [
         "courseType": "huma",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 2,
         "offeringSeasons": [
@@ -1075,8 +1075,8 @@ const courses = [
         "courseType": "huma",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 3,
         "offeringSeasons": [
@@ -1091,8 +1091,8 @@ const courses = [
         "courseType": "huma",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 4,
         "offeringSeasons": [
@@ -1107,8 +1107,8 @@ const courses = [
         "courseType": "core",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -1123,8 +1123,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -1139,8 +1139,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -1155,8 +1155,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -1171,8 +1171,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -1187,8 +1187,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 9,
         "offeringSeasons": [
@@ -1203,8 +1203,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -1219,8 +1219,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -1235,8 +1235,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -1251,8 +1251,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [
@@ -1267,8 +1267,8 @@ const courses = [
         "courseType": "elective",
         "faculty": "engineering",
         "majors": [
-            "met",
-            "dmet"
+            "CSEN",
+            "DMET"
         ],
         "recommendedSemester": 10,
         "offeringSeasons": [

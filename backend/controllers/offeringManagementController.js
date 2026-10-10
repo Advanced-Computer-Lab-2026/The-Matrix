@@ -129,7 +129,7 @@ const updateSlot = async (req, res) => {
                 }
             });
 
-            if (maximumCapacity < assignedCount) {
+            if (Number(maximumCapacity) < Math.max(assignedCount, Number(slot.assignedStudentCount || 0))) {
                 return res.status(409).json({
                     message:
                         "Maximum capacity cannot be less than the number of assigned students"
@@ -166,7 +166,7 @@ const updateSlot = async (req, res) => {
                 return false;
             }
 
-            if (otherSlot.day !== newDay) {
+            if (otherSlot.day !== newDay || String(otherSlot.groupNumber) !== String(groupNumber ?? slot.groupNumber)) {
                 return false;
             }
 
@@ -183,13 +183,10 @@ const updateSlot = async (req, res) => {
         }
 
         const affectedSchedules = await Schedule.find({
-            "courses.offering": offering._id
+            courses: { $elemMatch: { offering: offering._id, selectedSlots: slot._id } }
         }).populate("courses.offering");
         for (const schedule of affectedSchedules) {
             for (const courseItem of schedule.courses || []) {
-                if (String(courseItem.offering?._id || courseItem.offering) === String(offering._id)) {
-                    continue;
-                }
                 const otherOffering = courseItem.offering?.slots
                     ? courseItem.offering
                     : await CourseOffering.findById(courseItem.offering);
@@ -197,7 +194,7 @@ const updateSlot = async (req, res) => {
                     const otherSlot = (otherOffering?.slots || []).find(item =>
                         String(item._id) === String(selectedId)
                     );
-                    if (!otherSlot || otherSlot.day !== newDay) continue;
+                    if (!otherSlot || String(otherSlot._id) === String(slot._id) || otherSlot.day !== newDay) continue;
                     const otherStart = minutes(otherSlot.startTime);
                     const otherEnd = minutes(otherSlot.endTime);
                     if (otherStart != null && otherEnd != null &&
@@ -413,6 +410,15 @@ const updatePublicationStatus = async (req, res) => {
                         "Course offering cannot be unpublished because it is used by an existing schedule"
                 });
             }
+        }
+
+        if (isPublished === false && await ScheduleTemplate.exists({
+            "courses.courseOffering": offering._id,
+            isPublished: true
+        })) {
+            return res.status(409).json({
+                message: "Unpublish the schedule templates using this offering before unpublishing it"
+            });
         }
 
         offering.isPublished = isPublished;

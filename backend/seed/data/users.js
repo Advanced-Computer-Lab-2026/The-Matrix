@@ -7,8 +7,8 @@ const users = [
         "enrollmentStatus": "active"
     },
     {
-        "fullName": "Noha Hamid",
-        "email": "noha.hamid@guc.edu.eg",
+        "fullName": "Mariam Abdelrahman",
+        "email": "mariam.abdelrahman@guc.edu.eg",
         "password": "Password123!",
         "role": "coordinator",
         "enrollmentStatus": "active"
@@ -96,7 +96,7 @@ const users = [
         "enrollmentStatus": "active"
     },
     {
-        "fullName": "Salma Mohamed Anwar",
+        "fullName": "Salma Anwar",
         "email": "salma.anwarmohamed@student.guc.edu.eg",
         "password": "Password123!",
         "role": "normal_student",

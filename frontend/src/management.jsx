@@ -18,6 +18,7 @@ import {
 } from "./components.jsx";
 import { PageTitle } from "./App.jsx";
 import { DAYS, termsFrom, useTerms } from "./students.jsx";
+import { offeringPayload, slotPayload, remainingCapacity } from "./offeringForm.js";
 
 function Choices({ label, options, value, onChange }) {
   return (
@@ -403,12 +404,12 @@ function CourseEditor({ record, courses, onClose, onSave }) {
   );
 }
 
-const blankSlot = () => ({
-  type: "lecture",
+const blankSlot = (type = "lecture") => ({
+  type,
   groupNumber: "1",
   day: "Sunday",
-  startTime: "08:30",
-  endTime: "10:00",
+  startTime: "",
+  endTime: "",
   room: "",
   maximumCapacity: 40,
 });
@@ -416,7 +417,7 @@ function SlotFields({ slot, onChange }) {
   return (
     <div className="form-grid">
       <Select
-        label="Session type"
+        label="Group type"
         value={slot.type}
         onChange={(v) => onChange({ ...slot, type: v })}
         required
@@ -463,6 +464,7 @@ function SlotFields({ slot, onChange }) {
       <Field label="Maximum capacity">
         <input
           type="number"
+          step="1"
           min={Math.max(1, slot.assignedStudentCount || 0)}
           required
           value={slot.maximumCapacity}
@@ -470,6 +472,12 @@ function SlotFields({ slot, onChange }) {
             onChange({ ...slot, maximumCapacity: Number(e.target.value) })
           }
         />
+      </Field>
+      <Field label="Assigned-student count" hint="Calculated by the system; new groups start at zero.">
+        <input type="number" readOnly value={slot.assignedStudentCount || 0} />
+      </Field>
+      <Field label="Remaining capacity" hint="Maximum capacity minus assigned students.">
+        <input type="number" readOnly value={Math.max(0, Number(slot.maximumCapacity || 0) - Number(slot.assignedStudentCount || 0))} />
       </Field>
     </div>
   );
@@ -489,7 +497,15 @@ export function Offerings({ ctx }) {
   const terms = termResource.terms;
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState(null);
-  const [detail, setDetail] = useState(null);
+  const [selectedDetail, setDetail] = useState(null);
+  const detailResource = useResource(
+    (signal) => selectedDetail
+      ? ctx.api(`/course-offerings/${selectedDetail._id}`, { signal })
+      : Promise.resolve(null),
+    [ctx.api, selectedDetail?._id],
+  );
+  const loadedDetail = detailResource.data?.offering || detailResource.data;
+  const detail = selectedDetail && (loadedDetail?._id === selectedDetail._id ? loadedDetail : selectedDetail);
   const [slotEdit, setSlotEdit] = useState(null);
   const [remove, setRemove] = useState(null);
   const [error, setError] = useState(null);
@@ -504,6 +520,8 @@ export function Offerings({ ctx }) {
             className="primary"
             onClick={() =>
               setEditing({
+                course: "",
+                term: filter,
                 instructors: [{ name: "", email: "" }],
                 eligibleMajors: ["CSEN"],
                 eligibleSemesters: [1],
@@ -515,7 +533,7 @@ export function Offerings({ ctx }) {
           </button>
         }
       />
-      <ErrorBox error={r.error || cr.error || error} retry={r.reload} />
+      <ErrorBox error={r.error || cr.error || termResource.error || error} retry={() => { r.reload(); cr.reload(); termResource.reload(); }} />
       <div className="form-grid">
         <Select
           label="Academic term"
@@ -564,6 +582,7 @@ export function Offerings({ ctx }) {
                 label: "Actions",
                 render: (o) => (
                   <div className="inline-actions">
+                    <button onClick={() => setDetail(o)}>View details</button>
                     <button onClick={() => setEditing(o)}>Edit</button>
                     <button
                       disabled={pending === o._id}
@@ -594,13 +613,13 @@ export function Offerings({ ctx }) {
                       className="text-button red"
                       onClick={() => setRemove({ offering: o })}
                     >
-                      Delete
+                      Delete offering
                     </button>
                   </div>
                 ),
               },
             ]}
-            empty="Create an offering for an existing term and catalogue course."
+            empty={filter ? "No offerings exist for this academic term." : "Create an offering for an existing term and catalogue course."}
           />
         </Panel>
       )}
@@ -622,7 +641,7 @@ export function Offerings({ ctx }) {
       )}
       {detail && (
         <Modal
-          title={`${detail.course?.code} · Teaching groups`}
+          title={`${detail.course?.code} · ${detail.course?.name || "Offering details"}`}
           onClose={() => setDetail(null)}
           wide
         >
@@ -630,42 +649,32 @@ export function Offerings({ ctx }) {
             {detail.term?.season} {detail.term?.academicYear} ·{" "}
             <Badge>{detail.isPublished ? "Published" : "Draft"}</Badge>
           </p>
+          <ErrorBox error={detailResource.error} retry={detailResource.reload} />
+          {detailResource.loading && <p role="status">Refreshing offering details…</p>}
+          <Notice>{detail.isPublished
+            ? "Published: available for scheduling in this academic term."
+            : "Draft: publish this offering before it can be used for scheduling."}</Notice>
+          <p>Eligible majors: {(detail.eligibleMajors || []).join(", ")} · Semesters: {(detail.eligibleSemesters || []).join(", ")}</p>
           <p>
             Instructors:{" "}
             {(detail.instructors || [])
               .map((i) => `${i.name} (${i.email})`)
               .join(", ") || "None assigned"}
           </p>
+          <div className="inline-actions">
+            <button className="text-button red" onClick={() => {
+              setRemove({ offering: detail });
+              setDetail(null);
+            }}>Delete offering</button>
+          </div>
+          <h3>Lecture, tutorial and lab slots</h3>
+          <p>Delete an individual slot below, or delete the whole offering above. Assigned students must be moved or removed first.</p>
           <Table
             rows={detail.slots || []}
             columns={[
               {
                 label: "Session",
-                render: (s) => `${pretty(s.type)} G${s.groupNumber}`,
-              },
-              {
-                label: "Day / time",
-                render: (s) => (
-                  <>
-                    {s.day}
-                    <small>
-                      {s.startTime}–{s.endTime}
-                    </small>
-                  </>
-                ),
-              },
-              { label: "Room", key: "room" },
-              {
-                label: "Capacity",
-                render: (s) => (
-                  <>
-                    {s.assignedStudentCount || 0} / {s.maximumCapacity}
-                    <small>
-                      {s.maximumCapacity - (s.assignedStudentCount || 0)}{" "}
-                      remaining
-                    </small>
-                  </>
-                ),
+                render: (s) => `${pretty(s.type)} · Group ${s.groupNumber}`,
               },
               {
                 label: "Actions",
@@ -680,18 +689,37 @@ export function Offerings({ ctx }) {
                       Edit
                     </button>
                     <button
-                      disabled={s.assignedStudentCount > 0}
+                      className="text-button red"
+                      disabled={detailResource.loading || s.assignedStudentCount > 0}
+                      title={s.assignedStudentCount > 0 ? "Move or remove assigned students before deleting this slot." : `Delete this ${s.type} slot`}
+                      aria-label={`Delete ${s.type} group ${s.groupNumber}`}
                       onClick={() => {
                         setRemove({ offering: detail, slot: s });
                         setDetail(null);
                       }}
                     >
-                      Delete
+                      Delete {s.type}
                     </button>
                   </div>
                 ),
               },
+              {
+                label: "Day / time",
+                render: (s) => (
+                  <>
+                    {s.day}
+                    <small>
+                      {s.startTime}–{s.endTime}
+                    </small>
+                  </>
+                ),
+              },
+              { label: "Room", key: "room" },
+              { label: "Maximum capacity", key: "maximumCapacity" },
+              { label: "Assigned students", render: (s) => s.assignedStudentCount || 0 },
+              { label: "Remaining capacity", render: remainingCapacity },
             ]}
+            empty="This offering has no lecture, tutorial or lab slots."
           />
         </Modal>
       )}
@@ -711,8 +739,10 @@ export function Offerings({ ctx }) {
       )}
       {remove && (
         <Confirm
-          title={remove.slot ? "Delete teaching session?" : "Delete offering?"}
-          text="Assigned students must be moved or removed before deleting an offering or session."
+          title={remove.slot ? `Delete ${remove.slot.type} group ${remove.slot.groupNumber}?` : "Delete entire course offering?"}
+          text={remove.slot
+            ? `Only this ${remove.slot.type} slot will be deleted. The offering and its other slots will remain. Deletion is blocked while students or schedule templates use this slot.`
+            : "This deletes the offering and all its lecture, tutorial and lab slots. The catalogue course remains. Deletion is blocked while schedules or templates use the offering."}
           onClose={() => setRemove(null)}
           onConfirm={async () => {
             await ctx.api(
@@ -720,7 +750,11 @@ export function Offerings({ ctx }) {
               { method: "DELETE" },
             );
             r.reload();
-            ctx.notify("Deleted successfully.");
+            if (remove.slot) {
+              setDetail(remove.offering);
+              detailResource.reload();
+            }
+            ctx.notify(remove.slot ? `${pretty(remove.slot.type)} slot deleted.` : "Course offering deleted.");
           }}
         />
       )}
@@ -734,25 +768,11 @@ function OfferingEditor({ record, courses, terms, onClose, onSave }) {
     term: idOf(record.term),
   });
   const set = (k, v) => setO({ ...o, [k]: v });
-  const [termId, setTermId] = useState("");
   return (
     <Editor
       title={record._id ? "Edit offering" : "Create offering"}
       onClose={onClose}
-      valid={o.eligibleMajors.length > 0 && o.eligibleSemesters.length > 0}
-      onSave={() => {
-        if ((o.slots || []).some((s) => s.startTime >= s.endTime))
-          throw new Error("Every session must end after it starts.");
-        return onSave(
-          record._id
-            ? {
-                instructors: o.instructors,
-                eligibleMajors: o.eligibleMajors,
-                eligibleSemesters: o.eligibleSemesters,
-              }
-            : { ...o, term: o.term || termId },
-        );
-      }}
+      onSave={() => onSave(offeringPayload(o, Boolean(record._id)))}
     >
       {!record._id && (
         <div className="form-grid">
@@ -770,30 +790,13 @@ function OfferingEditor({ record, courses, terms, onClose, onSave }) {
             label="Academic term"
             value={o.term}
             onChange={(v) => set("term", v)}
-            required={!termId}
+            required
             options={terms.map((t) => ({
               value: t._id,
               label: t.season + " " + t.academicYear,
             }))}
           />
         </div>
-      )}
-      {!record._id && (
-        <details>
-          <summary>Term not listed?</summary>
-          <Notice>
-            The current backend has no term-list endpoint. A newly created
-            term's ID is shown on the Academic terms screen.
-          </Notice>
-          <Field label="Existing academic term ID">
-            <input
-              pattern="[a-fA-F0-9]{24}"
-              value={termId}
-              onChange={(e) => setTermId(e.target.value)}
-              placeholder="ID from the Academic terms screen"
-            />
-          </Field>
-        </details>
       )}
       <Choices
         label="Eligible majors"
@@ -865,10 +868,11 @@ function OfferingEditor({ record, courses, terms, onClose, onSave }) {
       </button>
       {!record._id && (
         <>
-          <h3>Lecture, tutorial and lab sessions</h3>
+          <h3>Lecture, tutorial and lab groups</h3>
+          <p>Add the groups required for this course. Each slot below records one scheduled meeting; use the same type and group number for meetings belonging to the same group.</p>
           {o.slots.map((s, i) => (
             <div className="slot-editor" key={i}>
-              <h4>Session {i + 1}</h4>
+              <h4>{pretty(s.type)} group {s.groupNumber || "—"} · Slot {i + 1}</h4>
               <SlotFields
                 slot={s}
                 onChange={(v) =>
@@ -887,18 +891,20 @@ function OfferingEditor({ record, courses, terms, onClose, onSave }) {
                   )
                 }
               >
-                Remove session
+                Remove slot
               </button>
             </div>
           ))}
-          <button
-            type="button"
-            onClick={() => set("slots", [...o.slots, blankSlot()])}
-          >
-            Add session
-          </button>
+          <div className="inline-actions">
+            {["lecture", "tutorial", "lab"].map(type => (
+              <button key={type} type="button" onClick={() => set("slots", [...o.slots, blankSlot(type)])}>
+                Add {type} slot
+              </button>
+            ))}
+          </div>
         </>
       )}
+      {!record._id && <Notice>New offerings are saved as drafts. Publish them from the offerings list when ready for scheduling.</Notice>}
       {record._id && (
         <Notice>
           Edit individual session times and rooms from the offering's
@@ -914,11 +920,7 @@ function SlotEditor({ item, onClose, onSave }) {
     <Editor
       title="Edit teaching session"
       onClose={onClose}
-      onSave={() => {
-        if (slot.startTime >= slot.endTime)
-          throw new Error("End time must be after start time.");
-        return onSave(slot);
-      }}
+      onSave={() => onSave(slotPayload(slot))}
     >
       <SlotFields slot={slot} onChange={setSlot} />
     </Editor>

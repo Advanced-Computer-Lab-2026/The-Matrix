@@ -1,6 +1,7 @@
 const CourseOffering = require("../models/CourseOffering");
 const Course = require("../models/Course");
 const AcademicTerm = require("../models/AcademicTerm");
+const { offeringDetails } = require("../services/offeringDetails");
 
 function minutes(value) {
     if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
@@ -134,7 +135,7 @@ const getCourseOfferings = async (req, res) => {
 
         res.status(200).json({
             count: offerings.length,
-            offerings
+            offerings: await offeringDetails(offerings)
         });
 
     } catch (error) {
@@ -157,7 +158,7 @@ const getCourseOfferingById = async (req, res) => {
             });
         }
 
-        res.status(200).json(offering);
+        res.status(200).json((await offeringDetails([offering]))[0]);
 
     } catch (error) {
         res.status(500).json({

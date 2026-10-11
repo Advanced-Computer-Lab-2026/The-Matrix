@@ -8,25 +8,42 @@ function load(models) {
   const module = {exports:{}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../controllers/offeringManagementController.js'),'utf8'), {
     module, exports:module.exports, console,
-    require(name) { return models[name.split('/').pop()]; }
+    require(name) {
+      if (name.endsWith('/offeringConflicts')) {
+        const service = {exports:{}};
+        vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../services/offeringConflicts.js'),'utf8'), {module:service,require:()=>models.CourseOffering});
+        return service.exports;
+      }
+      return models[name.split('/').pop()];
+    }
   });
   return module.exports;
 }
 const response = () => ({code:200,status(code){this.code=code;return this;},json(body){this.body=body;return this;}});
-function fixture({selected=true,parallel=true}={}) {
+function fixture({selected=true,parallel=true,adjoining=false}={}) {
   const slot={_id:'slot',type:'lecture',groupNumber:'1',day:'Sunday',startTime:'08:30',endTime:'10:00',room:'C1',maximumCapacity:40,assignedStudentCount:0,toObject(){return {...this};}};
-  const other={_id:'other',groupNumber:parallel?'2':'1',day:'Sunday',startTime:'08:30',endTime:'10:00'};
+  const other={_id:'other',room:'C3',type:'tutorial',groupNumber:parallel?'2':'1',day:'Sunday',startTime:adjoining?'10:00':'08:30',endTime:adjoining?'11:00':'10:00'};
   const slots=[slot,other];slots.id=()=>slot;
-  let saves=0;const offering={_id:'offering',slots,async save(){saves++;}};
+  let saves=0;const offering={_id:'offering',term:'term',eligibleMajors:['CSEN'],eligibleSemesters:[1],slots,async save(){saves++;}};
   let query;
-  const models={CourseOffering:{findById:async()=>offering},Schedule:{countDocuments:async()=>0,find(q){query=q;return {populate:async()=>selected?[{courses:[{offering,selectedSlots:['slot','other']}]}]:[]};}},ScheduleTemplate:{exists:async()=>false}};
+  const models={CourseOffering:{findById:async()=>offering,find:()=>({populate(){return this;},lean:async()=>[]})},Schedule:{countDocuments:async()=>0,find(q){query=q;return {populate:async()=>selected?[{courses:[{offering,selectedSlots:['slot','other']}]}]:[]};}},ScheduleTemplate:{exists:async()=>false}};
   return {controller:load(models),get saves(){return saves;},get query(){return query;}};
 }
-test('parallel unassigned groups can be edited without a false conflict', async()=>{
-  const f=fixture({selected:false});const res=response();
+test('adjoining unassigned groups can be edited without a false conflict', async()=>{
+  const f=fixture({selected:false,adjoining:true});const res=response();
   await f.controller.updateSlot({params:{id:'offering',slotId:'slot'},body:{room:'C2'}},res);
   assert.equal(res.code,200);assert.equal(f.saves,1);
   assert.equal(f.query.courses.$elemMatch.selectedSlots,'slot');
+});
+test('parallel unassigned groups in different rooms are allowed', async()=>{
+  const f=fixture({selected:false});const res=response();
+  await f.controller.updateSlot({params:{id:'offering',slotId:'slot'},body:{room:'C2'}},res);
+  assert.equal(res.code,200);assert.equal(f.saves,1);
+});
+test('parallel groups in the same room are blocked', async()=>{
+  const f=fixture({selected:false});const res=response();
+  await f.controller.updateSlot({params:{id:'offering',slotId:'slot'},body:{room:'C3'}},res);
+  assert.equal(res.code,409);assert.equal(f.saves,0);
 });
 test('same-group conflicts are still blocked', async()=>{
   const f=fixture({selected:false,parallel:false});const res=response();

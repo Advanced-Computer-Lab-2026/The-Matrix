@@ -1,4 +1,5 @@
 const CourseOffering = require("../models/CourseOffering");
+const { assertOfferingHasNoConflicts } = require("../services/offeringConflicts");
 const Schedule = require("../models/Schedule");
 
 const ScheduleTemplate = require("../models/ScheduleTemplate");
@@ -60,6 +61,15 @@ const updateCourseOffering = async (req, res) => {
             eligibleSemesters: eligibleSemesters === undefined ? offering.eligibleSemesters : eligibleSemesters
         });
 
+        if (eligibleMajors !== undefined || eligibleSemesters !== undefined) {
+            await assertOfferingHasNoConflicts({
+                _id: offering._id, course: offering.course, term: offering.term,
+                eligibleMajors: eligibleMajors ?? offering.eligibleMajors,
+                eligibleSemesters: eligibleSemesters ?? offering.eligibleSemesters,
+                slots: offering.slots
+            });
+        }
+
         if (instructors !== undefined) {
             offering.instructors = instructors;
         }
@@ -80,13 +90,66 @@ const updateCourseOffering = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({
+        res.status(error.status || 400).json({
             message: "Failed to update course offering",
             error: error.message
         });
     }
 };
 
+
+// Add a lecture/tutorial/lab meeting to an existing offering.
+const addSlot = async (req, res) => {
+    try {
+        const offering = await CourseOffering.findById(req.params.id);
+        if (!offering) return res.status(404).json({ message: "Course offering not found" });
+        const { type, groupNumber, day, startTime, endTime, room, maximumCapacity } = req.body;
+        if (!["lecture", "tutorial", "lab"].includes(type) ||
+            !["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].includes(day) ||
+            typeof groupNumber !== "string" || !groupNumber.trim() ||
+            typeof room !== "string" || !room.trim()) {
+            throw new Error("Choose a valid slot type, day, group number and room");
+        }
+        // Student counts and IDs are controlled by the server.
+        const slot = {
+            type, groupNumber: groupNumber.trim(), day, startTime, endTime,
+            room: room.trim(), maximumCapacity: Number(maximumCapacity), assignedStudentCount: 0
+        };
+        validateUpdatedSlot(slot);
+        const sameType = offering.slots.filter(existing => existing.type === slot.type);
+        const sameGroup = sameType.filter(existing => String(existing.groupNumber).trim() === slot.groupNumber);
+        // A new slot must not make a previously complete selection incomplete.
+        if (sameType.length === 0 || sameGroup.length > 0) {
+            const scheduleItem = { offering: offering._id };
+            const templateItem = { courseOffering: offering._id };
+            if (sameType.length > 0) {
+                const selectedSlots = { $in: sameGroup.map(existing => existing._id) };
+                scheduleItem.selectedSlots = selectedSlots;
+                templateItem.selectedSlots = selectedSlots;
+            }
+            const [usedBySchedule, usedByTemplate] = await Promise.all([
+                Schedule.exists({ courses: { $elemMatch: scheduleItem } }),
+                ScheduleTemplate.exists({ courses: { $elemMatch: templateItem } })
+            ]);
+            if (usedBySchedule || usedByTemplate) {
+                return res.status(409).json({ message: "Adding this meeting would make an existing schedule or template incomplete. Update those assignments first, or add an alternative group of an existing slot type." });
+            }
+        }
+        await assertOfferingHasNoConflicts({
+            _id: offering._id, course: offering.course, term: offering.term,
+            eligibleMajors: offering.eligibleMajors, eligibleSemesters: offering.eligibleSemesters,
+            slots: [...offering.slots, slot]
+        });
+        offering.slots.push(slot);
+        await offering.save();
+        res.status(201).json({
+            message: "Teaching slot added successfully",
+            slot: offering.slots[offering.slots.length - 1]
+        });
+    } catch (error) {
+        res.status(error.status || 400).json({ message: "Failed to add teaching slot", error: error.message });
+    }
+};
 
 // REQ 25 - Update a lecture/tutorial/lab slot
 const updateSlot = async (req, res) => {
@@ -136,51 +199,27 @@ const updateSlot = async (req, res) => {
                 });
             }
         }
-        /*
-         * Check for conflicts with another slot in the SAME offering.
-         *
-         * Example:
-         * existing slot: Sunday 10:00 - 12:00
-         * updated slot:  Sunday 11:00 - 13:00
-         */
         const newDay = day ?? slot.day;
         const newStartTime = startTime ?? slot.startTime;
         const newEndTime = endTime ?? slot.endTime;
-
-        validateUpdatedSlot({
+        const proposedSlot = {
             ...slot.toObject(),
             type: type ?? slot.type,
             groupNumber: groupNumber ?? slot.groupNumber,
-            day: newDay,
-            startTime: newStartTime,
-            endTime: newEndTime,
+            day: newDay, startTime: newStartTime, endTime: newEndTime,
+            room: room ?? slot.room,
             maximumCapacity: maximumCapacity ?? slot.maximumCapacity
-        });
-
-        const conflict = offering.slots.some(otherSlot => {
-
-            if (
-                otherSlot._id.toString() ===
-                slot._id.toString()
-            ) {
-                return false;
-            }
-
-            if (otherSlot.day !== newDay || String(otherSlot.groupNumber) !== String(groupNumber ?? slot.groupNumber)) {
-                return false;
-            }
-
-            return (
-                newStartTime < otherSlot.endTime &&
-                newEndTime > otherSlot.startTime
-            );
-        });
-
-        if (conflict) {
-            return res.status(409).json({
-                message: "Updated slot creates a timetable conflict"
-            });
-        }
+        };
+        validateUpdatedSlot(proposedSlot);
+        // Check the changed slot against every sibling and same-term offering.
+        await assertOfferingHasNoConflicts({
+            _id: offering._id, course: offering.course, term: offering.term,
+            eligibleMajors: offering.eligibleMajors,
+            eligibleSemesters: offering.eligibleSemesters,
+            slots: offering.slots.map(other =>
+                String(other._id) === String(slot._id) ? proposedSlot : other
+            )
+        }, { changedSlotId: slot._id });
 
         const affectedSchedules = await Schedule.find({
             courses: { $elemMatch: { offering: offering._id, selectedSlots: slot._id } }
@@ -244,7 +283,7 @@ const updateSlot = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({
+        res.status(error.status || 400).json({
             message: "Failed to update slot",
             error: error.message
         });
@@ -378,7 +417,7 @@ const updatePublicationStatus = async (req, res) => {
         const { isPublished } = req.body;
 
         if (typeof isPublished !== "boolean") {
-            return res.status(400).json({
+            return res.status(error.status || 400).json({
                 message: "isPublished must be true or false"
             });
         }
@@ -441,6 +480,7 @@ const updatePublicationStatus = async (req, res) => {
 };
 
 module.exports = {
+    addSlot,
     updateCourseOffering,
     updateSlot,
     deleteCourseOffering,

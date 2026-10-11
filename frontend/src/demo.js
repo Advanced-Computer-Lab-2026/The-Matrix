@@ -145,7 +145,15 @@ export function createDemo() {
         if (part === "slots") {
           if (method === "DELETE")
             offering.slots = offering.slots.filter((s) => s._id !== sid);
-          else Object.assign(find(offering.slots, sid), body);
+          else if (method === "POST" && !sid) {
+            const slot = { ...body, _id: crypto.randomUUID(), assignedStudentCount: 0 };
+            offering.slots.push(slot);
+            return copy({ slot });
+          } else {
+            const slot = find(offering.slots, sid);
+            Object.assign(slot, body);
+            return copy({ slot });
+          }
         } else if (method === "DELETE")
           db.offerings = db.offerings.filter((o) => o._id !== id);
         else if (method !== "GET") Object.assign(offering, body);

@@ -44,8 +44,8 @@ export function offeringPayload(offering, editing = false) {
   for (let i = 0; i < slots.length; i++) {
     for (let j = i + 1; j < slots.length; j++) {
       const a = slots[i], b = slots[j];
-      if (a.groupNumber === b.groupNumber && a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime)
-        throw new Error("Sessions in the same group cannot overlap. Change the group number or session time.");
+      if ((a.groupNumber === b.groupNumber || a.room.toLowerCase().replace(/\s+/g, " ") === b.room.toLowerCase().replace(/\s+/g, " ")) && a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime)
+        throw new Error("Slots cannot overlap in the same course group or room. Change the day, time or room.");
     }
   }
   return { ...body, course: offering.course, term: offering.term, slots };

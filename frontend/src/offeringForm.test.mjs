@@ -9,9 +9,12 @@ test('creation validates required instructors, sessions, course and term', () =>
   for (const change of [{instructors:[]},{slots:[]},{course:''},{term:''},{eligibleMajors:[]},{eligibleSemesters:[]}])
     assert.throws(() => offeringPayload({...offering(),...change}));
 });
-test('creation rejects overlapping sessions in one group, permits parallel alternatives and adjoining sessions', () => {
+test('creation blocks same-group and shared-room overlaps but permits different groups in different rooms', () => {
   assert.throws(() => offeringPayload({...offering(),slots:[slot(),{...slot(),type:'tutorial'}]}), /overlap/);
-  assert.equal(offeringPayload({...offering(),slots:[slot(),{...slot(),groupNumber:'2'}]}).slots.length,2);
+  assert.throws(() => offeringPayload({...offering(),slots:[slot(),{...slot(),groupNumber:'2'}]}), /overlap/);
+  assert.equal(offeringPayload({...offering(),slots:[slot(),{...slot(),groupNumber:'2',room:'C2'}]}).slots.length,2);
+  assert.throws(() => offeringPayload({...offering(),slots:[slot(),{...slot(),type:'lab',startTime:'09:00',endTime:'11:00'}]}), /overlap/);
+  assert.equal(offeringPayload({...offering(),slots:[slot(),{...slot(),day:'Monday'}]}).slots.length,2);
   assert.equal(offeringPayload({...offering(),slots:[slot(),{...slot(),startTime:'10:00',endTime:'11:00'}]}).slots.length,2);
 });
 test('metadata editing does not validate or resend unrelated slots and immutable identifiers', () => {

@@ -1,6 +1,7 @@
 const CourseOffering = require("../models/CourseOffering");
 const Course = require("../models/Course");
 const AcademicTerm = require("../models/AcademicTerm");
+const { assertOfferingHasNoConflicts } = require("../services/offeringConflicts");
 const { offeringDetails } = require("../services/offeringDetails");
 
 function minutes(value) {
@@ -48,9 +49,10 @@ function validateSlots(slots) {
     for (let i = 0; i < slots.length; i += 1) {
         for (let j = i + 1; j < slots.length; j += 1) {
             const a = slots[i], b = slots[j];
-            if (String(a.groupNumber) === String(b.groupNumber) && a.day === b.day &&
+            if ((String(a.groupNumber).trim() === String(b.groupNumber).trim() ||
+                String(a.room).trim().toLowerCase() === String(b.room).trim().toLowerCase()) && a.day === b.day &&
                 minutes(a.startTime) < minutes(b.endTime) && minutes(b.startTime) < minutes(a.endTime)) {
-                throw new Error("Slots in the same group cannot overlap");
+                throw new Error("Slots cannot overlap in the same course group or room");
             }
         }
     }
@@ -97,6 +99,10 @@ const createCourseOffering = async (req, res) => {
             });
         }
 
+        await assertOfferingHasNoConflicts({
+            course, term, eligibleMajors, eligibleSemesters, slots
+        });
+
         const offering = await CourseOffering.create({
             course,
             term,
@@ -112,7 +118,7 @@ const createCourseOffering = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({
+        res.status(error.status || 400).json({
             message: "Failed to create course offering",
             error: error.message
         });

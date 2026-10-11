@@ -17,7 +17,14 @@ function fixture({assigned = 0, used = false, template = false} = {}) {
   };
   const module = {exports:{}};
   vm.runInNewContext(fs.readFileSync(path.join(root,'controllers/offeringManagementController.js'),'utf8'),{
-    module,console,require:name=>models[name.split('/').pop()]
+    module,console,require(name) {
+      if (name.endsWith('/offeringConflicts')) {
+        const service = {exports:{}};
+        vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../services/offeringConflicts.js'),'utf8'), {module:service,require:()=>models.CourseOffering});
+        return service.exports;
+      }
+      return models[name.split('/').pop()];
+    }
   });
   return {controller:module.exports,slots,get deleted(){return deleted;},get saves(){return saves;}};
 }

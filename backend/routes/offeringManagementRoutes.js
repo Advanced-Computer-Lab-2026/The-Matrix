@@ -6,6 +6,7 @@ const { protect, authorize } = require("../middleware/auth");
 
 
 const {
+    addSlot,
     updateCourseOffering,
     updateSlot,
     deleteCourseOffering,
@@ -19,6 +20,7 @@ router.use(protect, authorize("administrator"));
 // Req 25
 router.put("/:id", updateCourseOffering);
 router.put("/:id/slots/:slotId", updateSlot);
+router.post("/:id/slots", addSlot);
 
 // Req 26
 router.delete("/:id", deleteCourseOffering);

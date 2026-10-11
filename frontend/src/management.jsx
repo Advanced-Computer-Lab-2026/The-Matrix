@@ -628,6 +628,8 @@ export function Offerings({ ctx }) {
           record={editing}
           courses={courses}
           terms={terms}
+          onEditSlot={(slot) => setSlotEdit({ offering: editing, slot })}
+          onAddSlot={(type) => setSlotEdit({ offering: editing, slot: blankSlot(type) })}
           onClose={() => setEditing(null)}
           onSave={async (body) => {
             await ctx.api(
@@ -728,12 +730,18 @@ export function Offerings({ ctx }) {
           item={slotEdit}
           onClose={() => setSlotEdit(null)}
           onSave={async (slot) => {
-            await ctx.api(
-              `/course-offerings/${slotEdit.offering._id}/slots/${slotEdit.slot._id}`,
-              { method: "PUT", body: slot },
+            const isNew = !slotEdit.slot._id;
+            const result = await ctx.api(
+              `/course-offerings/${slotEdit.offering._id}/slots${isNew ? "" : "/" + slotEdit.slot._id}`,
+              { method: isNew ? "POST" : "PUT", body: slot },
             );
+            const saved = result.slot;
+            setEditing(current => current?._id === slotEdit.offering._id ? {
+              ...current,
+              slots: isNew ? [...current.slots, saved] : current.slots.map(s => s._id === saved._id ? saved : s),
+            } : current);
             r.reload();
-            ctx.notify("Session updated.");
+            ctx.notify(isNew ? "Teaching slot added." : "Session updated.");
           }}
         />
       )}
@@ -761,7 +769,7 @@ export function Offerings({ ctx }) {
     </>
   );
 }
-function OfferingEditor({ record, courses, terms, onClose, onSave }) {
+function OfferingEditor({ record, courses, terms, onClose, onSave, onEditSlot, onAddSlot }) {
   const [o, setO] = useState({
     ...record,
     course: idOf(record.course),
@@ -798,6 +806,7 @@ function OfferingEditor({ record, courses, terms, onClose, onSave }) {
           />
         </div>
       )}
+      {record._id && <p><b>{record.course?.code} · {record.course?.name}</b><br />{record.term?.season} {record.term?.academicYear}</p>}
       <Choices
         label="Eligible majors"
         options={["CSEN", "DMET"]}
@@ -869,7 +878,7 @@ function OfferingEditor({ record, courses, terms, onClose, onSave }) {
       {!record._id && (
         <>
           <h3>Lecture, tutorial and lab groups</h3>
-          <p>Add the groups required for this course. Each slot below records one scheduled meeting; use the same type and group number for meetings belonging to the same group.</p>
+          <p>Add the groups required for this course. Each slot below records one scheduled meeting; use the same type and group number for meetings belonging to the same group. Different groups of this course may overlap in different rooms. Slots in the same group, other courses for the same major and semester, and shared rooms must not overlap within this term.</p>
           {o.slots.map((s, i) => (
             <div className="slot-editor" key={i}>
               <h4>{pretty(s.type)} group {s.groupNumber || "—"} · Slot {i + 1}</h4>
@@ -906,10 +915,28 @@ function OfferingEditor({ record, courses, terms, onClose, onSave }) {
       )}
       {!record._id && <Notice>New offerings are saved as drafts. Publish them from the offerings list when ready for scheduling.</Notice>}
       {record._id && (
-        <Notice>
-          Edit individual session times and rooms from the offering's
-          teaching-group details.
-        </Notice>
+        <>
+          <h3>Lecture, tutorial and lab slots</h3>
+          <Notice>Slot changes save separately. Save any changes to eligible majors or semesters before adding or editing a slot.</Notice>
+          <Table
+            rows={record.slots || []}
+            columns={[
+              { label: "Slot", render: s => `${pretty(s.type)} · Group ${s.groupNumber}` },
+              { label: "Actions", render: s => <button type="button" onClick={() => onEditSlot(s)} aria-label={`Edit ${s.type} group ${s.groupNumber}`}>Edit slot</button> },
+              { label: "Day / time", render: s => <>{s.day}<small>{s.startTime}–{s.endTime}</small></> },
+              { label: "Room", key: "room" },
+              { label: "Maximum capacity", key: "maximumCapacity" },
+              { label: "Assigned students", render: s => s.assignedStudentCount || 0 },
+              { label: "Remaining capacity", render: remainingCapacity },
+            ]}
+            empty="Add a lecture, tutorial or lab slot to this offering."
+          />
+          <div className="inline-actions">
+            {["lecture", "tutorial", "lab"].map(type => (
+              <button key={type} type="button" onClick={() => onAddSlot(type)}>Add {type} slot</button>
+            ))}
+          </div>
+        </>
       )}
     </Editor>
   );
@@ -918,7 +945,7 @@ function SlotEditor({ item, onClose, onSave }) {
   const [slot, setSlot] = useState(item.slot);
   return (
     <Editor
-      title="Edit teaching session"
+      title={item.slot._id ? "Edit teaching session" : `Add ${item.slot.type} slot`}
       onClose={onClose}
       onSave={() => onSave(slotPayload(slot))}
     >

@@ -1,4 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
+import {
+  Alert, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle,
+  Paper, Table as MuiTable, TableBody, TableCell, TableContainer, TableHead,
+  TableRow, TextField,
+} from "@mui/material";
+
 export const pretty = (value) =>
   String(value ?? "—")
     .replaceAll("_", " ")
@@ -12,214 +18,168 @@ export const date = (value) =>
       })
     : "—";
 export function Badge({ children }) {
+  const status = String(children ?? "");
+  const tone = /^(Processed|Published|Assigned|Schedule Assigned|Active|Connected|Approved)$/i.test(status)
+    ? "success"
+    : /^(Pending|Draft|Not Started|Preview|Missing)$/i.test(status)
+      ? "warning"
+      : /^(Rejected|Inactive)$/i.test(status) ? "error" : "primary";
+  return <Chip size="small" label={children} sx={{
+    fontWeight: 700, bgcolor: tone + ".light",
+    color: tone === "error" ? "error.dark" : tone + ".main",
+  }} />;
+}
+
+export function Notice({ children, kind = "info", action }) {
   return (
-    <span
-      className={
-        "badge " +
-        (/Processed|Published|Assigned|active|Connected/.test(children) &&
-        !/inactive/.test(children)
-          ? "green"
-          : /Pending|Draft|Not Started|Preview|Missing/.test(children)
-            ? "amber"
-            : "")
-      }
-    >
+    <Alert severity={kind} role={kind === "error" ? "alert" : "status"} action={action} sx={{ my: 2 }}>
       {children}
-    </span>
+    </Alert>
   );
 }
-export function Notice({ children, kind = "info" }) {
-  return (
-    <div
-      className={"notice " + kind}
-      role={kind === "error" ? "alert" : "status"}
-    >
-      {children}
-    </div>
-  );
-}
+
 export function ErrorBox({ error, retry }) {
   if (!error) return null;
   return (
-    <Notice kind="error">
+    <Notice kind="error" action={retry && <Button type="button" color="inherit" onClick={retry}>Try again</Button>}>
       <strong>{error.message || error}</strong>
-      {error.details && (
+      {error.details?.length > 0 && (
         <ul>
-          {error.details.map((d, i) => (
-            <li key={i}>
-              {typeof d === "string"
-                ? d
-                : `Row ${d.row || d.rowNumber || i + 1}: ${(d.errors || []).join("; ")}`}
-            </li>
+          {error.details.map((detail, i) => (
+            <li key={i}>{typeof detail === "string"
+              ? detail
+              : `Row ${detail.row || detail.rowNumber || i + 1}: ${(detail.errors || []).join("; ")}`}</li>
           ))}
         </ul>
-      )}
-      {retry && (
-        <button className="text-button" onClick={retry}>
-          Try again
-        </button>
       )}
     </Notice>
   );
 }
+
 export function Empty({ title = "No records to show", children }) {
   return (
     <div className="empty">
-      <span className="empty-icon">◇</span>
       <h3>{title}</h3>
       {children && <p>{children}</p>}
     </div>
   );
 }
+
 export function Loading() {
   return (
     <div className="loading" role="status">
-      <span className="spinner" />
-      Loading your workspace…
+      <CircularProgress size={20} aria-hidden="true" />
+      Loading…
     </div>
   );
 }
+
 export function Field({ label, children, hint }) {
+  if (!React.isValidElement(children) || !["input", "textarea"].includes(children.type)
+    || ["file", "checkbox", "radio"].includes(children.props.type)) {
+    return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+  }
+  const {
+    min, max, step, readOnly, pattern, maxLength, minLength, inputMode,
+    rows, ...inputProps
+  } = children.props;
   return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-      {hint && <small>{hint}</small>}
-    </label>
+    <TextField {...inputProps} className="field-control" fullWidth label={label} helperText={hint}
+      multiline={children.type === "textarea"} rows={rows}
+      slotProps={{
+        htmlInput: { min, max, step, readOnly, pattern, maxLength, minLength, inputMode },
+        inputLabel: { shrink: true },
+      }} />
   );
 }
-export function Select({
-  label,
-  value,
-  onChange,
-  options,
-  empty = "Select…",
-  ...props
-}) {
+
+export function Select({ label, value, onChange, options, empty = "Select…", ...props }) {
   return (
-    <Field label={label}>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        {...props}
-      >
-        <option value="">{empty}</option>
-        {options.map((o) => (
-          <option
-            key={typeof o === "string" ? o : o.value}
-            value={typeof o === "string" ? o : o.value}
-          >
-            {typeof o === "string" ? pretty(o) : o.label}
-          </option>
-        ))}
-      </select>
-    </Field>
+    <TextField {...props} className="field-control" select fullWidth label={label}
+      value={value} onChange={e => onChange(e.target.value)}
+      slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
+      <option value="">{empty}</option>
+      {options.map(option => {
+        const key = typeof option === "string" ? option : option.value;
+        return <option key={key} value={key}>{typeof option === "string" ? pretty(option) : option.label}</option>;
+      })}
+    </TextField>
   );
 }
-export function Table({ columns, rows, rowKey = "_id", empty, onRow }) {
+
+export function Table({ columns, rows, rowKey = "_id", empty, label }) {
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            {columns.map((c, i) => (
-              <th key={i}>{c.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={row[rowKey] || i}>
-              {columns.map((c, n) => (
-                <td key={n}>
-                  {c.render ? c.render(row) : (row[c.key] ?? "—")}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <TableContainer className="table-wrap" component={Paper} variant="outlined" tabIndex={0}
+      role="region" aria-label={label || "Results table"}>
+      <MuiTable size="small" aria-label={label}>
+        <TableHead><TableRow>{columns.map((column, i) => (
+          <TableCell scope="col" key={i} sx={column.hideOnMobile ? { display: { xs: "none", md: "table-cell" } } : undefined}>
+            {column.label}
+          </TableCell>
+        ))}</TableRow></TableHead>
+        <TableBody>{rows.map((row, i) => (
+          <TableRow key={row[rowKey] || i}>{columns.map((column, index) => (
+            <TableCell key={index} component={index === 0 ? "th" : "td"} scope={index === 0 ? "row" : undefined}
+              sx={column.hideOnMobile ? { display: { xs: "none", md: "table-cell" } } : undefined}>
+              {column.render ? column.render(row) : (row[column.key] ?? "—")}
+            </TableCell>
+          ))}</TableRow>
+        ))}</TableBody>
+      </MuiTable>
       {!rows.length && <Empty>{empty}</Empty>}
-    </div>
+    </TableContainer>
   );
 }
-export function Panel({ title, children, action }) {
+
+export function Panel({ title, children, action, id }) {
   return (
-    <section className="panel">
-      <div className="panel-heading">
-        <h2>{title}</h2>
-        {action}
-      </div>
+    <Paper component="section" variant="outlined" className="panel" id={id} tabIndex={id ? -1 : undefined}>
+      <div className="panel-heading"><h2>{title}</h2>{action}</div>
       {children}
-    </section>
+    </Paper>
   );
 }
+
 export function Modal({ title, children, onClose, wide = false }) {
-  const ref = useRef(null);
-  const previous = useRef(document.activeElement);
-  useEffect(() => {
-    ref.current.showModal();
-    const before = previous.current;
-    return () => before?.focus();
-  }, []);
+  const titleId = useId();
   return (
-    <dialog
-      ref={ref}
-      className={wide ? "wide" : ""}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current) onClose();
-      }}
-    >
+    <Dialog open fullWidth maxWidth={wide ? "lg" : "sm"} aria-labelledby={titleId} onClose={onClose}>
       <div className="modal-title">
-        <h2>{title}</h2>
-        <button
-          aria-label="Close dialog"
-          className="icon-button"
-          onClick={onClose}
-        >
-          ×
-        </button>
+        <DialogTitle id={titleId} component="h2" sx={{ p: 0 }}>{title}</DialogTitle>
+        <Button type="button" aria-label="Close dialog" onClick={onClose}>Close</Button>
       </div>
-      {children}
-    </dialog>
+      <DialogContent dividers>{children}</DialogContent>
+    </Dialog>
   );
 }
+
 export function Confirm({ title, text, onConfirm, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onConfirm();
+      onClose();
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <Modal title={title} onClose={() => !busy && onClose()}>
       <p>{text}</p>
       <ErrorBox error={error} />
       <div className="form-actions">
-        <button disabled={busy} onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          className="danger"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await onConfirm();
-              onClose();
-            } catch (e) {
-              setError(e);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {busy ? "Saving…" : "Confirm"}
-        </button>
+        <Button autoFocus disabled={busy} onClick={onClose}>Cancel</Button>
+        <Button variant="contained" color="error" disabled={busy} onClick={confirm}>{busy ? "Saving…" : "Confirm"}</Button>
       </div>
     </Modal>
   );
 }
+
 export function useResource(loader, dependencies) {
   const [state, setState] = useState({
     data: null,

@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Alert, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle,
   Paper, Table as MuiTable, TableBody, TableCell, TableContainer, TableHead,
@@ -17,6 +17,61 @@ export const date = (value) =>
         timeStyle: "short",
       })
     : "—";
+// Keep list filters and paging mounted while displaying a separate detail screen.
+export function useDetailSelection(initialValue = "") {
+  const [selected, updateSelected] = useState(initialValue);
+  const current = useRef(initialValue);
+  const listPosition = useRef(0);
+  const trigger = useRef(null);
+  const returning = useRef(false);
+  const select = useCallback(value => {
+    const next = typeof value === "function" ? value(current.current) : value;
+    if (next && !current.current) {
+      listPosition.current = window.scrollY;
+      trigger.current = document.activeElement;
+    }
+    returning.current = Boolean(current.current && !next);
+    current.current = next;
+    updateSelected(next);
+  }, []);
+  useLayoutEffect(() => {
+    if (selected) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+    if (!returning.current) return;
+    returning.current = false;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo({ top: listPosition.current, behavior: "instant" });
+      if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selected]);
+  return [selected, select];
+}
+
+export function BackButton({ children, buttonRef, ...props }) {
+  return (
+    <Button {...props} ref={buttonRef} type="button" variant="outlined" className="back-button"
+      startIcon={<span aria-hidden="true">←</span>}>
+      {children}
+    </Button>
+  );
+}
+
+export function DetailScreen({ title, backLabel, onBack, busy = false, children }) {
+  const back = useRef(null);
+  useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
+  return (
+    <section className="detail-screen" aria-label={title}>
+      <BackButton buttonRef={back} disabled={busy} onClick={onBack} aria-label={backLabel}>
+        {backLabel}
+      </BackButton>
+      {children}
+    </section>
+  );
+}
+
 export function Badge({ children }) {
   const status = String(children ?? "");
   const tone = /^(Processed|Published|Assigned|Schedule Assigned|Active|Connected|Approved)$/i.test(status)

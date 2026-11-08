@@ -1,6 +1,6 @@
 import { Button } from "@mui/material";
 import React, { useEffect, useState } from "react";
-import { Badge, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
+import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
 
 const caseOptions = [
   { value: "first_makeup", label: "First makeup eligibility" },
@@ -98,7 +98,7 @@ export function AdvisingDraft({ student, ctx }) {
 export function MandatoryRemovalRequests({ ctx }) {
   const [filters, setFilters] = useState({ search: "", advisor: "", status: "", from: "", to: "" });
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useDetailSelection("");
   const [note, setNote] = useState("");
   const [legacyTerm, setLegacyTerm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -118,6 +118,7 @@ export function MandatoryRemovalRequests({ ctx }) {
     } catch (e) { setError(e); } finally { setBusy(false); }
   }
   return <>
+    <div hidden={Boolean(selected)}>
     <Panel title="Mandatory-course removal requests">
       <div className="form-grid">
         <Field label="Search student ID, course code, advisor name or GUC email"><input value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} /></Field>
@@ -137,7 +138,10 @@ export function MandatoryRemovalRequests({ ctx }) {
       ]} />}
       <div className="form-actions"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} · {list.data?.total || 0} requests</span><button disabled={page * 50 >= (list.data?.total || 0)} onClick={() => setPage(page + 1)}>Next</button></div>
     </Panel>
-    {selected && <Panel title="Removal request details">
+    </div>
+    {selected && <DetailScreen title="Removal request details" backLabel="Back to removal requests"
+      busy={busy} onBack={() => setSelected("")}>
+    <Panel title="Removal request details">
       <ErrorBox error={detail.error || error || terms.error} retry={detail.reload} />
       {detail.loading ? <Loading /> : request && <>
         <p>{request.student?.studentId} · {request.course?.code} · {request.course?.name}</p>
@@ -151,7 +155,7 @@ export function MandatoryRemovalRequests({ ctx }) {
           <div className="form-actions"><Button variant="contained" type="submit" disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Approved")}>Approve</Button><button disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Rejected")}>Reject</button></div>
         </> : <><p>Response: {request.responseNote}</p><p>Decided: {date(request.decidedAt)} · {request.coordinator?.fullName}</p></>}
       </>}
-      <button disabled={busy} onClick={() => setSelected("")}>Close details</button>
-    </Panel>}
+    </Panel>
+    </DetailScreen>}
   </>;
 }

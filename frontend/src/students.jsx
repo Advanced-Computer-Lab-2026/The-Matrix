@@ -1,6 +1,9 @@
 import { Button, Chip, Drawer, Stack, Typography } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
+  BackButton,
+  DetailScreen,
+  useDetailSelection,
   Badge,
   Empty,
   ErrorBox,
@@ -368,12 +371,9 @@ export function StudentDetail({ student, ctx, onBack }) {
   ];
   return (
     <>
-      <Button type="button" variant="outlined" onClick={onBack}
-        aria-label="Back to student directory"
-        startIcon={<span aria-hidden="true">←</span>}
-        sx={{ mb: 2, bgcolor: "background.paper" }}>
-        Student directory
-      </Button>
+      <BackButton onClick={onBack} aria-label="Back to student directory">
+        Back to student directory
+      </BackButton>
       <PageTitle
         title={current.user?.fullName || current.studentId}
         description={`${current.studentId} · ${current.major} · Semester ${current.currentSemester}`}
@@ -460,7 +460,7 @@ export function StudentDetail({ student, ctx, onBack }) {
                 </Field>
               )}
               <Button variant="contained" type="submit"
-                
+
                 disabled={busy || (ctx.demo ? !advisor : !advisorEmail)}
                 onClick={async () => {
                   setBusy(true);
@@ -556,7 +556,7 @@ export function StudentDetail({ student, ctx, onBack }) {
                 </div>
                 <ErrorBox error={error} />
                 <Button variant="contained" type="submit"
-                  
+
                   disabled={busy || !terms.terms.length}
                 >
                   {busy ? "Assigning…" : "Assign group"}
@@ -880,7 +880,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
   const [validationRevision, setValidationRevision] = useState(0);
   const [assignmentMessage, setAssignmentMessage] = useState("");
   useEffect(() => setAssignmentMessage(""), [student.studentId, alternatives]);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useDetailSelection(null);
   const [group, setGroup] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -892,6 +892,55 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
     ? groups.find((g) => g.group === group) || groups[0]
     : data;
   const courses = active?.courses || [];
+  useEffect(() => { setSelected(null); }, [student.studentId, alternatives, view, setSelected]);
+  if (selected) return (
+    <DetailScreen title={`Course details: ${selected}`}
+      backLabel={alternatives ? "Back to eligible groups" : view === "courses" ? "Back to registered courses" : "Back to schedule"}
+      onBack={() => setSelected(null)}>
+      {assignmentMessage && <Notice kind="success" action={<button onClick={() => setAssignmentMessage("")}>Dismiss</button>}>
+        {assignmentMessage}
+      </Notice>}
+      <ErrorBox error={resource.error || error} retry={resource.reload} />
+      {resource.loading ? <Loading /> : courses.some(course => course.courseCode === selected) ? (
+        <Panel title={`${selected} · Course details`}>
+
+                <h3>
+                  {courses.find((c) => c.courseCode === selected)?.courseName}
+                </h3>
+                <Table
+                  rows={
+                    courses.find((c) => c.courseCode === selected)?.slots || []
+                  }
+                  columns={[
+                    { label: "Type", render: (s) => pretty(s.type) },
+                    { label: "Group", key: "groupNumber" },
+                    { label: "Day", key: "day" },
+                    {
+                      label: "Time",
+                      render: (s) => `${s.startTime}–${s.endTime}`,
+                    },
+                    { label: "Room", key: "room" },
+                  ]}
+                />
+                {!alternatives && !ctx.demo && student.studentType === "advising" &&
+                  ["advisor", "coordinator"].includes(ctx.role) && (
+                    <AvailableCourseSlots
+                      key={`${student.studentId}-${selected}`}
+                      student={student} courseCode={selected} ctx={ctx}
+                      onAssigned={(message) => {
+                        setAssignmentMessage(message || `Slots assigned successfully for ${selected}.`);
+                        setValidationRevision(value => value + 1);
+                        resource.reload();
+                        onUpdated?.();
+                      }}
+                    />
+                  )}
+
+
+        </Panel>
+      ) : !resource.error && <Empty title="Course is no longer in this schedule">Return to the schedule to see the current courses.</Empty>}
+    </DetailScreen>
+  );
   return (
     <>
       <PageTitle
@@ -1033,44 +1082,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
                 },
               ]}
             />
-            {selected && (
-              <div className="course-detail">
-                <h3>
-                  {courses.find((c) => c.courseCode === selected)?.courseName}
-                </h3>
-                <Table
-                  rows={
-                    courses.find((c) => c.courseCode === selected)?.slots || []
-                  }
-                  columns={[
-                    { label: "Type", render: (s) => pretty(s.type) },
-                    { label: "Group", key: "groupNumber" },
-                    { label: "Day", key: "day" },
-                    {
-                      label: "Time",
-                      render: (s) => `${s.startTime}–${s.endTime}`,
-                    },
-                    { label: "Room", key: "room" },
-                  ]}
-                />
-                {!alternatives && !ctx.demo && student.studentType === "advising" &&
-                  ["advisor", "coordinator"].includes(ctx.role) && (
-                    <AvailableCourseSlots
-                      key={`${student.studentId}-${selected}`}
-                      student={student} courseCode={selected} ctx={ctx}
-                      onAssigned={(message) => {
-                        setAssignmentMessage(message || `Slots assigned successfully for ${selected}.`);
-                        setValidationRevision(value => value + 1);
-                        resource.reload();
-                        onUpdated?.();
-                      }}
-                    />
-                  )}
-                <button onClick={() => setSelected(null)}>
-                  Close course details
-                </button>
-              </div>
-            )}
+
           </Panel>}
         </>
       ) : (
@@ -1330,7 +1342,7 @@ export function Preferences({ student, ctx, readOnly = false }) {
             ) : (
               <div className="form-actions">
                 <Button variant="contained" type="submit"
-                  
+
                   disabled={busy || expired || !activeTerm}
                 >
                   {busy ? "Saving…" : "Save preferences"}

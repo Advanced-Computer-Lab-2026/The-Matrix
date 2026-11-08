@@ -3,6 +3,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { request, saveBlob, setToken } from "./api.js";
 import { createDemo } from "./demo.js";
 import {
+  BackButton,
   Badge,
   Empty,
   ErrorBox,
@@ -219,8 +220,7 @@ function Login({ onLogin, onPreview }) {
                   </Button>
                 </form>
               )}
-              <button
-                className="text-button"
+              <BackButton
                 onClick={() => {
                   setReset(false);
                   setResetSent(false);
@@ -228,7 +228,7 @@ function Login({ onLogin, onPreview }) {
                 }}
               >
                 Back to sign in
-              </button>
+              </BackButton>
             </>
           ) : (
             <form

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Badge, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
+import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
 
 const root = "/workflow-requests/extra-hours";
 const egp = value => new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" }).format(value || 0);
@@ -15,7 +15,7 @@ const itemColumns = [
 export function ExtraHoursRequests({ ctx, student }) {
   const [filters, setFilters] = useState({ studentId: "", requester: "", status: "", settlementOption: "", settlementStatus: "" });
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useDetailSelection("");
   const [note, setNote] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,6 +36,7 @@ export function ExtraHoursRequests({ ctx, student }) {
   }
   const canWithdraw = request && ctx.role === "advisor" && idOf(request.advisor) === idOf(ctx.user) && request.requestStatus === "Pending" && request.settlementStatus === "Pending";
   return <>
+    <div hidden={Boolean(selected)}>
     {student && ctx.role === "advisor" && <ExtraHoursForm key={student._id} ctx={ctx} student={student} onCreated={request => { list.reload(); setSelected(request._id); }} />}
     <Panel title="Extra-hours requests">
       {ctx.demo && <Notice>Sign in to use extra-hours requests.</Notice>}
@@ -60,7 +61,10 @@ export function ExtraHoursRequests({ ctx, student }) {
       ]} />}
       <div className="form-actions"><button disabled={page === 1 || list.loading} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} · {list.data?.total || 0} requests</span><button disabled={list.loading || page * 50 >= (list.data?.total || 0)} onClick={() => setPage(page + 1)}>Next</button><button disabled={list.loading} onClick={list.reload}>Refresh</button></div>
     </Panel>
-    {selected && <Panel title="Extra-hours request details">
+    </div>
+    {selected && <DetailScreen title="Extra-hours request details" backLabel="Back to extra-hours requests"
+      busy={busy} onBack={() => setSelected("")}>
+    <Panel title="Extra-hours request details">
       <ErrorBox error={detail.error || error} retry={detail.reload} />
       {detail.loading ? <Loading /> : request && <>
         <p>Student: {request.student?.studentId} · {request.student?.user?.fullName}</p>
@@ -86,8 +90,8 @@ export function ExtraHoursRequests({ ctx, student }) {
           { label: "Note", key: "note" }, { label: "Date", render: h => date(h.changedAt) },
         ]} empty="No recorded history for this request." />
       </>}
-      <button disabled={busy} onClick={() => setSelected("")}>Close details</button>
-    </Panel>}
+    </Panel>
+    </DetailScreen>}
   </>;
 }
 

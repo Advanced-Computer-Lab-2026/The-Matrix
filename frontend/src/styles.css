@@ -252,6 +252,12 @@ small {
   margin-bottom: 18px;
   min-width: 0;
 }
+/* Floating labels need their own vertical room outside the outlined input. */
+.field-control.MuiFormControl-root {
+  min-width: 0;
+  margin-top: 10px;
+  margin-bottom: 18px;
+}
 .field > span {
   font-size: 0.875rem;
   font-weight: 600;
@@ -725,8 +731,8 @@ td button {
 }
 .search-panel {
   display: grid;
-  grid-template-columns: 2fr 1fr 1.4fr auto;
-  gap: 16px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 24px 16px;
   align-items: end;
   background: var(--paper);
   border: 1px solid var(--border);
@@ -734,7 +740,8 @@ td button {
   padding: 22px;
   margin-bottom: 16px;
 }
-.search-panel :is(.field, .field-control) {
+.search-panel > * { min-width: 0; }
+.search-panel :is(.field, .field-control.MuiFormControl-root) {
   margin: 0;
 }
 .search-panel button {
@@ -743,7 +750,14 @@ td button {
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 20px;
+  gap: 24px 20px;
+  align-items: start;
+  padding-top: 10px;
+  margin-bottom: 20px;
+}
+.form-grid > :is(.field, .field-control.MuiFormControl-root) {
+  min-width: 0;
+  margin: 0;
 }
 .filter-panel {
   background: var(--paper);
@@ -1174,7 +1188,7 @@ footer span {
     padding: 20px 16px;
   }
   .search-panel {
-    grid-template-columns: 1.6fr 1fr;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
   .detail-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1322,7 +1336,7 @@ footer span {
     font-size: 1.5rem;
   }
   .form-grid {
-    gap: 0 12px;
+    gap: 24px 12px;
   }
   .notification {
     flex-wrap: wrap;
@@ -1977,3 +1991,30 @@ footer span {
 .history-disclosure[open] summary::after { transform: rotate(225deg); }
 .history-count { color: var(--muted); font-size: .8rem; font-weight: 500; }
 .history-disclosure-content { padding: 18px; border-top: 1px solid var(--border); }
+
+/* Shared navigation control across list/detail pages and sign-in recovery. */
+.back-button.MuiButton-root {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 10px 16px;
+  margin-bottom: 20px;
+  border: 1px solid var(--navy);
+  background: var(--paper);
+  color: var(--navy);
+  font-weight: 700;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.4;
+  align-self: flex-start;
+}
+.back-button.MuiButton-root:hover {
+  background: var(--selection);
+  border-color: var(--navy);
+}
+.back-button.MuiButton-root:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  .form-grid, .search-panel { grid-template-columns: minmax(0, 1fr); }
+}

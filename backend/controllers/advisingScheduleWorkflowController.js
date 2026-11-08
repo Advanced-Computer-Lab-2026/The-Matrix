@@ -4,6 +4,7 @@ const Schedule = require("../models/Schedule");
 const ScheduleActivity = require("../models/ScheduleActivity");
 const AcademicTerm = require("../models/AcademicTerm");
 const { validateScheduleItems } = require("../services/scheduleValidation");
+const { assertSettledCreditHours } = require("../services/advisingDraft");
 
 const STAFF_ROLES = ["advisor", "coordinator", "administrator"];
 
@@ -11,8 +12,8 @@ function fail(status, message) {
     throw Object.assign(new Error(message), { status });
 }
 
-async function findStudent(studentId) {
-    const student = await Student.findOne({ studentId });
+async function findStudent(studentId, session) {
+    const student = await Student.findOne({ studentId }).session(session);
     if (!student) fail(404, "Student not found");
     return student;
 }
@@ -70,10 +71,12 @@ async function updateAdvisingScheduleStatus(req, res) {
         let response;
 
         await session.withTransaction(async () => {
-            const student = await findStudent(req.params.studentId);
+            const student = await findStudent(req.params.studentId, session);
             if (student.studentType !== "advising") {
                 fail(400, "Only advising students have this workflow");
             }
+
+            await Student.updateOne({ _id: student._id }, { $inc: { advisingRevision: 1 } }, { session });
 
             const { term, schedule } = await findActiveSchedule(student, session);
 
@@ -82,6 +85,7 @@ async function updateAdvisingScheduleStatus(req, res) {
                     fail(409, "Only a draft schedule can be sent for student review");
                 }
                 validateCompleteSchedule(schedule, term, student);
+                await assertSettledCreditHours(schedule, student, term, session);
                 schedule.status = requestedStatus;
                 schedule.processedAt = null;
             } else if (requestedStatus === "Processed") {
@@ -89,6 +93,7 @@ async function updateAdvisingScheduleStatus(req, res) {
                     fail(409, "The student must confirm the schedule before processing");
                 }
                 validateCompleteSchedule(schedule, term, student);
+                await assertSettledCreditHours(schedule, student, term, session);
                 schedule.status = requestedStatus;
                 schedule.processedAt = new Date();
             } else {
@@ -145,15 +150,17 @@ async function confirmAdvisingSchedule(req, res) {
         let response;
 
         await session.withTransaction(async () => {
-            const student = await findStudent(req.params.studentId);
+            const student = await findStudent(req.params.studentId, session);
             if (String(student.user) !== String(req.user._id)) {
                 fail(403, "You can only confirm your own schedule");
             }
+            await Student.updateOne({ _id: student._id }, { $inc: { advisingRevision: 1 } }, { session });
             const { term, schedule } = await findActiveSchedule(student, session);
             if (schedule.status !== "Ready for Student Review") {
                 fail(409, "Only a review-ready schedule can be confirmed");
             }
             validateCompleteSchedule(schedule, term, student);
+            await assertSettledCreditHours(schedule, student, term, session);
             schedule.status = "Ready to Process";
             schedule.version = Number(schedule.version || 1) + 1;
             await schedule.save({ session });

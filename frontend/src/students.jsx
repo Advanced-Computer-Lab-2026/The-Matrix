@@ -18,6 +18,7 @@ import {
 import { PageTitle, AcademicHistory, Wallet } from "./App.jsx";
 import { saveBlob } from "./api.js";
 import { AdvisingDraft } from "./advising.jsx";
+import { ExtraHoursRequests } from "./extraHours.jsx";
 export const DAYS = [
   "Saturday",
   "Sunday",
@@ -334,7 +335,7 @@ export function StudentDetail({ student, ctx, onBack }) {
     "details",
     "schedule",
     ...(student.studentType === "advising" && ["advisor", "coordinator"].includes(ctx.role)
-      ? ["preferences", "mandatory", "draft", "history"]
+      ? ["preferences", "mandatory", "draft", "extra-hours", "history"]
       : []),
   ];
   return (
@@ -540,6 +541,7 @@ export function StudentDetail({ student, ctx, onBack }) {
       )}
       {tab === "mandatory" && <Mandatory student={current} ctx={ctx} />}{" "}
       {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} />}
+      {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} />}
       {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
       {confirm && (
         <Confirm

@@ -19,6 +19,7 @@ import {
 import { Students, StudentDetail, Schedule, Preferences } from "./students.jsx";
 import { Courses, Offerings, Terms, Templates } from "./management.jsx";
 import { MandatoryRemovalRequests } from "./advising.jsx";
+import { ExtraHoursRequests } from "./extraHours.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -52,6 +53,7 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   advising_student: [
+    ["extra-hours", "Extra-hours requests", "+"],
     ["home", "Overview", "◈"],
     ["schedule", "My schedule", "▦"],
     ["preferences", "Preferences", "≡"],
@@ -61,12 +63,14 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   advisor: [
+    ["extra-hours", "Extra-hours requests", "+"],
     ["home", "Overview", "◈"],
     ["students", "Advising students", "♙"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
   coordinator: [
+    ["extra-hours", "Extra-hours requests", "+"],
     ["mandatory-removals", "Removal requests", "≡"],
     ["home", "Overview", "◈"],
     ["students", "Students", "♙"],
@@ -418,6 +422,7 @@ export default function App() {
     );
   else if (page === "profile") content = <Profile ctx={ctx} />;
   else if (page === "mandatory-removals") content = <MandatoryRemovalRequests ctx={ctx} />;
+  else if (page === "extra-hours") content = <ExtraHoursRequests ctx={ctx} />;
   else if (page === "courses") content = <Courses ctx={ctx} />;
   else if (page === "offerings") content = <Offerings ctx={ctx} />;
   else if (page === "terms") content = <Terms ctx={ctx} />;

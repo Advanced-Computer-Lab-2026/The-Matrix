@@ -4,6 +4,7 @@ const Schedule = require("../models/Schedule");
 const ScheduleActivity = require("../models/ScheduleActivity");
 const AcademicTerm = require("../models/AcademicTerm");
 const { validateScheduleItems } = require("../services/scheduleValidation");
+const { assertSettledCreditHours } = require("../services/advisingDraft");
 const { validateAdvisingSchedule, validateProcessing } = require("../services/advisingValidation");
 const { assertBeforeDeadline } = require("../services/termDeadlines");
 
@@ -77,6 +78,8 @@ async function updateAdvisingScheduleStatus(req, res) {
                 fail(400, "Only advising students have this workflow");
             }
 
+            await Student.updateOne({ _id: student._id }, { $inc: { advisingRevision: 1 } }, { session });
+
             const { term, schedule } = await findActiveSchedule(student, session);
 
             if (requestedStatus === "Ready for Student Review") {
@@ -91,6 +94,7 @@ async function updateAdvisingScheduleStatus(req, res) {
                         status: 409, issues: validation.issues
                     });
                 }
+                await assertSettledCreditHours(schedule, student, term, session);
                 schedule.selectedCreditHours = validation.selectedCreditHours;
                 schedule.allowedCreditHours = validation.allowedCreditHours;
                 schedule.extraCreditHours = validation.approvedExtraCreditHours;
@@ -106,6 +110,7 @@ async function updateAdvisingScheduleStatus(req, res) {
                 if (!validation.valid) throw Object.assign(new Error("Resolve all blocking issues before processing"), {
                     status: 409, issues: validation.issues
                 });
+                await assertSettledCreditHours(schedule, student, term, session);
                 schedule.selectedCreditHours = validation.selectedCreditHours;
                 schedule.allowedCreditHours = validation.allowedCreditHours;
                 schedule.extraCreditHours = validation.approvedExtraCreditHours;
@@ -175,11 +180,13 @@ async function confirmAdvisingSchedule(req, res) {
             if (String(student.user) !== String(req.user._id)) {
                 fail(403, "You can only confirm your own schedule");
             }
+            await Student.updateOne({ _id: student._id }, { $inc: { advisingRevision: 1 } }, { session });
             const { term, schedule } = await findActiveSchedule(student, session);
             if (schedule.status !== "Ready for Student Review") {
                 fail(409, "Only a review-ready schedule can be confirmed");
             }
             validateCompleteSchedule(schedule, term, student);
+            await assertSettledCreditHours(schedule, student, term, session);
             schedule.status = "Ready to Process";
             schedule.version = Number(schedule.version || 1) + 1;
             await schedule.save({ session });

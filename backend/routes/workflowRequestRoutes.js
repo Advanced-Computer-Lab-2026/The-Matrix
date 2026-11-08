@@ -7,7 +7,11 @@ const {
     createMandatoryRemovalRequest,
     decideMandatoryRemovalRequest,
     createExtraHoursRequest,
+    extraHoursContext,
     decideExtraHoursRequest,
+    listExtraHoursRequests,
+    getExtraHoursRequest,
+    withdrawExtraHoursRequest,
     chooseExtraHoursSettlement
 } = require("../controllers/workflowRequestController");
 
@@ -16,8 +20,12 @@ router.get("/mandatory-removals", protect, listMandatoryRemovalRequests);
 router.get("/mandatory-removals/request/:requestId", protect, getMandatoryRemovalRequest);
 router.post("/mandatory-removals/:studentId", protect, loadAccessibleStudent, createMandatoryRemovalRequest);
 router.patch("/mandatory-removals/request/:requestId", protect, decideMandatoryRemovalRequest);
-router.post("/extra-hours/:studentId", protect, createExtraHoursRequest);
+router.get("/extra-hours", protect, listExtraHoursRequests);
+router.get("/extra-hours/request/:requestId", protect, getExtraHoursRequest);
+router.get("/extra-hours/:studentId/context", protect, loadAccessibleStudent, extraHoursContext);
+router.post("/extra-hours/:studentId", protect, loadAccessibleStudent, createExtraHoursRequest);
 router.patch("/extra-hours/request/:requestId", protect, decideExtraHoursRequest);
+router.patch("/extra-hours/request/:requestId/withdraw", protect, withdrawExtraHoursRequest);
 router.patch("/extra-hours/request/:requestId/settlement", protect, chooseExtraHoursSettlement);
 
 module.exports = router;

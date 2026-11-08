@@ -65,6 +65,9 @@ const studentSchema = new mongoose.Schema(
             required: true
         },
 
+        // Serializes draft saves and removal approvals, including when no draft exists.
+        advisingRevision: { type: Number, default: 0, min: 0 },
+
         assignedAdvisor: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",

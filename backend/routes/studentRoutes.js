@@ -4,6 +4,8 @@ const express = require("express");
 const router = express.Router();
 
 const { protect, authorize } = require("../middleware/auth");
+const { loadAccessibleStudent } = require("../middleware/studentAccess");
+const { getAdvisingDraft, saveAdvisingDraft } = require("../controllers/advisingDraftController");
 
 const {
     getStudents,
@@ -13,6 +15,11 @@ const {
 } = require("../controllers/studentController");
 
 // Requirements 6 and 7: list and search students.
+// Draft routes accept either university student ID or MongoDB ID, exactly as
+// academic-history routes do. The UI uses the university ID for these routes.
+router.get("/:studentId/advising-draft", protect, authorize("advisor", "coordinator"), loadAccessibleStudent, getAdvisingDraft);
+router.put("/:studentId/advising-draft", protect, authorize("advisor", "coordinator"), loadAccessibleStudent, saveAdvisingDraft);
+
 router.get(
     "/",
     protect,

@@ -18,6 +18,7 @@ import {
 } from "./components.jsx";
 import { Students, StudentDetail, Schedule, Preferences } from "./students.jsx";
 import { Courses, Offerings, Terms, Templates } from "./management.jsx";
+import { MandatoryRemovalRequests } from "./advising.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -66,6 +67,7 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   coordinator: [
+    ["mandatory-removals", "Removal requests", "≡"],
     ["home", "Overview", "◈"],
     ["students", "Students", "♙"],
     ["advisors", "Advisors", "♧"],
@@ -415,6 +417,7 @@ export default function App() {
       <Students ctx={ctx} resource={studentsResource} onSelect={setSelected} />
     );
   else if (page === "profile") content = <Profile ctx={ctx} />;
+  else if (page === "mandatory-removals") content = <MandatoryRemovalRequests ctx={ctx} />;
   else if (page === "courses") content = <Courses ctx={ctx} />;
   else if (page === "offerings") content = <Offerings ctx={ctx} />;
   else if (page === "terms") content = <Terms ctx={ctx} />;

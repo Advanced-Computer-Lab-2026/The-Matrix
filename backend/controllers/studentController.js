@@ -595,7 +595,8 @@ const getMandatoryCourseCandidates = async (req, res) => {
         const approvedRemovals =
             await MandatoryRemovalRequest.find({
                 student: student._id,
-                status: "Approved"
+                status: "Approved",
+                $or: [{ term: (await resolveTerm(req.query.term))._id }, { term: null }]
             }).select("course");
 
         const removedCourseIds = new Set(
@@ -666,6 +667,7 @@ const getMandatoryCourseCandidates = async (req, res) => {
             });
         }
 
+        if (error.status) return res.status(error.status).json({ message: error.message });
         return res.status(500).json({
             message: "Failed to retrieve mandatory course candidates",
             error: error.message

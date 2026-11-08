@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { protect } = require("../middleware/auth");
+const { loadAccessibleStudent } = require("../middleware/studentAccess");
+const { listMandatoryRemovalRequests, getMandatoryRemovalRequest } = require("../controllers/mandatoryRemovalController");
 const {
     createMandatoryRemovalRequest,
     decideMandatoryRemovalRequest,
@@ -9,7 +11,10 @@ const {
     chooseExtraHoursSettlement
 } = require("../controllers/workflowRequestController");
 
-router.post("/mandatory-removals/:studentId", protect, createMandatoryRemovalRequest);
+// Student selectors accept university IDs or MongoDB IDs via loadAccessibleStudent.
+router.get("/mandatory-removals", protect, listMandatoryRemovalRequests);
+router.get("/mandatory-removals/request/:requestId", protect, getMandatoryRemovalRequest);
+router.post("/mandatory-removals/:studentId", protect, loadAccessibleStudent, createMandatoryRemovalRequest);
 router.patch("/mandatory-removals/request/:requestId", protect, decideMandatoryRemovalRequest);
 router.post("/extra-hours/:studentId", protect, createExtraHoursRequest);
 router.patch("/extra-hours/request/:requestId", protect, decideExtraHoursRequest);

@@ -21,70 +21,8 @@ async function ownerStudent(studentId, user) {
     return student;
 }
 
-async function createMandatoryRemovalRequest(req, res) {
-    try {
-        if (req.user?.role !== "advising_student") {
-            return res.status(403).json({ message: "Only advising students can submit this request" });
-        }
-        const student = await ownerStudent(req.params.studentId, req.user);
-        const course = req.body?.course;
-        const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
-        if (!mongoose.isValidObjectId(course) || !reason) {
-            return res.status(400).json({ message: "A valid course and reason are required" });
-        }
-
-        const failedRecord = await AcademicRecord.findOne({
-            student: student._id,
-            course,
-            status: { $in: ["failed", "unattended"] }
-        });
-        if (!failedRecord) fail(409, "Only failed or unattended courses can be requested for removal");
-
-        const duplicate = await MandatoryRemovalRequest.findOne({
-            student: student._id,
-            course,
-            status: "Pending"
-        });
-        if (duplicate) fail(409, "A pending removal request already exists for this course");
-
-        const request = await MandatoryRemovalRequest.create({
-            student: student._id,
-            course,
-            advisor: student.assignedAdvisor,
-            reason,
-            status: "Pending"
-        });
-        return res.status(201).json({ message: "Mandatory-course removal request created successfully", request });
-    } catch (error) {
-        return res.status(error.status || 500).json({
-            message: error.status ? error.message : "Failed to create mandatory-course removal request"
-        });
-    }
-}
-
-async function decideMandatoryRemovalRequest(req, res) {
-    if (!STAFF_ROLES.includes(req.user?.role)) {
-        return res.status(403).json({ message: "Staff access is required" });
-    }
-    try {
-        if (!mongoose.isValidObjectId(req.params.requestId)) fail(400, "Invalid request ID");
-        const status = req.body?.status;
-        if (!["Approved", "Rejected"].includes(status)) fail(400, "status must be Approved or Rejected");
-        const request = await MandatoryRemovalRequest.findById(req.params.requestId);
-        if (!request) fail(404, "Mandatory-course removal request not found");
-        if (request.status !== "Pending") fail(409, "Only a pending request can be resolved");
-        request.status = status;
-        request.coordinator = req.user._id;
-        request.responseNote = typeof req.body.responseNote === "string" ? req.body.responseNote.trim() : "";
-        request.decidedAt = new Date();
-        await request.save();
-        return res.status(200).json({ message: `Mandatory-course removal request ${status.toLowerCase()} successfully`, request });
-    } catch (error) {
-        return res.status(error.status || 500).json({
-            message: error.status ? error.message : "Failed to resolve mandatory-course removal request"
-        });
-    }
-}
+// Member 4 workflow; keep the extra-hours handlers below unchanged.
+const { createMandatoryRemovalRequest, decideMandatoryRemovalRequest } = require("./mandatoryRemovalController");
 
 async function createExtraHoursRequest(req, res) {
     try {

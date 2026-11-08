@@ -8,6 +8,9 @@ const mandatoryRemovalRequestSchema = new mongoose.Schema(
             required: true
         },
 
+        term: { type: mongoose.Schema.Types.ObjectId, ref: "AcademicTerm", default: null },
+        removalCase: { type: String, enum: ["first_makeup", "second_makeup", "deferral_hours"], default: undefined },
+
         course: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Course",
@@ -61,6 +64,12 @@ const mandatoryRemovalRequestSchema = new mongoose.Schema(
         timestamps: true
     }
 );
+
+mandatoryRemovalRequestSchema.index({ student: 1, course: 1, term: 1 }, {
+    unique: true,
+    partialFilterExpression: { status: "Pending", term: { $type: "objectId" } }
+});
+mandatoryRemovalRequestSchema.index({ submittedAt: -1 });
 
 module.exports = mongoose.model(
     "MandatoryRemovalRequest",

@@ -928,8 +928,8 @@ dialog::backdrop {
 }
 .calendar {
   display: grid;
-  grid-template-columns: 60px repeat(7, minmax(108px, 1fr));
-  min-width: 850px;
+  grid-template-columns: 60px repeat(7, minmax(144px, 1fr));
+  min-width: 1080px;
   padding: 0 10px 22px;
 }
 .calendar-day {
@@ -955,14 +955,14 @@ dialog::backdrop {
   letter-spacing: 0.07em;
 }
 .calendar-body {
-  height: 630px;
+  height: var(--calendar-height, 1008px);
   position: relative;
   background: repeating-linear-gradient(
     to bottom,
-    transparent,
-    transparent 68px,
-    #edf1f5 69px,
-    transparent 70px
+    #edf1f5 0,
+    #edf1f5 1px,
+    transparent 1px,
+    transparent var(--calendar-hour-height, 112px)
   );
 }
 .hour {
@@ -976,7 +976,8 @@ dialog::backdrop {
   position: absolute;
   left: 4px;
   right: 4px;
-  overflow: hidden;
+  overflow: auto;
+  overflow-wrap: anywhere;
   padding: 8px 7px;
   border-radius: 5px;
   border-left: 3px solid #38877c;
@@ -1429,7 +1430,7 @@ footer span {
     padding: 0 0 18px;
   }
   .calendar-body {
-    height: 580px;
+    height: var(--calendar-height, 1008px);
   }
   .session {
     padding: 4px 3px;

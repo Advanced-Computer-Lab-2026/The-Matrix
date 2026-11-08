@@ -1,3 +1,4 @@
+import { Button } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import { Badge, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
 
@@ -33,6 +34,10 @@ export function AdvisingDraft({ student, ctx }) {
   const selected = courses.map(item => offerings.find(o => o._id === item.offering)).filter(Boolean);
   const mandatoryIds = new Set((data?.mandatoryCourses || []).map(c => c._id));
   const missingMandatory = [...mandatoryIds].some(id => !selected.some(o => idOf(o.course) === id));
+  const availableOfferings = offerings.filter(o =>
+    !o.eligibilityIssues.length && !courses.some(c => c.offering === o._id) &&
+    (!missingMandatory || o.mandatory),
+  );
   const editable = !data?.schedule || data.schedule.status === "Draft";
   const selectedHours = selected.reduce((sum, o) => sum + Number(o.course.creditHours), 0);
   async function save() {
@@ -60,10 +65,13 @@ export function AdvisingDraft({ student, ctx }) {
           { label: "Action", render: item => { const o = offerings.find(o => o._id === item.offering); const stored = data.schedule?.courses.find(c => idOf(c.offering) === item.offering); return <button disabled={busy || !editable || mandatoryIds.has(idOf(o?.course || stored?.course))} onClick={() => setCourses(courses.filter(c => c !== item))}>Remove course</button>; } },
         ]} />
         {missingMandatory && <Notice>Select all mandatory courses before adding other courses.</Notice>}
-        <Select label="Eligible course offering" value={offering} onChange={setOffering} disabled={!editable || busy} options={offerings.filter(o => !o.eligibilityIssues.length && !courses.some(c => c.offering === o._id) && (!missingMandatory || o.mandatory)).map(o => ({ value: o._id, label: `${o.course.code} · ${o.course.name}${o.mandatory ? " (mandatory)" : ""}` }))} />
+        {editable && !availableOfferings.length && <Notice>{missingMandatory
+          ? "No eligible mandatory offerings remain for this term. Check the term and the student’s mandatory courses."
+          : "There are no additional eligible offerings for this term."}</Notice>}
+        <Select label="Eligible course offering" value={offering} onChange={setOffering} disabled={!editable || busy || !availableOfferings.length} options={availableOfferings.map(o => ({ value: o._id, label: `${o.course.code} · ${o.course.name}${o.mandatory ? " (mandatory)" : ""}` }))} />
         <div className="form-actions">
           <button disabled={!editable || busy || !offering} onClick={() => { setCourses([...courses, { offering, selectedSlots: [] }]); setOffering(""); }}>Add course</button>
-          <button className="primary" disabled={!editable || busy || draft.loading} onClick={save}>{busy ? "Saving…" : "Save draft"}</button>
+          <Button variant="contained" type="submit" disabled={!editable || busy || draft.loading} onClick={save}>{busy ? "Saving…" : "Save draft"}</Button>
           <button disabled={busy} onClick={draft.reload}>Reload draft</button>
         </div>
       </>}
@@ -81,7 +89,7 @@ export function AdvisingDraft({ student, ctx }) {
         <Select required label="Removal case" value={removalCase} onChange={setRemovalCase} options={caseOptions} />
         <Field label="Reason"><textarea required maxLength={5000} value={reason} onChange={e => setReason(e.target.value)} /></Field>
         <ErrorBox error={error} />
-        <button className="primary" disabled={busy || !reason.trim() || !course || !removalCase}>Submit request</button>
+        <Button variant="contained" type="submit" disabled={busy || !reason.trim() || !course || !removalCase}>Submit request</Button>
       </form>
     </Panel>}
   </>;
@@ -140,7 +148,7 @@ export function MandatoryRemovalRequests({ ctx }) {
         {request.status === "Pending" ? <>
           {!request.term && <Select required label="Applicable term" value={legacyTerm} onChange={setLegacyTerm} options={termOptions(terms.data?.terms || [])} />}
           <Field label="Response note (required)"><textarea required maxLength={5000} value={note} onChange={e => setNote(e.target.value)} /></Field>
-          <div className="form-actions"><button className="primary" disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Approved")}>Approve</button><button disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Rejected")}>Reject</button></div>
+          <div className="form-actions"><Button variant="contained" type="submit" disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Approved")}>Approve</Button><button disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Rejected")}>Reject</button></div>
         </> : <><p>Response: {request.responseNote}</p><p>Decided: {date(request.decidedAt)} · {request.coordinator?.fullName}</p></>}
       </>}
       <button disabled={busy} onClick={() => setSelected("")}>Close details</button>

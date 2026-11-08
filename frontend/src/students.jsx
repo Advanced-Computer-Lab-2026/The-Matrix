@@ -1,3 +1,4 @@
+import { Button, Chip, Drawer, Stack, Typography } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
   Badge,
@@ -71,7 +72,15 @@ export function Students({ ctx, resource, onSelect }) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({});
   const [advanced, setAdvanced] = useState(false);
-  const update = (key, value) => setFilters({ ...filters, [key]: value });
+  const update = (key, value) => setFilters(current => ({ ...current, [key]: value }));
+  const clearFilters = () => {
+    setSearch("");
+    setFilters({});
+  };
+  const refresh = () => {
+    resource.reload();
+    pendingResource.reload();
+  };
   const pendingResource = useResource(
     (signal) =>
       filters.pendingRequestType
@@ -95,6 +104,14 @@ export function Students({ ctx, resource, onSelect }) {
         .map((s) => [s.assignedAdvisor._id, s.assignedAdvisor]),
     ).values(),
   ];
+  const filterLabels = {
+    major: "Major", workflowStatus: "Workflow", studentType: "Type",
+    assignedAdvisor: "Advisor", currentSemester: "Semester", academicStanding: "Standing",
+    blockingStep: "Blocking step", enrollmentStatus: "Account",
+    advisingReasons: "Advising reason", pendingRequestType: "Pending request",
+  };
+  const applied = Object.entries(filters).filter(([, value]) => Boolean(value));
+  const extraCount = applied.filter(([key]) => key !== "major" && key !== "workflowStatus").length;
   const shown = source.filter((s) => {
     const text =
       `${s.studentId} ${s.user?.fullName} ${s.user?.email}`.toLowerCase();
@@ -117,14 +134,10 @@ export function Students({ ctx, resource, onSelect }) {
       <PageTitle
         title={ctx.role === "advisor" ? "Advising students" : "Students"}
         description="Search, filter, and open a student's academic workspace."
-        action={<button onClick={resource.reload}>Refresh</button>}
       />
       <ErrorBox
         error={resource.error || pendingResource.error}
-        retry={() => {
-          resource.reload();
-          pendingResource.reload();
-        }}
+        retry={refresh}
       />
       <div className="search-panel">
         <Field label="Search students">
@@ -149,12 +162,29 @@ export function Students({ ctx, resource, onSelect }) {
           empty="All statuses"
           options={workflow}
         />
-        <button onClick={() => setAdvanced(!advanced)}>
-          {advanced ? "Fewer filters" : "More filters"}
-        </button>
+        <Button variant="outlined" aria-expanded={advanced} onClick={() => setAdvanced(true)}>
+          More filters{extraCount ? " (" + extraCount + ")" : ""}
+        </Button>
       </div>
-      {advanced && (
-        <div className="filter-panel form-grid">
+      {(applied.length > 0 || search.trim()) && (
+        <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1} sx={{ mb: 2, alignItems: "center" }}
+          role="group" aria-label="Applied filters">
+          {search.trim() && <Chip size="small" label={"Search: " + search.trim()} onDelete={() => setSearch("")} />}
+          {applied.map(([key, value]) => (
+            <Chip key={key} size="small" label={filterLabels[key] + ": " + (key === "assignedAdvisor"
+              ? advisors.find(advisor => advisor._id === value)?.fullName || "Selected advisor"
+              : key === "pendingRequestType" && value === "mandatory_removal" ? "Mandatory removal" : pretty(value))}
+              onDelete={() => update(key, "")} />
+          ))}
+          <Button size="small" onClick={clearFilters}>Clear all</Button>
+        </Stack>
+      )}
+      <Drawer anchor="right" open={advanced} onClose={() => setAdvanced(false)}
+        slotProps={{ paper: { role: "dialog", "aria-modal": true, "aria-labelledby": "student-filters-heading",
+          sx: { width: "min(100vw, 400px)", p: 3, borderRadius: 0 } } }}>
+        <Stack spacing={2.5}>
+          <Typography id="student-filters-heading" component="h2" variant="h5">More filters</Typography>
+          <Typography color="text.secondary" variant="body2">Results update as you make selections.</Typography>
           <Select
             label="Student type"
             value={filters.studentType || ""}
@@ -235,36 +265,29 @@ export function Students({ ctx, resource, onSelect }) {
               ]}
             />
           )}
-          <button
-            onClick={() => {
-              setSearch("");
-              setFilters({});
-            }}
-          >
-            Clear all filters
-          </button>
-        </div>
-      )}
-      <div className="results-label">
-        <b>{shown.length} students</b>
-        <span>Statuses come from workflow records.</span>
-      </div>
+          <Stack direction="row" justifyContent="space-between">
+            <Button onClick={clearFilters}>Clear all filters</Button>
+            <Button variant="contained" onClick={() => setAdvanced(false)}>Done</Button>
+          </Stack>
+        </Stack>
+      </Drawer>
       {resource.loading || pendingResource.loading ? (
         <Loading />
       ) : (
-        <Panel title="Student directory">
+        <Panel title={"Student directory · " + shown.length + (shown.length === 1 ? " student" : " students")}
+          action={<Button variant="outlined" onClick={refresh}>Refresh</Button>}>
           <Table
             rows={shown}
             columns={[
               {
                 label: "Student",
                 render: (s) => (
-                  <button className="student-link" onClick={() => onSelect(s)}>
+                  <div>
                     <b>{s.user?.fullName || "Unnamed account"}</b>
                     <small>
                       {s.studentId} · {s.user?.email}
                     </small>
-                  </button>
+                  </div>
                 ),
               },
               {
@@ -301,8 +324,13 @@ export function Students({ ctx, resource, onSelect }) {
                   <Badge>{s.user?.enrollmentStatus || "Unknown"}</Badge>
                 ),
               },
+              {
+                label: "Action",
+                render: (s) => <Button onClick={() => onSelect(s)}
+                  aria-label={"View student " + (s.user?.fullName || s.studentId)}>View student</Button>,
+              },
             ]}
-            empty="No students match these filters."
+            empty="No students match these filters. Try clearing a filter or changing your search."
           />
         </Panel>
       )}
@@ -339,9 +367,12 @@ export function StudentDetail({ student, ctx, onBack }) {
   ];
   return (
     <>
-      <button className="text-button back" onClick={onBack}>
-        Back to student directory
-      </button>
+      <Button type="button" variant="outlined" onClick={onBack}
+        aria-label="Back to student directory"
+        startIcon={<span aria-hidden="true">←</span>}
+        sx={{ mb: 2, bgcolor: "background.paper" }}>
+        Student directory
+      </Button>
       <PageTitle
         title={current.user?.fullName || current.studentId}
         description={`${current.studentId} · ${current.major} · Semester ${current.currentSemester}`}
@@ -427,8 +458,8 @@ export function StudentDetail({ student, ctx, onBack }) {
                   />
                 </Field>
               )}
-              <button
-                className="primary"
+              <Button variant="contained" type="submit"
+                
                 disabled={busy || (ctx.demo ? !advisor : !advisorEmail)}
                 onClick={async () => {
                   setBusy(true);
@@ -463,7 +494,7 @@ export function StudentDetail({ student, ctx, onBack }) {
                 }}
               >
                 {busy ? "Saving…" : "Assign advisor"}
-              </button>
+              </Button>
               <ErrorBox error={error} />
             </Panel>
           )}
@@ -523,12 +554,12 @@ export function StudentDetail({ student, ctx, onBack }) {
                   </Field>
                 </div>
                 <ErrorBox error={error} />
-                <button
-                  className="primary"
+                <Button variant="contained" type="submit"
+                  
                   disabled={busy || !terms.terms.length}
                 >
                   {busy ? "Assigning…" : "Assign group"}
-                </button>
+                </Button>
               </form>
             </Panel>
           )}
@@ -568,7 +599,7 @@ export function StudentDetail({ student, ctx, onBack }) {
   );
 }
 
-export function Calendar({ courses = [] }) {
+export function Calendar({ courses = [], overview = false }) {
   const slots = courses.flatMap((c, i) =>
     (c.slots || []).map((s) => ({
       ...s,
@@ -583,12 +614,13 @@ export function Calendar({ courses = [] }) {
       .map(Number);
     return h * 60 + m;
   };
-  const start = Math.min(480, ...slots.map((s) => minutes(s.startTime)));
-  const end = Math.max(1020, ...slots.map((s) => minutes(s.endTime)));
+  const start = Math.floor(Math.min(480, ...slots.map(s => minutes(s.startTime))) / 60) * 60;
+  const end = Math.ceil(Math.max(1020, ...slots.map(s => minutes(s.endTime))) / 60) * 60;
   const range = end - start;
+  const days = overview ? DAYS.filter(day => !["Friday", "Saturday"].includes(day) || slots.some(slot => slot.day === day)) : DAYS;
   return (
-    <div className="calendar-scroll">
-      <div className="calendar">
+    <div className={overview ? "calendar-scroll calendar-overview" : "calendar-scroll"} role="region" aria-label="Weekly classes" tabIndex={0}>
+      <div className="calendar" style={{ "--calendar-days": days.length, "--calendar-hours": range / 60 }}>
         <div className="calendar-time">
           <div className="day-heading">TIME</div>
           <div className="calendar-body">
@@ -598,24 +630,28 @@ export function Calendar({ courses = [] }) {
                 key={i}
                 style={{ top: ((i * 60) / range) * 100 + "%" }}
               >
-                {String(Math.floor(start / 60) + i).padStart(2, "0")}:00
+                {overview ? ((start / 60 + i) % 12 || 12) + (start / 60 + i < 12 ? " AM" : " PM") : String(start / 60 + i).padStart(2, "0") + ":00"}
               </span>
             ))}
           </div>
         </div>
-        {DAYS.map((day) => {
+        {days.map((day) => {
           const entries = slots.filter((s) => s.day === day);
           return (
             <div className="calendar-day" key={day}>
               <div className="day-heading">
-                {day.slice(0, 3)}
+                {overview ? day : day.slice(0, 3)}
                 {!entries.length && <small>Day off</small>}
               </div>
               <div className="calendar-body">
+                {Array.from({ length: Math.floor(range / 60) + 1 }, (_, hour) => (
+                  <span key={hour} className="calendar-hour-line" aria-hidden="true"
+                    style={{ top: ((hour * 60) / range) * 100 + "%" }} />
+                ))}
                 {entries.map((s, i) => (
                   <div
                     key={i}
-                    className={"session color-" + (s.index % 4)}
+                    className={"session " + (overview ? "week-tone-" : "color-") + (s.index % 4)}
                     style={{
                       top: ((minutes(s.startTime) - start) / range) * 100 + "%",
                       height:
@@ -626,13 +662,11 @@ export function Calendar({ courses = [] }) {
                     title={`${s.courseName} · ${s.type} · ${s.room}`}
                   >
                     <b>{s.courseCode}</b>
-                    <span>
-                      {pretty(s.type)} · G{s.groupNumber}
-                    </span>
+                    <span>{overview ? s.room || pretty(s.type) : pretty(s.type) + " · G" + s.groupNumber}</span>
                     <small>
                       {s.startTime}–{s.endTime}
                     </small>
-                    <small>{s.room}</small>
+                    {!overview && <small>{s.room}</small>}
                   </div>
                 ))}
               </div>
@@ -643,20 +677,25 @@ export function Calendar({ courses = [] }) {
     </div>
   );
 }
-export function Schedule({ student, ctx, alternatives = false }) {
-  const resource = useResource(
+export function useStudentSchedule(ctx, studentId, alternatives = false) {
+  return useResource(
     (signal) =>
       ctx.api(
-        `/student-schedules/${encodeURIComponent(student.studentId)}${alternatives ? "/alternatives" : ""}`,
+        `/student-schedules/${encodeURIComponent(studentId)}${alternatives ? "/alternatives" : ""}`,
         { signal },
       ),
-    [ctx.api, student.studentId, alternatives],
+    [ctx.api, studentId, alternatives],
   );
+}
+
+export function Schedule({ student, ctx, alternatives = false, view = "combined" }) {
+  const resource = useStudentSchedule(ctx, student.studentId, alternatives);
   const [selected, setSelected] = useState(null);
   const [group, setGroup] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const data = resource.data;
+  const coursesOnly = view === "courses";
   const canDownload = ctx.role.endsWith("_student") || !!ctx.demo;
   const groups = data?.alternativeGroups || [];
   const active = alternatives
@@ -666,14 +705,16 @@ export function Schedule({ student, ctx, alternatives = false }) {
   return (
     <>
       <PageTitle
-        title={alternatives ? "Eligible schedule groups" : "Weekly schedule"}
+        title={alternatives ? "Eligible schedule groups" : coursesOnly ? "Registered courses" : "Weekly timetable"}
         description={
           alternatives
             ? "Groups with exactly the same registered courses."
-            : "Your classes, times, rooms, and days off."
+            : coursesOnly
+              ? "Your registered courses, credit hours, and assigned sessions."
+              : "Your classes, times, rooms, and days off."
         }
         action={
-          !alternatives && canDownload && data?.status === "Processed" ? (
+          !alternatives && !coursesOnly && canDownload && data?.status === "Processed" ? (
             <div className="inline-actions">
               <button
                 disabled={busy}
@@ -742,8 +783,8 @@ export function Schedule({ student, ctx, alternatives = false }) {
               options={groups.map((g) => g.group)}
             />
           )}
-          <Calendar courses={courses} />
-          <Panel title="Registered courses">
+          {!coursesOnly && <Calendar courses={courses} />}
+          {view !== "timetable" && <Panel title="Registered courses">
             <Table
               rows={courses}
               rowKey="courseCode"
@@ -797,7 +838,7 @@ export function Schedule({ student, ctx, alternatives = false }) {
                 </button>
               </div>
             )}
-          </Panel>
+          </Panel>}
         </>
       ) : (
         !resource.error && (
@@ -1055,12 +1096,12 @@ export function Preferences({ student, ctx, readOnly = false }) {
               <small>Last updated: {date(resource.data?.lastUpdatedAt)}</small>
             ) : (
               <div className="form-actions">
-                <button
-                  className="primary"
+                <Button variant="contained" type="submit"
+                  
                   disabled={busy || expired || !activeTerm}
                 >
                   {busy ? "Saving…" : "Save preferences"}
-                </button>
+                </Button>
               </div>
             )}
           </form>

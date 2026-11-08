@@ -1,7 +1,8 @@
 const express = require("express");
 const router = express.Router();
 
-const { protect } = require("../middleware/auth");
+const { protect, authorize } = require("../middleware/auth");
+const { getAvailableSlots, assignSlots, getValidationIssues } = require("../controllers/advisingSlotController");
 const Student = require("../models/Student");
 
 const {
@@ -108,6 +109,34 @@ router.get(
     "/:studentId/download",
     checkScheduleAccess(),
     downloadProcessedSchedule
+);
+
+// Requirement 75: View slots for a selected advising course.
+router.get(
+    "/:studentId/courses/:courseCode/available-slots",
+    authorize("advisor", "coordinator"),
+    getAvailableSlots
+);
+
+// Requirement 76: atomically assign complete component groups.
+router.put(
+    "/:studentId/courses/:courseCode/slots",
+    authorize("advisor", "coordinator"),
+    assignSlots
+);
+
+// Requirement 78: remove an assigned component and atomically release its seats.
+router.delete(
+    "/:studentId/courses/:courseCode/slots/:componentType",
+    authorize("advisor", "coordinator"),
+    assignSlots
+);
+
+// Requirement 79: collect all academic and timetable validation issues.
+router.get(
+    "/:studentId/validation",
+    authorize("advisor", "coordinator"),
+    getValidationIssues
 );
 
 // Requirements 31, 32, 33 - View schedule

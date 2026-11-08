@@ -17,92 +17,47 @@ function validId(value) {
 }
 
 async function createSlotChangeRequest(req, res) {
+    let session;
     try {
-        if (req.user?.role !== "advising_student") {
-            return res.status(403).json({ message: "Only advising students can request slot changes" });
-        }
-
-        const student = await Student.findOne({ studentId: req.params.studentId });
-        if (!student) fail(404, "Student not found");
-        if (String(student.user) !== String(req.user._id)) {
-            fail(403, "You can only request changes to your own schedule");
-        }
-
-        const {
-            schedule,
-            course,
-            courseOffering,
-            componentType,
-            currentSlot,
-            preferenceNote = ""
-        } = req.body || {};
-
+        if (req.user?.role !== "advising_student") fail(403, "Only advising students can request slot changes");
+        const { schedule, course, courseOffering, componentType, currentSlot, preferenceNote = "" } = req.body || {};
         if (![schedule, course, courseOffering, currentSlot].every(validId) ||
-            !["lecture", "tutorial", "lab"].includes(componentType)) {
-            return res.status(400).json({ message: "Invalid schedule, course, offering, slot, or component type" });
-        }
-
-        const term = await AcademicTerm.findOne({ isActive: true });
-        if (!term) fail(404, "No active academic term found");
-        assertBeforeDeadline(term, "advising");
-
-        const currentSchedule = await Schedule.findOne({
-            _id: schedule,
-            student: student._id,
-            term: term._id,
-            scheduleType: "advising",
-            status: { $in: ["Ready for Student Review", "Ready to Process", "Processed"] }
+            !["lecture", "tutorial", "lab"].includes(componentType)) fail(400, "Invalid schedule, course, offering, slot, or component type");
+        session = await mongoose.startSession();
+        let request;
+        await session.withTransaction(async () => {
+            const student = await Student.findOne({ studentId: req.params.studentId }).session(session);
+            if (!student) fail(404, "Student not found");
+            if (String(student.user) !== String(req.user._id)) fail(403, "You can only request changes to your own schedule");
+            const term = await AcademicTerm.findOne({ isActive: true }).session(session);
+            if (!term) fail(404, "No active academic term found");
+            assertBeforeDeadline(term, "advising");
+            const currentSchedule = await Schedule.findOne({
+                _id: schedule, student: student._id, term: term._id,
+                scheduleType: "advising", status: "Ready for Student Review"
+            }).session(session);
+            if (!currentSchedule) fail(409, "Slot-change requests are only allowed while the schedule is Ready for Student Review");
+            const offering = await CourseOffering.findById(courseOffering).session(session);
+            if (!offering || !offering.isPublished) fail(409, "Slot changes require a published course offering");
+            if (String(offering.term) !== String(term._id) || String(offering.course) !== String(course)) fail(400, "Course offering does not match the course and active term");
+            const item = currentSchedule.courses.find(item => String(item.course) === String(course) && String(item.offering) === String(courseOffering));
+            if (!item || !item.selectedSlots.some(slot => String(slot) === String(currentSlot))) fail(409, "The selected slot is not part of the student's schedule");
+            const slot = offering.slots.id(currentSlot);
+            if (!slot || slot.type !== componentType) fail(400, "The selected slot does not match the component");
+            if (await SlotChangeRequest.exists({ student: student._id, schedule, currentSlot, status: "Pending" }).session(session)) fail(409, "A pending request already exists for this slot");
+            // Share a schedule write with processing so a request cannot sneak in
+            // between the pending-request check and finalization.
+            currentSchedule.version += 1;
+            await currentSchedule.save({ session });
+            [request] = await SlotChangeRequest.create([{
+                student: student._id, schedule, course, courseOffering, componentType, currentSlot,
+                preferenceNote: typeof preferenceNote === "string" ? preferenceNote.trim() : ""
+            }], { session });
         });
-        if (!currentSchedule) fail(409, "A reviewable advising schedule is required");
-
-        const offering = await CourseOffering.findById(courseOffering).populate("course");
-        if (!offering) fail(404, "Course offering not found");
-        if (!offering.isPublished) fail(409, "Slot changes require a published course offering");
-        if (String(offering.term) !== String(term._id)) fail(409, "Course offering belongs to another term");
-        if (String(offering.course?._id || offering.course) !== String(course)) {
-            fail(400, "Course does not match the selected offering");
-        }
-
-        const scheduleCourse = currentSchedule.courses.find(item =>
-            String(item.course) === String(course) &&
-            String(item.offering) === String(courseOffering)
-        );
-        if (!scheduleCourse || !scheduleCourse.selectedSlots.some(slot => String(slot) === String(currentSlot))) {
-            fail(409, "The selected slot is not part of the student's current schedule");
-        }
-
-        const slot = offering.slots.id(currentSlot);
-        if (!slot || slot.type !== componentType) {
-            fail(400, "The selected slot does not match the requested component");
-        }
-
-        const duplicate = await SlotChangeRequest.findOne({
-            student: student._id,
-            schedule: currentSchedule._id,
-            currentSlot,
-            status: "Pending"
-        });
-        if (duplicate) fail(409, "A pending request already exists for this slot");
-
-        const request = await SlotChangeRequest.create({
-            student: student._id,
-            schedule: currentSchedule._id,
-            course,
-            courseOffering,
-            componentType,
-            currentSlot,
-            preferenceNote: typeof preferenceNote === "string" ? preferenceNote.trim() : ""
-        });
-
-        return res.status(201).json({
-            message: "Slot-change request created successfully",
-            request
-        });
+        return res.status(201).json({ message: "Slot-change request created successfully", request });
     } catch (error) {
-        return res.status(error.status || 500).json({
-            message: error.status ? error.message : "Failed to create slot-change request"
-        });
-    }
+        return res.status(error.status || 500).json({ message: error.status ? error.message : "Failed to create slot-change request" });
+    } finally { if (session) await session.endSession(); }
 }
 
 async function updateSlotChangeRequest(req, res) {

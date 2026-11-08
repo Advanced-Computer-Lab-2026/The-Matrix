@@ -702,9 +702,10 @@ const getStudentById = async (req, res) => {
             });
         }
 
-        return res.status(200).json({
-            student
-        });
+        // Use the same derived workflow as the directory, rather than the stored
+        // seed-time status, so the header reflects the actual schedule.
+        const [currentStudent] = await calculate([student], req.query.termId);
+        return res.status(200).json({ student: currentStudent });
 
     } catch (error) {
         return res.status(500).json({

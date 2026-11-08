@@ -31,10 +31,10 @@ function academicPolicy(student, records, removals, approvals) {
     let maximumApprovedTotal = allowance.allowed;
     if (!allowance.probation) {
         for (const approval of approvals) {
-            if (approval.requestStatus !== "Approved") continue;
+            if (approval.requestStatus !== "Approved" || !["Paid", "Deferred to Next Installment"].includes(approval.settlementStatus)) continue;
             const maximum = Number(approval.eligibilityChecks?.maximumAllowedHours);
             if (!Number.isFinite(maximum) || maximum <= allowance.allowed) continue;
-            maximumApprovedTotal = Math.max(maximumApprovedTotal, maximum);
+            maximumApprovedTotal = Math.max(maximumApprovedTotal, Math.min(34, maximum));
             for (const item of approval.courses || []) {
                 const hours = Number(item.hours);
                 if (Number.isFinite(hours) && hours > 0) {
@@ -46,6 +46,24 @@ function academicPolicy(student, records, removals, approvals) {
         }
     }
     return { ...allowance, completed, mandatory, extraByCourse, maximumApprovedTotal };
+}
+
+function validateCreditHours(items, policy) {
+    let selectedCreditHours = 0, settledExtra = 0;
+    for (const item of items) {
+        const hours = Number(item.course?.creditHours);
+        if (!Number.isFinite(hours) || hours < 0) fail("A selected course has invalid credit hours");
+        selectedCreditHours += hours;
+        settledExtra += Math.min(hours, policy.extraByCourse.get(idOf(item.course)) || 0);
+    }
+    const allowedCreditHours = Math.min(policy.allowed + settledExtra, policy.maximumApprovedTotal, 34);
+    if (selectedCreditHours > allowedCreditHours) fail("Selected credit hours exceed the allowance and settled extra hours");
+    return { selectedCreditHours, allowedCreditHours };
+}
+
+async function assertSettledCreditHours(schedule, student, term, session) {
+    const approvals = await ExtraHoursRequest.find({ student: student._id, term: term._id, requestStatus: "Approved" }).session(session);
+    return validateCreditHours(schedule.courses, academicPolicy(student, [], [], approvals));
 }
 
 function courseIssues(course, offering, student, term, policy) {
@@ -121,10 +139,7 @@ function prepareDraft(context, courses) {
         term: term._id, major: student.major, semester: student.currentSemester,
         requireComplete: false, requirePublished: true, errorStatus: 409
     });
-    let approvedExtra = 0;
-    for (const item of items) approvedExtra += Math.min(Number(item.course.creditHours), policy.extraByCourse.get(idOf(item.course)) || 0);
-    const allowedCreditHours = Math.min(policy.allowed + approvedExtra, policy.maximumApprovedTotal);
-    if (validation.selectedCreditHours > allowedCreditHours) fail("Selected credit hours exceed the allowance and approved extra hours");
+    const { allowedCreditHours } = validateCreditHours(items, policy);
     const selected = new Set(items.map(item => idOf(item.course)));
     const missingMandatory = [...policy.mandatory].filter(id => !selected.has(id));
     // Partial drafts may select mandatory courses incrementally, but a replacement
@@ -183,4 +198,4 @@ function draftResponse(context) {
     };
 }
 
-module.exports = { idOf, creditAllowance, academicPolicy, courseIssues, loadDraftContext, prepareDraft, draftResponse };
+module.exports = { idOf, creditAllowance, academicPolicy, validateCreditHours, assertSettledCreditHours, courseIssues, loadDraftContext, prepareDraft, draftResponse };

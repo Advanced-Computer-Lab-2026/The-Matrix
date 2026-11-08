@@ -210,6 +210,9 @@ const extraHoursRequestSchema = new mongoose.Schema(
     }
 );
 
+extraHoursRequestSchema.index({ student: 1, term: 1, requestStatus: 1 });
+extraHoursRequestSchema.index({ advisor: 1, submittedAt: -1 });
+
 module.exports = mongoose.model(
     "ExtraHoursRequest",
     extraHoursRequestSchema

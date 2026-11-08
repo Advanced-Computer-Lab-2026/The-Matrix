@@ -19,6 +19,7 @@ import {
 import { PageTitle, AcademicHistory, Wallet } from "./App.jsx";
 import { saveBlob } from "./api.js";
 import { AdvisingDraft } from "./advising.jsx";
+import { ExtraHoursRequests } from "./extraHours.jsx";
 export const DAYS = [
   "Saturday",
   "Sunday",
@@ -362,7 +363,7 @@ export function StudentDetail({ student, ctx, onBack }) {
     "details",
     "schedule",
     ...(student.studentType === "advising" && ["advisor", "coordinator"].includes(ctx.role)
-      ? ["preferences", "mandatory", "draft", "history"]
+      ? ["preferences", "mandatory", "draft", "extra-hours", "history"]
       : []),
   ];
   return (
@@ -565,12 +566,13 @@ export function StudentDetail({ student, ctx, onBack }) {
           )}
         </>
       )}
-      {tab === "schedule" && <Schedule student={current} ctx={ctx} />}{" "}
+      {tab === "schedule" && <Schedule student={current} ctx={ctx} onUpdated={details.reload} />}{" "}
       {tab === "preferences" && (
         <Preferences student={current} ctx={ctx} readOnly />
       )}
       {tab === "mandatory" && <Mandatory student={current} ctx={ctx} />}{" "}
       {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} />}
+      {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} />}
       {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
       {confirm && (
         <Confirm
@@ -614,13 +616,24 @@ export function Calendar({ courses = [], overview = false }) {
       .map(Number);
     return h * 60 + m;
   };
-  const start = Math.floor(Math.min(480, ...slots.map(s => minutes(s.startTime))) / 60) * 60;
-  const end = Math.ceil(Math.max(1020, ...slots.map(s => minutes(s.endTime))) / 60) * 60;
+  const start = slots.length
+    ? Math.max(0, Math.floor(Math.min(...slots.map(s => minutes(s.startTime))) / 60) * 60 - 60)
+    : 480;
+  const end = slots.length
+    ? Math.min(1440, Math.ceil(Math.max(...slots.map(s => minutes(s.endTime))) / 60) * 60 + 60)
+    : 1020;
   const range = end - start;
+  const shortestSession = Math.min(60, ...slots.map(s => Math.max(30, minutes(s.endTime) - minutes(s.startTime))));
+  const hourHeight = Math.ceil(112 * 60 / shortestSession);
   const days = overview ? DAYS.filter(day => !["Friday", "Saturday"].includes(day) || slots.some(slot => slot.day === day)) : DAYS;
   return (
     <div className={overview ? "calendar-scroll calendar-overview" : "calendar-scroll"} role="region" aria-label="Weekly classes" tabIndex={0}>
-      <div className="calendar" style={{ "--calendar-days": days.length, "--calendar-hours": range / 60 }}>
+      <div className="calendar" style={{
+        "--calendar-days": days.length,
+        "--calendar-hours": range / 60,
+        "--calendar-height": `${range / 60 * hourHeight}px`,
+        "--calendar-hour-height": `${hourHeight}px`,
+      }}>
         <div className="calendar-time">
           <div className="day-heading">TIME</div>
           <div className="calendar-body">
@@ -677,6 +690,180 @@ export function Calendar({ courses = [], overview = false }) {
     </div>
   );
 }
+function AvailableCourseSlots({ student, courseCode, ctx, onAssigned }) {
+  const resource = useResource(
+    (signal) => ctx.api(
+      `/student-schedules/${encodeURIComponent(student.studentId)}/courses/${encodeURIComponent(courseCode)}/available-slots`,
+      { signal },
+    ),
+    [ctx.api, student.studentId, courseCode],
+  );
+  const [choices, setChoices] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const slots = resource.data?.slots || [];
+  const groups = [...new Map(slots.map(s => [`${s.type}:${s.groupNumber}`, {
+    key: `${s.type}:${s.groupNumber}`, type: s.type, number: s.groupNumber,
+    slots: slots.filter(x => x.type === s.type && x.groupNumber === s.groupNumber),
+  }])).values()];
+  const types = [...new Set(slots.map(s => s.type))];
+  useEffect(() => {
+    const selected = resource.data?.selectedSlots || [];
+    const next = {};
+    for (const slot of resource.data?.slots || []) {
+      if (selected.includes(slot._id)) next[slot.type] = `${slot.type}:${slot.groupNumber}`;
+    }
+    setChoices(next);
+  }, [resource.data]);
+  return (
+    <Panel title="Available lecture, tutorial and lab slots">
+      <ErrorBox error={resource.error || saveError} retry={resource.reload} />
+      {resource.data?.status === "Draft" && slots.length > 0 && (
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          setSaving(true); setSaveError(null);
+          try {
+            const selectedSlots = groups.filter(g => choices[g.type] === g.key)
+              .flatMap(g => g.slots.map(s => s._id));
+            await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/courses/${encodeURIComponent(courseCode)}/slots`, {
+              method: "PUT", body: { selectedSlots },
+            });
+            resource.reload(); onAssigned?.();
+          } catch (error) { setSaveError(error); }
+          finally { setSaving(false); }
+        }}>
+          {types.map(type => <label key={type} style={{ display: "block", marginBottom: "12px" }}>
+            {pretty(type)} group{" "}
+            <select required disabled={saving} value={choices[type] || ""}
+              onChange={e => { setChoices({ ...choices, [type]: e.target.value }); }}>
+              <option value="">Select a group</option>
+              {groups.filter(g => g.type === type).map(g => {
+                const seats = Math.min(...g.slots.map(s => s.remainingCapacity));
+                const current = g.slots.every(s => resource.data.selectedSlots.includes(s._id));
+                return <option key={g.key} value={g.key} disabled={seats === 0 && !current}>
+                  Group {g.number} · {g.slots.map(s => `${s.day} ${s.startTime}–${s.endTime}`).join(", ")} · {seats} seats{current ? " (assigned)" : ""}
+                </option>;
+              })}
+            </select>{" "}
+            <button type="button" disabled={saving ||
+              !slots.some(s => s.type === type && resource.data.selectedSlots.includes(s._id))}
+              onClick={async () => {
+                setSaving(true); setSaveError(null);
+                try {
+                  await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/courses/${encodeURIComponent(courseCode)}/slots/${type}`, {
+                    method: "DELETE",
+                  });
+                  resource.reload();
+                  onAssigned?.(`${pretty(type)} group removed from ${courseCode}. Its seats have been released.`);
+                } catch (error) { setSaveError(error); }
+                finally { setSaving(false); }
+              }}>
+              Remove assigned {type}
+            </button>
+          </label>)}
+          <button type="submit" disabled={saving || types.some(type => !choices[type])}>
+            {saving ? "Assigning…" : "Assign slots"}
+          </button>
+        </form>
+      )}
+      {resource.loading ? <Loading /> : resource.data ? (
+        resource.data.slots.length ? <Table
+          rows={resource.data.slots}
+          rowKey="_id"
+          columns={[
+            { label: "Type", render: (s) => pretty(s.type) },
+            { label: "Group", key: "groupNumber" },
+            { label: "Day", key: "day" },
+            { label: "Time", render: (s) => `${s.startTime}–${s.endTime}` },
+            { label: "Room", key: "room" },
+            { label: "Remaining seats", key: "remainingCapacity" },
+            { label: "Availability", render: (s) => s.available ? "Available" : "Full" },
+          ]}
+        /> : <p>No slots have been configured for this offering.</p>
+      ) : null}
+    </Panel>
+  );
+}
+
+function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onReopened }) {
+  const resource = useResource(
+    signal => ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/validation`, { signal }),
+    [ctx.api, student.studentId, revision],
+  );
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [transitionError, setTransitionError] = useState(null);
+  return (
+    <Panel title="Schedule validation">
+      <button onClick={resource.reload} disabled={resource.loading}>Refresh validation</button>
+      <ErrorBox error={resource.error || transitionError} retry={resource.reload} />
+      {resource.loading ? <Loading /> : resource.data && <>
+        <p>Selected: {resource.data.selectedCreditHours} CH · Allowed: {resource.data.allowedCreditHours} CH · Active approved extra hours: {resource.data.approvedExtraCreditHours} CH</p>
+        {resource.data.valid ? <Notice kind="success">No blocking validation issues found.</Notice> :
+          <Notice kind="error">
+            <strong>{resource.data.issues.length} blocking issue{resource.data.issues.length === 1 ? "" : "s"} to resolve</strong>
+            <ul>{resource.data.issues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul>
+          </Notice>}
+        {resource.data.status === "Draft" && <>
+          <button disabled={saving || !resource.data.valid} onClick={async () => {
+            setSaving(true); setTransitionError(null);
+            try {
+              await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/status`, {
+                method: "PATCH", body: { status: "Ready for Student Review" },
+              });
+              resource.reload(); onReady?.();
+            } catch (error) { setTransitionError(error); resource.reload(); }
+            finally { setSaving(false); }
+          }}>{saving ? "Checking schedule…" : "Mark ready for student review"}</button>
+          {!resource.data.valid && <p>Resolve all blocking issues to enable student review.</p>}
+        </>}
+        {["Ready for Student Review", "Ready to Process"].includes(resource.data.status) && <>
+          <Notice>The student can view this completed schedule. Processing finalizes it and closes pre-processing slot-change requests.</Notice>
+          {resource.data.processingIssues?.length > 0 && <Notice kind="error">
+            <strong>Resolve before processing</strong>
+            <ul>{resource.data.processingIssues.map(issue => <li key={issue.code}>{issue.message}</li>)}</ul>
+          </Notice>}
+          <button disabled={saving || !resource.data.canProcess} onClick={async () => {
+            setSaving(true); setTransitionError(null);
+            try {
+              await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/status`, {
+                method: "PATCH", body: { status: "Processed" },
+              });
+              resource.reload(); onProcessed?.();
+            } catch (error) { setTransitionError(error); resource.reload(); }
+            finally { setSaving(false); }
+          }}>{saving ? "Processing…" : "Process schedule"}</button>
+        </>}
+        {resource.data.status === "Processed" && <>
+          <Notice kind="success">This schedule is finalized. The student can view and download it.</Notice>
+          <form onSubmit={async event => {
+            event.preventDefault();
+            setSaving(true); setTransitionError(null);
+            try {
+              await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/status`, {
+                method: "PATCH", body: { status: "Reopened", reason: reason.trim() },
+              });
+              setReason(""); resource.reload(); onReopened?.();
+            } catch (error) { setTransitionError(error); resource.reload(); }
+            finally { setSaving(false); }
+          }}>
+            <Field label="Reason for reopening">
+              <textarea required maxLength={2000} rows={3} value={reason}
+                disabled={saving} onChange={event => setReason(event.target.value)}
+                placeholder="Explain why this finalized schedule needs changes" />
+            </Field>
+            <p>Reopening returns the schedule to Draft and hides it from the student until it is marked ready for review again.</p>
+            <button type="submit" disabled={saving || !reason.trim()}>
+              {saving ? "Reopening…" : "Reopen schedule"}
+            </button>
+          </form>
+        </>}
+      </>}
+    </Panel>
+  );
+}
+
+
 export function useStudentSchedule(ctx, studentId, alternatives = false) {
   return useResource(
     (signal) =>
@@ -688,8 +875,11 @@ export function useStudentSchedule(ctx, studentId, alternatives = false) {
   );
 }
 
-export function Schedule({ student, ctx, alternatives = false, view = "combined" }) {
+export function Schedule({ student, ctx, alternatives = false, view = "combined", onUpdated }) {
   const resource = useStudentSchedule(ctx, student.studentId, alternatives);
+  const [validationRevision, setValidationRevision] = useState(0);
+  const [assignmentMessage, setAssignmentMessage] = useState("");
+  useEffect(() => setAssignmentMessage(""), [student.studentId, alternatives]);
   const [selected, setSelected] = useState(null);
   const [group, setGroup] = useState("");
   const [error, setError] = useState(null);
@@ -745,6 +935,36 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
           ) : null
         }
       />
+      {assignmentMessage && (
+        <Notice kind="success">
+          <strong>{assignmentMessage}</strong>
+          <button className="text-button" onClick={() => setAssignmentMessage("")}>
+            Dismiss
+          </button>
+        </Notice>
+      )}
+      {!alternatives && !ctx.demo && student.studentType === "advising" &&
+        ["advisor", "coordinator"].includes(ctx.role) && (
+          <ScheduleValidation student={student} ctx={ctx} revision={validationRevision}
+            onReopened={() => {
+              setAssignmentMessage("Schedule reopened as a draft. It is hidden from the student until ready for review again.");
+              setValidationRevision(value => value + 1);
+              resource.reload();
+              onUpdated?.();
+            }}
+            onProcessed={() => {
+              setAssignmentMessage("Schedule processed successfully. The student can now download the final schedule.");
+              setValidationRevision(value => value + 1);
+              resource.reload();
+              onUpdated?.();
+            }}
+            onReady={() => {
+              setAssignmentMessage("Schedule marked Ready for Student Review. The student can now view it.");
+              setValidationRevision(value => value + 1);
+              resource.reload();
+              onUpdated?.();
+            }} />
+        )}
       <ErrorBox error={resource.error || error} retry={resource.reload} />
       {resource.loading ? (
         <Loading />
@@ -833,6 +1053,19 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
                     { label: "Room", key: "room" },
                   ]}
                 />
+                {!alternatives && !ctx.demo && student.studentType === "advising" &&
+                  ["advisor", "coordinator"].includes(ctx.role) && (
+                    <AvailableCourseSlots
+                      key={`${student.studentId}-${selected}`}
+                      student={student} courseCode={selected} ctx={ctx}
+                      onAssigned={(message) => {
+                        setAssignmentMessage(message || `Slots assigned successfully for ${selected}.`);
+                        setValidationRevision(value => value + 1);
+                        resource.reload();
+                        onUpdated?.();
+                      }}
+                    />
+                  )}
                 <button onClick={() => setSelected(null)}>
                   Close course details
                 </button>

@@ -44,12 +44,13 @@ Sign in with an existing active account. Tokens stay in memory and disappear on 
 | Advising academic history | GET `/api/students/:studentReference/academic-history` |
 | Transcript, attended years and PDF | GET `/api/students/:studentReference/transcript`, `/years`, `/pdf` |
 | Advising wallet balance and ledger | GET `/api/wallet/me` |
+| Extra-hours requests, coordinator filters/decisions, student itemized view and history, advisor withdrawal | `/api/workflow-requests/extra-hours` |
 
 Student accounts retrieve their own profile instead of the staff directory. Profile responses supply the linked Student ObjectId separately from the human-readable university ID. Schedule routes use the university ID; preference and assignment routes use the Student ObjectId; account status uses the User ObjectId. An advising student uses `me` for academic-history and transcript requests.
 
 Role and ownership checks are enforced by the backend. Administrators manage catalogues and terms. Coordinators manage advisors and standard groups. Advisors and coordinators view advising academic records. Student preference writes remain owner-only and deadline-controlled. Staff may view student schedules; alternatives and schedule PDF downloads remain student-owned routes.
 
-The checklist lists the 46 Sprint 1 requirements from the workbook and reports API availability. It is not evidence that every requirement has passed a database-backed acceptance test. Later sprint workflows are outside this frontend.
+The checklist lists the 46 Sprint 1 requirements from the workbook and reports API availability. It is not evidence that every requirement has passed a database-backed acceptance test. Extra-hours requirements 83–88, 95 and 96 are available separately in the advisor, coordinator and advising student workspaces; advisors submit from an assigned student's Extra-hours tab. See [extra-hours workflow details](../backend/EXTRA_HOURS.md).
 
 ## Validation
 

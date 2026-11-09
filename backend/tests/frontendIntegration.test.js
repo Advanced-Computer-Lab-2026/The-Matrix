@@ -85,7 +85,8 @@ test('staff schedule viewing includes normal students; downloads and alternative
   const run=route('routes/studentScheduleRoutes.js',{
     '../controllers/studentScheduleController':{getStudentSchedule:ok,getAlternativeGroups:ok,downloadProcessedSchedule:ok},
     '../controllers/advisingScheduleWorkflowController':{updateAdvisingScheduleStatus:ok,confirmAdvisingSchedule:ok},
-    '../controllers/swapController':{createSwapRequest:ok,withdrawSwapRequest:ok},
+    '../controllers/advisingSlotController':{getAvailableSlots:ok,assignSlots:ok,getValidationIssues:ok},
+    '../controllers/swapController':{createSwapRequest:ok,listOpenSwapRequests:ok,completeSwapRequest:ok,listMySwapRequests:ok,withdrawSwapRequest:ok},
   },{'../models/Student':{findOne:async()=>student}});
   for(const role of ['advisor','coordinator','administrator']) {
     assert.equal((await run('get','/:studentId',{role,_id:id(3)})).statusCode,200);

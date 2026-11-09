@@ -1108,6 +1108,17 @@ dialog::backdrop {
   font-size: 0.875rem;
   margin: 10px 0;
 }
+.notification.unread {
+  border-left: 3px solid var(--accent);
+  padding-left: 14px;
+}
+.swap-option {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+.swap-option > label {
+  margin-right: 12px;
+}
 .toast {
   position: fixed;
   bottom: 25px;

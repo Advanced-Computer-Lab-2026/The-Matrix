@@ -8,6 +8,7 @@ const CourseOffering = require("../models/CourseOffering");
 const SlotChangeRequest = require("../models/SlotChangeRequest");
 const { assertBeforeDeadline } = require("../services/termDeadlines");
 const { validateScheduleItems, timeToMinutes } = require("../services/scheduleValidation");
+const { TYPES, notifyStudents, notifyAssignedAdvisor } = require("../services/notify");
 
 const DECISION_ROLES = ["advisor", "coordinator"];
 const VIEW_ROLES = ["advising_student", "advisor", "coordinator"];
@@ -330,6 +331,16 @@ async function createSlotChangeRequest(req, res) {
                 ],
                 { session }
             );
+        });
+
+        // Requirement 119: tell the assigned Advisor (after the request is saved).
+        await notifyAssignedAdvisor(request.student, {
+            type: TYPES.SLOT_CHANGE_SUBMITTED,
+            title: "New slot-change request",
+            message: `Student ${req.params.studentId} requested a change to one ${componentType} slot.`,
+            relatedEntityType: "SlotChangeRequest",
+            relatedEntityId: request._id,
+            dedupeKey: `slot-change-submitted:${request._id}`
         });
 
         return res.status(201).json({
@@ -690,6 +701,16 @@ async function withdrawSlotChangeRequest(req, res) {
             }
         });
 
+        // Requirement 119: tell the assigned Advisor (after the withdrawal is saved).
+        await notifyAssignedAdvisor(updated.student, {
+            type: TYPES.SLOT_CHANGE_WITHDRAWN,
+            title: "Slot-change request withdrawn",
+            message: `An assigned student withdrew their ${updated.componentType} slot-change request.`,
+            relatedEntityType: "SlotChangeRequest",
+            relatedEntityId: updated._id,
+            dedupeKey: `slot-change-withdrawn:${updated._id}`
+        });
+
         return res.status(200).json({
             message: "Slot-change request withdrawn successfully",
             request: updated
@@ -932,6 +953,16 @@ async function updateSlotChangeRequest(req, res) {
                 await request.save({ session });
                 decidedRequest = request;
             }
+        });
+
+        // Requirement 117: tell the student about the decision (after it is saved).
+        await notifyStudents([decidedRequest.student], {
+            type: TYPES.SLOT_CHANGE_DECIDED,
+            title: `Slot-change request ${status.toLowerCase()}`,
+            message: `Your slot-change request was ${status.toLowerCase()}.${decidedRequest.responseNote ? ` Note: ${decidedRequest.responseNote}` : ""}`,
+            relatedEntityType: "SlotChangeRequest",
+            relatedEntityId: decidedRequest._id,
+            dedupeKey: `slot-change-decided:${decidedRequest._id}`
         });
 
         return res.status(200).json({

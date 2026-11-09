@@ -8,6 +8,7 @@ const Schedule = require("../models/Schedule");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const { assertCanAdvise } = require("../services/advisingAccess");
 const { prepareExtraHours } = require("../services/extraHoursPolicy");
+const { TYPES, notifyStudents } = require("../services/notify");
 const idOf = value => String(value?._id || value);
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 function validId(id, label = "request") { if (typeof id !== "string" || !mongoose.isValidObjectId(id)) fail(400, `Invalid ${label} ID`); }
@@ -180,6 +181,17 @@ async function decideExtraHoursRequest(req, res) {
             if (!updated) fail(409, "The request has already changed");
             return updated;
         });
+        // Requirement 117: tell the advising student about the Coordinator decision.
+        await notifyStudents([request.student], {
+            type: TYPES.EXTRA_HOURS_DECIDED,
+            title: `Extra-hours request ${status.toLowerCase()}`,
+            message: status === "Approved"
+                ? `Your extra-hours request was approved (total ${request.totalCost}). Choose to pay now or add it to your next installment.`
+                : `Your extra-hours request was rejected. Note: ${responseNote}`,
+            relatedEntityType: "ExtraHoursRequest",
+            relatedEntityId: request._id,
+            dedupeKey: `extra-hours-decided:${request._id}`
+        });
         return res.json({ message: `Extra-hours request ${status.toLowerCase()}`, request });
     } catch (error) { return handleError(res, error); }
 }
@@ -223,6 +235,17 @@ async function chooseExtraHoursSettlement(req, res) {
                 { $set: { settlementOption: option, settlementStatus }, $push: { statusHistory: history(settlementStatus, req.user, option) } },
                 { returnDocument: "after", runValidators: true, session });
         });
+        // Requirement 117: deferred charge created (paid-now notifications belong to the payment flow).
+        if (request?.settlementStatus === "Deferred to Next Installment") {
+            await notifyStudents([request.student], {
+                type: TYPES.DEFERRED_CHARGE_CREATED,
+                title: "Charge added to your next installment",
+                message: `The extra-hours amount (${request.totalCost}) will be added to your next university installment.`,
+                relatedEntityType: "ExtraHoursRequest",
+                relatedEntityId: request._id,
+                dedupeKey: `deferred-charge:${request._id}`
+            });
+        }
         return res.json({ message: "Settlement choice saved", request });
     } catch (error) { return handleError(res, error); }
 }

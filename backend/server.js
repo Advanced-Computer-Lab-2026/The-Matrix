@@ -21,6 +21,8 @@ const userRoutes = require("./routes/userRoutes");
 const schedulingPreferenceRoutes = require("./routes/schedulingPreferenceRoutes");
 
 connectDB();
+// Hourly background jobs: advising-deadline reminders (Req 121) and swap expiry.
+require("./services/scheduledJobs").startScheduledJobs();
 
 const app = express();
 

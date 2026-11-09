@@ -552,6 +552,14 @@ function createHarness(overrides = {}) {
         if (name.endsWith("advisingAccess")) return { assertCanAdvise };
         if (name.endsWith("scheduleValidation")) return { validateScheduleItems, timeToMinutes };
         if (name.endsWith("advisingValidation")) return { collectAdvisingIssues };
+        if (name.endsWith("/notify")) {
+          const record = (kind) => async (to, payload) => {
+            (state.notifications ||= []).push({ kind, to, type: payload.type });
+            return 1;
+          };
+          return { TYPES: { SLOT_CHANGE_SUBMITTED: "slot_change_submitted", SLOT_CHANGE_WITHDRAWN: "slot_change_withdrawn", SLOT_CHANGE_DECIDED: "slot_change_decided" },
+            notifyStudents: record("student"), notifyAssignedAdvisor: record("advisor") };
+        }
         throw new Error(`Unexpected dependency in slotChangeController: ${name}`);
       },
     },

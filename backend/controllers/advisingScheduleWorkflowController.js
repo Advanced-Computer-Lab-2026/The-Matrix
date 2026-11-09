@@ -7,6 +7,7 @@ const { validateScheduleItems } = require("../services/scheduleValidation");
 const { assertSettledCreditHours } = require("../services/advisingDraft");
 const { validateAdvisingSchedule, validateProcessing } = require("../services/advisingValidation");
 const { assertBeforeDeadline } = require("../services/termDeadlines");
+const { TYPES, notifyStudents } = require("../services/notify");
 
 const STAFF_ROLES = ["advisor", "coordinator", "administrator"];
 
@@ -149,6 +150,24 @@ async function updateAdvisingScheduleStatus(req, res) {
             }
 
             response = { studentId: student.studentId, status: schedule.status, schedule };
+        });
+
+        // Requirement 117: tell the advising student (after the change is saved).
+        const studentNotice = {
+            "Ready for Student Review": [TYPES.SCHEDULE_READY_FOR_REVIEW, "Your schedule is ready for review",
+                "Your advising schedule is ready. Review it and confirm it or request slot changes before the advising deadline."],
+            Processed: [TYPES.SCHEDULE_PROCESSED, "Your schedule has been processed",
+                "Your advising schedule is final. You can now view and download it."],
+            Reopened: [TYPES.SCHEDULE_REOPENED, "Your schedule was reopened",
+                "Your processed schedule was reopened for changes. You will be notified when it is ready for review again."]
+        }[requestedStatus];
+        await notifyStudents([response.schedule.student], {
+            type: studentNotice[0],
+            title: studentNotice[1],
+            message: studentNotice[2],
+            relatedEntityType: "Schedule",
+            relatedEntityId: response.schedule._id,
+            dedupeKey: `schedule-${requestedStatus}:${response.schedule._id}:v${response.schedule.version}`
         });
 
         return res.status(200).json({

@@ -278,6 +278,8 @@ const getAlternativeGroups = async (req, res) => {
             const weeklyTimetable = buildWeeklyTimetable(formattedCourses);
 
             alternativeGroups.push({
+                // groupId is what a swap request (Requirement 35) submits.
+                groupId: template._id,
                 group: template.studyGroup,
                 courses: formattedCourses,
                 weeklyTimetable

@@ -1,4 +1,5 @@
 const { timeToMinutes } = require("./scheduleValidation");
+const { bachelorProjectIssues } = require("./bachelorProjectPolicy");
 const id = value => value == null ? "" : String(value._id || value);
 const seasonOrder = { Winter: 0, Spring: 1, Summer: 2 };
 const termOrder = term => Number(String(term?.academicYear || "0").slice(0, 4)) * 10 + (seasonOrder[term?.season] ?? 0);
@@ -27,7 +28,7 @@ function collectAdvisingIssues({ schedule, student, term, records = [], removals
             add("MISSING_MANDATORY_COURSE", `Add mandatory course ${course?.code || key}, or obtain approval for its removal.`, course);
         }
     }
-    if (!items.length) add("EMPTY_SCHEDULE", "Select at least one course.");
+    if (!items.length && !schedule.bachelorProject) add("EMPTY_SCHEDULE", "Select at least one course.");
     const seen = new Set();
     const sessions = [];
     let selectedHours = 0;
@@ -83,7 +84,7 @@ function collectAdvisingIssues({ schedule, student, term, records = [], removals
     }
     const semester = Number(student.currentSemester);
     const standard = semester >= 8 ? 24 : semester === 7 ? 28 : semester >= 5 ? 30 : semester >= 3 ? 34 : Number(schedule.allowedCreditHours || 0);
-    const probation = student.academicStanding === "Probation" || Number(student.gpa) >= 3.7;
+    const probation = Number(student.gpa) >= 3.7;
     const allowedHours = probation ? Math.ceil(standard * 0.75) : standard;
     const approvedByCourse = new Map();
     let graduating = false;
@@ -98,9 +99,12 @@ function collectAdvisingIssues({ schedule, student, term, records = [], removals
         }
     }
     const approvedHours = [...approvedByCourse.values()].reduce((sum, hours) => sum + hours, 0);
-    const limit = probation ? allowedHours : Math.min(34, allowedHours + Math.min(approvedHours, graduating ? 34 : 3));
+    const limit = schedule.bachelorProject ? (probation ? 0 : Math.min(34, approvedHours)) :
+        probation ? allowedHours : Math.min(34, allowedHours + Math.min(approvedHours, graduating ? 34 : 3));
+    issues.push(...bachelorProjectIssues({ schedule, student, term, catalogue: courses, records, approvals: extraRequests }));
     if (selectedHours > limit) add("CREDIT_HOURS", `${selectedHours} selected credit hours exceed the allowed total of ${limit}. Approved extra hours must have a completed payment or installment choice.`);
-    return { valid: issues.length === 0, issues, selectedCreditHours: selectedHours, allowedCreditHours: allowedHours, approvedExtraCreditHours: Math.max(0, limit - allowedHours), maximumCreditHours: limit };
+    return { valid: issues.length === 0, issues, selectedCreditHours: selectedHours, allowedCreditHours: schedule.bachelorProject ? limit : allowedHours,
+        approvedExtraCreditHours: schedule.bachelorProject ? limit : Math.max(0, limit - allowedHours), maximumCreditHours: limit };
 }
 
 async function validateAdvisingSchedule(schedule, student, term, session = null) {
@@ -112,7 +116,7 @@ async function validateAdvisingSchedule(schedule, student, term, session = null)
     const records = await AcademicRecord.find({ student: student._id }).populate("term").session(session).lean();
     const removals = await MandatoryRemovalRequest.find({ student: student._id }).session(session).lean();
     const extraRequests = await ExtraHoursRequest.find({ student: student._id, term: term._id }).session(session).lean();
-    const courses = await Course.find().select("code").session(session).lean();
+    const courses = await Course.find().session(session).lean();
     return collectAdvisingIssues({ schedule, student, term, records, removals, extraRequests, courses });
 }
 async function validateProcessing(schedule, student, term, session = null) {

@@ -43,7 +43,7 @@ test("83: semester 7 and 8 limits use the existing standard allowance", () => {
     }
 });
 test("83: probation cannot be bypassed by graduation or forged eligibility data", () => {
-    for (const change of [{ academicStanding: "Probation" }, { gpa: 3.7 }]) {
+    for (const change of [{ academicStanding: "Probation", gpa: 3.7 }, { gpa: 3.7 }]) {
         const f = fixture(); Object.assign(f.student, change);
         assert.throws(() => prepareExtraHours({ ...f, graduatingWithinOneYear: true, eligibilityChecks: { eligible: true } }), /Probation/);
     }
@@ -123,6 +123,11 @@ test("87: sending for review, student confirmation and processing all reject unp
                 if (name.endsWith("/Schedule")) return { findOne: () => query(schedule) };
                 if (name.endsWith("/ScheduleActivity")) return {};
                 if (name.endsWith("scheduleValidation")) return { validateScheduleItems: () => ({ selectedCreditHours: 33 }) };
+                if (name.endsWith("advisingValidation")) return {
+                    validateAdvisingSchedule: async () => ({ valid: true, selectedCreditHours: 33 }),
+                    validateProcessing: async () => ({ valid: true, selectedCreditHours: 33 })
+                };
+                if (name.endsWith("termDeadlines")) return { assertBeforeDeadline() {} };
                 if (name.endsWith("advisingDraft")) return { assertSettledCreditHours: async () => { checked++; throw Object.assign(new Error("Unpaid extra hours"), { status: 409 }); } };
                 if (name.endsWith("advisingValidation")) {
                     const valid = async () => ({ valid: true, issues: [], selectedCreditHours: 33, allowedCreditHours: 34, approvedExtraCreditHours: 0 });
@@ -241,7 +246,7 @@ test("87: coordinator approval records the response and awaiting-payment history
     assert.equal(h.state.calls.join(","), "lock"); assert.equal(h.state.ended, true);
 });
 test("87: approval rechecks probation, selected hours, course changes and historical itemized prices", async () => {
-    for (const alter of [h => { h.state.student.academicStanding = "Probation"; },
+    for (const alter of [h => { h.state.student.academicStanding = "Probation"; h.state.student.gpa = 3.7; },
         h => { h.state.catalogue = fixture().catalogue; h.state.catalogue[2].creditHours = 32; },
         h => { h.state.request.courses[0].pricePerHour = 1; },
         h => { h.state.records = [{ course: ids.course, status: "failed" }]; }]) {

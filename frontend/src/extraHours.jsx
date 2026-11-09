@@ -12,7 +12,7 @@ const itemColumns = [
   { label: "Subtotal", render: c => egp(c.subtotal) },
 ];
 
-export function ExtraHoursRequests({ ctx, student }) {
+export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
   const [filters, setFilters] = useState({ studentId: "", requester: "", status: "", settlementOption: "", settlementStatus: "" });
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useDetailSelection("");
@@ -29,15 +29,17 @@ export function ExtraHoursRequests({ ctx, student }) {
   async function act(action, body = {}) {
     setBusy(true); setError(null);
     try {
-      await ctx.api(`${root}/request/${selected}${action === "withdraw" ? "/withdraw" : ""}`, { method: "PATCH", body });
-      list.reload(); detail.reload(); ctx.reloadStudents(); ctx.notify(action === "withdraw" ? "Request withdrawn." : `Request ${body.status.toLowerCase()}.`);
+      await ctx.api(`${root}/request/${selected}${action === "withdraw" ? "/withdraw" : action === "settlement" ? "/settlement" : ""}`, { method: "PATCH", body });
+      list.reload(); detail.reload(); ctx.reloadStudents(); ctx.notify(action === "withdraw" ? "Request withdrawn." :
+        action === "settlement" ? "Installment deferral confirmed." : `Request ${body.status.toLowerCase()}.`);
       setConfirmed(false); setNote("");
     } catch (e) { setError(e); } finally { setBusy(false); }
   }
   const canWithdraw = request && ctx.role === "advisor" && idOf(request.advisor) === idOf(ctx.user) && request.requestStatus === "Pending" && request.settlementStatus === "Pending";
   return <>
     <div hidden={Boolean(selected)}>
-    {student && ctx.role === "advisor" && <ExtraHoursForm key={student._id} ctx={ctx} student={student} onCreated={request => { list.reload(); setSelected(request._id); }} />}
+    {student && ctx.role === "advisor" && <ExtraHoursForm key={student._id} ctx={ctx} student={student} initialTerm={initialTerm} onCreated={request => { list.reload(); setSelected(request._id); }} />}
+    {student && ctx.role === "coordinator" && <Notice>The assigned Advisor submits companion-course extra-hours requests. Use the existing request list to review and decide them.</Notice>}
     <Panel title="Extra-hours requests">
       {ctx.demo && <Notice>Sign in to use extra-hours requests.</Notice>}
       {!student && ctx.role === "advisor" && <Notice>To create a request, open an assigned advising student from the student directory and select the Extra-hours tab.</Notice>}
@@ -78,6 +80,10 @@ export function ExtraHoursRequests({ ctx, student }) {
         <p>Coordinator: {request.decidedBy?.fullName || "Pending decision"} · Decided: {date(request.decidedAt)}</p>
         {request.responseNote && <p>Response: {request.responseNote}</p>}
         {request.requestStatus === "Approved" && request.settlementStatus === "Awaiting Payment Choice" && <Notice>The coordinator has approved this request. It is awaiting your payment choice. Approval alone does not activate the hours or add courses to your usable schedule.</Notice>}
+        {ctx.role === "advising_student" && request.eligibilityChecks?.bachelorProject && request.requestStatus === "Approved" && request.settlementStatus === "Awaiting Payment Choice" && <>
+          <p>Confirming deferral activates the approved companion-course hours and selects your next installment for settlement.</p>
+          <button disabled={busy} onClick={() => act("settlement", { settlementOption: "Next Installment" })}>Confirm deferral to next installment</button>
+        </>}
         {ctx.role === "coordinator" && request.requestStatus === "Pending" && <>
           <Field label="Response note (required)"><textarea required maxLength={5000} value={note} onChange={e => setNote(e.target.value)} disabled={busy} /></Field>
           <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={busy} /> I confirm the eligibility rules, graduation proximity and itemized cost.</label>
@@ -95,8 +101,8 @@ export function ExtraHoursRequests({ ctx, student }) {
   </>;
 }
 
-function ExtraHoursForm({ ctx, student, onCreated }) {
-  const [term, setTerm] = useState("");
+function ExtraHoursForm({ ctx, student, onCreated, initialTerm = "" }) {
+  const [term, setTerm] = useState(initialTerm);
   const [selected, setSelected] = useState([]);
   const [course, setCourse] = useState("");
   const [graduating, setGraduating] = useState(false);
@@ -126,12 +132,13 @@ function ExtraHoursForm({ ctx, student, onCreated }) {
       } catch (err) { setError(err); } finally { setBusy(false); }
     }}>
       <p>Selected schedule hours: {data.selectedHours} · Standard allowance: {data.allowance.allowed} · Maximum: {graduating ? 34 : Math.min(34, data.allowance.allowed + 3)}</p>
+      {data.bachelorProject && <Notice>Bachelor project · {data.bachelorProject.season}. Request all credit hours of each companion course, including courses below the standard allowance. At most two core courses and two permitted humanities may accompany the project.</Notice>}
       {data.allowance.probation && <Notice kind="error">Probation students cannot receive extra hours.</Notice>}
       <label><input type="checkbox" checked={graduating} onChange={e => setGraduating(e.target.checked)} disabled={busy} /> I confirm this student is graduating within one year (subject to coordinator confirmation).</label>
       <Select label="Requested course" value={course} onChange={setCourse} disabled={busy || data.allowance.probation} options={data.courses.filter(c => !selected.some(item => item.course === c._id)).map(c => ({ value: c._id, label: `${c.code} · ${c.name} · ${c.creditHours} course hours · ${egp(c.pricePerHour)}/hour` }))} />
-      <button type="button" disabled={busy || !course || data.allowance.probation} onClick={() => { setSelected([...selected, { course, hours: Math.min(3, data.courses.find(c => c._id === course).creditHours) }]); setCourse(""); }}>Add course</button>
+      <button type="button" disabled={busy || !course || data.allowance.probation} onClick={() => { const hours = data.courses.find(c => c._id === course).creditHours; setSelected([...selected, { course, hours: data.bachelorProject ? hours : Math.min(3, hours) }]); setCourse(""); }}>Add course</button>
       <Table rows={items} columns={[
-        ...itemColumns.map(column => column.key === "hours" ? { label: "Requested extra hours", render: c => <input aria-label={`Requested extra hours for ${c.code}`} type="number" min="1" max={c.creditHours} step="1" required disabled={busy} value={c.hours} onChange={e => setSelected(selected.map(item => item.course === c._id ? { ...item, hours: e.target.value === "" ? "" : Number(e.target.value) } : item))} /> } : column),
+        ...itemColumns.map(column => column.key === "hours" ? { label: "Requested extra hours", render: c => <input aria-label={`Requested extra hours for ${c.code}`} type="number" min={data.bachelorProject ? c.creditHours : 1} max={c.creditHours} step="1" required disabled={busy} readOnly={Boolean(data.bachelorProject)} value={c.hours} onChange={e => setSelected(selected.map(item => item.course === c._id ? { ...item, hours: e.target.value === "" ? "" : Number(e.target.value) } : item))} /> } : column),
         { label: "Action", render: c => <button type="button" disabled={busy} onClick={() => setSelected(selected.filter(item => item.course !== c._id))}>Remove</button> },
       ]} />
       <p>Requested hours: {items.reduce((sum, c) => sum + Number(c.hours), 0)} · Total: {egp(items.reduce((sum, c) => sum + c.subtotal, 0))}</p>

@@ -108,6 +108,7 @@ const extraHoursRequestSchema = new mongoose.Schema(
         },
 
         eligibilityChecks: {
+            bachelorProject: { type: Boolean, default: false },
             isOnProbation: {
                 type: Boolean,
                 required: true

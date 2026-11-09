@@ -79,7 +79,7 @@ const getStudentSchedule = async (req, res) => {
                 term: activeTerm._id,
                 major: student.major,
                 semester: student.currentSemester,
-                requireComplete: schedule.status !== "Draft",
+                requireComplete: schedule.status !== "Draft" && !(schedule.bachelorProject && schedule.courses.length === 0),
                 requirePublished: true,
                 errorStatus: 409
             });
@@ -137,6 +137,7 @@ const getStudentSchedule = async (req, res) => {
             studentId: student.studentId,
             term: activeTerm,
             status: schedule.status,
+            bachelorProject: schedule.bachelorProject || null,
             courses: formattedCourses,
             totalRegisteredCreditHours: totalRegisteredCreditHours,
             weeklyTimetable: weeklyTimetable
@@ -375,6 +376,8 @@ const downloadProcessedSchedule = async (req, res) => {
             .text(`Term: ${activeTerm.season} ${activeTerm.academicYear}`)
             .text(`Status: ${schedule.status}`)
             .text(`Total Registered Credit Hours: ${totalCreditHours}`);
+
+        if (schedule.bachelorProject) doc.text(`Bachelor project: ${schedule.bachelorProject.season}`);
 
         doc.moveDown();
 

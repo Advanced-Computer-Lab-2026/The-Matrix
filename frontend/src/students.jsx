@@ -20,6 +20,8 @@ import {
   useResource,
 } from "./components.jsx";
 import { PageTitle, AcademicHistory, Wallet } from "./App.jsx";
+import { BachelorProject } from "./BachelorProject.jsx";
+import { AdvisingSummary } from "./AdvisingSummary.jsx";
 import { saveBlob } from "./api.js";
 import { AdvisingDraft } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
@@ -74,7 +76,14 @@ const workflow = [
   "Reopened",
 ];
 
-export function Students({ ctx, resource, onSelect }) {
+export function Students({
+  ctx,
+  resource,
+  onSelect,
+  advisingOnly = false,
+  title,
+  description,
+}) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({});
   const [advanced, setAdvanced] = useState(false);
@@ -98,7 +107,7 @@ export function Students({ ctx, resource, onSelect }) {
     [ctx.api, filters.pendingRequestType, ctx.students],
   );
   const source =
-    ctx.role === "advisor"
+    ctx.role === "advisor" || advisingOnly
       ? (pendingResource.data?.students || []).filter(
           (s) => s.studentType === "advising",
         )
@@ -197,7 +206,9 @@ export function Students({ ctx, resource, onSelect }) {
             onChange={(v) => update("studentType", v)}
             empty="All types"
             options={
-              ctx.role === "advisor" ? ["advising"] : ["normal", "advising"]
+              ctx.role === "advisor" || advisingOnly
+                ? ["advising"]
+                : ["normal", "advising"]
             }
           />
           <Select
@@ -344,12 +355,14 @@ export function Students({ ctx, resource, onSelect }) {
   );
 }
 
-export function StudentDetail({ student, ctx, onBack }) {
-  const [tab, setTab] = useState("details");
+export function StudentDetail({ student, ctx, onBack, initialTab }) {
+  const [tab, setTab] = useState(initialTab || "details");
   const [confirm, setConfirm] = useState(false);
   const [current, setCurrent] = useState(student);
   const [advisor, setAdvisor] = useState(idOf(student.assignedAdvisor));
   const [advisorEmail, setAdvisorEmail] = useState("");
+  const [advisingTerm, setAdvisingTerm] = useState("");
+  const [workTerm, setWorkTerm] = useState("");
   const [term, setTerm] = useState("");
   const [group, setGroup] = useState("");
   const [busy, setBusy] = useState(false);
@@ -358,8 +371,8 @@ export function StudentDetail({ student, ctx, onBack }) {
   const details = useResource(
     (signal) => ctx.demo
       ? Promise.resolve({ student })
-      : ctx.api(`/students/${student._id}`, { signal }),
-    [ctx.api, ctx.demo, student._id],
+      : ctx.api(`/students/${student._id}${advisingTerm ? `?termId=${encodeURIComponent(advisingTerm)}` : ""}`, { signal }),
+    [ctx.api, ctx.demo, student._id, advisingTerm],
   );
   useEffect(() => {
     if (details.data?.student) setCurrent(details.data.student);
@@ -373,6 +386,9 @@ export function StudentDetail({ student, ctx, onBack }) {
     ...(student.studentType === "advising" && ["coordinator", "administrator"].includes(ctx.role)
       ? ["schedule-activity"]
       : []),
+    ...(student.studentType === "advising" && (ctx.role === "coordinator" ||
+      (ctx.role === "advisor" && idOf(current.assignedAdvisor) === idOf(ctx.user)))
+      ? ["bachelor project", "draft", "extra-hours"] : []),
   ];
   return (
     <>
@@ -399,6 +415,13 @@ export function StudentDetail({ student, ctx, onBack }) {
       </div>
       {tab === "details" && (
         <>
+          {student.studentType === "advising" && ["advisor", "coordinator", "administrator"].includes(ctx.role) && <>
+            <Select label="Advising academic term" value={advisingTerm} onChange={setAdvisingTerm}
+              empty="Current active term" disabled={terms.loading}
+              options={terms.terms.map(term => ({ value: term._id, label: `${term.season} ${term.academicYear}` }))} />
+            <ErrorBox error={terms.error} retry={terms.reload} />
+            {!details.loading && !details.error && <AdvisingSummary student={details.data?.student || current} />}
+          </>}
           <Panel title="Student details">
             <div className="detail-grid">
               {[
@@ -571,7 +594,10 @@ export function StudentDetail({ student, ctx, onBack }) {
           )}
         </>
       )}
-      {tab === "schedule" && <Schedule student={current} ctx={ctx} onUpdated={details.reload} />}{" "}
+      {tab === "schedule" && <Schedule student={current} ctx={ctx} />}{" "}
+      {tab === "bachelor project" && <BachelorProject student={current} ctx={ctx} terms={terms}
+        onOpenDraft={term => { setWorkTerm(term); setTab("draft"); }}
+        onOpenExtraHours={term => { setWorkTerm(term); setTab("extra-hours"); }} />}
       {tab === "preferences" && (
         <Preferences student={current} ctx={ctx} readOnly />
       )}
@@ -1059,8 +1085,9 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
               options={groups.map((g) => g.group)}
             />
           )}
-          {!coursesOnly && <Calendar courses={courses} />}
-          {view !== "timetable" && <Panel title="Registered courses">
+          {!alternatives && data.bachelorProject && <Notice>Bachelor project · {data.bachelorProject.season}</Notice>}
+          <Calendar courses={courses} />
+          <Panel title="Registered courses">
             <Table
               rows={courses}
               rowKey="courseCode"
@@ -1120,11 +1147,11 @@ const preferenceTypes = [
   "preferred_group",
   "desired_day_off",
 ];
-export function Preferences({ student, ctx, readOnly = false }) {
+export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
   const terms = useTerms(ctx);
   const [term, setTerm] = useState("");
   const activeTerm =
-    term ||
+    termId || term ||
     terms.terms.find((t) => t.isActive)?._id ||
     terms.terms[0]?._id ||
     "";
@@ -1173,6 +1200,7 @@ export function Preferences({ student, ctx, readOnly = false }) {
       <div className="form-grid">
         <Select
           label="Academic term"
+          disabled={!!termId}
           value={activeTerm}
           onChange={(v) => {
             setTerm(v);

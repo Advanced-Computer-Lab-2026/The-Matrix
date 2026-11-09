@@ -46,7 +46,7 @@ test("Member 4 HTTP workflows on an isolated MongoDB replica set", { skip: proce
                 gpa: 2, academicStanding: "Good Academic Standing", assignedAdvisor: users.advisor._id, workflowStatus: "Draft" });
             const termValues = { academicYear: "2090/2091", termStart: "2090-01-01", termEnd: "2090-12-31", teachingStart: "2090-02-01", teachingEnd: "2090-12-01", advisingDeadline: "2090-12-01", swapDeadline: "2090-12-01" };
             const term = await Term.create({ ...termValues, season: "Winter", isActive: true });
-            const otherTerm = await Term.create({ ...termValues, season: "Spring" });
+            const otherTerm = await Term.create({ ...termValues, academicYear: "2089/2090", season: "Spring" });
             const m = await Course.create({ code: "TEST101", name: "Mandatory", creditHours: 4, courseType: "core", majors: ["CSEN"], recommendedSemester: 3, offeringSeasons: ["Winter", "Spring"] });
             const n = await Course.create({ code: "TEST102", name: "Optional", creditHours: 3, courseType: "core", majors: ["CSEN"], recommendedSemester: 3, offeringSeasons: ["Winter", "Spring"] });
             const slot = { type: "lecture", groupNumber: "1", day: "Sunday", startTime: "10:00", endTime: "11:00", room: "TEST", maximumCapacity: 2 };

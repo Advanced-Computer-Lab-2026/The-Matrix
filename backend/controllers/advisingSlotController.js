@@ -69,6 +69,15 @@ async function assignSlots(req, res) {
                 .populate("courses.course").populate("courses.offering").session(session);
             if (!schedule) fail(404, "Advising schedule not found");
             if (schedule.status !== "Draft") fail(409, "Only draft schedules can have their slots edited");
+            if (schedule.bachelorProject) {
+                const { assertCanAdvise } = require("../services/advisingAccess");
+                assertCanAdvise(req.user, student);
+                await Student.updateOne({ _id: student._id }, { $inc: { advisingRevision: 1 } }, { session });
+                if (!removing) {
+                    const { assertSettledCreditHours } = require("../services/advisingDraft");
+                    await assertSettledCreditHours(schedule, student, term, session);
+                }
+            }
             const item = schedule.courses.find(c => c.course?.code === req.params.courseCode.trim().toUpperCase());
             if (!item || !item.offering) fail(404, "Selected course offering not found in schedule");
             const offering = item.offering;

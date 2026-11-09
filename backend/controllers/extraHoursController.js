@@ -62,8 +62,9 @@ async function extraHoursContext(req, res) {
         const allowance = creditAllowance(req.student);
         const completed = new Set(records.filter(r => r.status === "completed").map(r => idOf(r.course)));
         const repeated = new Set(records.filter(r => ["failed", "unattended"].includes(r.status)).map(r => idOf(r.course)));
-        return res.json({ term, allowance, selectedHours: (schedule?.courses || []).reduce((sum, c) => sum + Number(c.course?.creditHours || 0), 0),
-            courses: catalogue.filter(c => !completed.has(idOf(c))).map(c => ({ _id: c._id, code: c.code, name: c.name,
+        const { companionCategory } = require("../services/bachelorProjectPolicy");
+        return res.json({ term, allowance, bachelorProject: schedule?.bachelorProject || null, selectedHours: (schedule?.courses || []).reduce((sum, c) => sum + Number(c.course?.creditHours || 0), 0),
+            courses: catalogue.filter(c => !completed.has(idOf(c)) && (!schedule?.bachelorProject || companionCategory(c))).map(c => ({ _id: c._id, code: c.code, name: c.name,
                 creditHours: c.creditHours, courseCategory: repeated.has(idOf(c)) ? "repeated" : "new", pricePerHour: repeated.has(idOf(c)) ? 1000 : 800 })) });
     } catch (error) { return handleError(res, error); }
 }

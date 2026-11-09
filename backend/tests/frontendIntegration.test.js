@@ -51,10 +51,11 @@ test('term reads require a session; all five roles can read; only admin can writ
   }
 });
 test('coordinator can read offerings to build templates, but cannot create offerings', async () => {
-  const run=route('routes/courseOfferingRoutes.js',{'../controllers/courseOfferingController':{createCourseOffering:ok,getCourseOfferings:ok,getCourseOfferingById:ok}});
+  const run=route('routes/courseOfferingRoutes.js',{'../controllers/courseOfferingController':{createCourseOffering:ok,duplicateCourseOfferings:ok,getCourseOfferings:ok,getCourseOfferingById:ok}});
   for(const role of ['normal_student','advising_student','advisor','coordinator','administrator']) {
     assert.equal((await run('get','/',{role})).statusCode,['coordinator','administrator'].includes(role)?200:403);
     assert.equal((await run('post','/',{role})).statusCode,role==='administrator'?200:403);
+    assert.equal((await run('post','/duplicate',{role})).statusCode,role==='administrator'?200:403);
   }
 });
 test('preference route permits own student reads and staff reads; student-only writes', async () => {
@@ -85,8 +86,9 @@ test('staff schedule viewing includes normal students; downloads and alternative
   const run=route('routes/studentScheduleRoutes.js',{
     '../controllers/studentScheduleController':{getStudentSchedule:ok,getAlternativeGroups:ok,downloadProcessedSchedule:ok},
     '../controllers/advisingScheduleWorkflowController':{updateAdvisingScheduleStatus:ok,confirmAdvisingSchedule:ok},
+    '../controllers/swapController':{createSwapRequest:ok,withdrawSwapRequest:ok},
     '../controllers/advisingSlotController':{getAvailableSlots:ok,assignSlots:ok,getValidationIssues:ok},
-    '../controllers/swapController':{createSwapRequest:ok,listOpenSwapRequests:ok,completeSwapRequest:ok,listMySwapRequests:ok,withdrawSwapRequest:ok},
+    '../controllers/bachelorProjectController':{getBachelorProject:ok,addBachelorProject:ok},
   },{'../models/Student':{findOne:async()=>student}});
   for(const role of ['advisor','coordinator','administrator']) {
     assert.equal((await run('get','/:studentId',{role,_id:id(3)})).statusCode,200);

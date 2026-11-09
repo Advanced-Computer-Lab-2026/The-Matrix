@@ -25,6 +25,8 @@ import { AdvisingSummary } from "./AdvisingSummary.jsx";
 import { saveBlob } from "./api.js";
 import { AdvisingDraft } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
+import { SlotChangeRequests } from "./slotChanges.jsx";
+import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 export const DAYS = [
   "Saturday",
   "Sunday",
@@ -379,7 +381,10 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
     "details",
     "schedule",
     ...(student.studentType === "advising" && ["advisor", "coordinator"].includes(ctx.role)
-      ? ["preferences", "mandatory", "history"]
+      ? ["preferences", "mandatory", "draft", "extra-hours", "slot-changes", "history"]
+      : []),
+    ...(student.studentType === "advising" && ["coordinator", "administrator"].includes(ctx.role)
+      ? ["schedule-activity"]
       : []),
     ...(student.studentType === "advising" && (ctx.role === "coordinator" ||
       (ctx.role === "advisor" && idOf(current.assignedAdvisor) === idOf(ctx.user)))
@@ -404,7 +409,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
             className={tab === t ? "active" : ""}
             onClick={() => setTab(t)}
           >
-            {pretty(t)}
+            {t === "schedule-activity" ? "Schedule activity" : pretty(t)}
           </button>
         ))}
       </div>
@@ -597,9 +602,11 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
         <Preferences student={current} ctx={ctx} readOnly />
       )}
       {tab === "mandatory" && <Mandatory student={current} ctx={ctx} />}{" "}
-      {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} initialTerm={workTerm} />}
-      {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} initialTerm={workTerm} />}
+      {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} />}
+      {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} />}
+      {tab === "slot-changes" && <SlotChangeRequests student={current} ctx={ctx} onScheduleUpdated={details.reload} />}
       {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
+      {tab === "schedule-activity" && <ScheduleActivityHistory student={current} ctx={ctx} />}
       {confirm && (
         <Confirm
           title="Change account access?"
@@ -1111,6 +1118,9 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
             />
 
           </Panel>}
+          {!alternatives && !ctx.demo && student.studentType === "advising" && ctx.role === "advising_student" && (
+            <SlotChangeRequests student={student} ctx={ctx} embedded onScheduleUpdated={resource.reload} />
+          )}
         </>
       ) : (
         !resource.error && (

@@ -129,6 +129,12 @@ test("87: sending for review, student confirmation and processing all reject unp
                 };
                 if (name.endsWith("termDeadlines")) return { assertBeforeDeadline() {} };
                 if (name.endsWith("advisingDraft")) return { assertSettledCreditHours: async () => { checked++; throw Object.assign(new Error("Unpaid extra hours"), { status: 409 }); } };
+                if (name.endsWith("advisingValidation")) {
+                    const valid = async () => ({ valid: true, issues: [], selectedCreditHours: 33, allowedCreditHours: 34, approvedExtraCreditHours: 0 });
+                    return { validateAdvisingSchedule: valid, validateProcessing: valid };
+                }
+                if (name.endsWith("termDeadlines")) return { assertBeforeDeadline: () => {} };
+                if (name.endsWith("/notify")) return { TYPES: {}, notifyStudents: async () => 0 };
                 throw new Error(`Unexpected dependency ${name}`);
             }
         });
@@ -184,6 +190,7 @@ function harness(overrides = {}) {
             if (name.endsWith("advisingAccess")) return { assertCanAdvise };
             if (name.endsWith("extraHoursPolicy")) return { prepareExtraHours };
             if (name.endsWith("advisingDraft")) return require("../services/advisingDraft");
+            if (name.endsWith("/notify")) return { TYPES: {}, notifyStudents: async () => { state.notified = (state.notified || 0) + 1; return 1; } };
             throw new Error(`Unexpected import ${name}`);
         }
     });

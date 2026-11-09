@@ -22,6 +22,10 @@ import { Calendar, Students, StudentDetail, Schedule, Preferences, useStudentSch
 import { Courses, Offerings, Terms, Templates } from "./management.jsx";
 import { MandatoryRemovalRequests } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
+import { SwapCenter } from "./swaps.jsx";
+import { SlotChangeRequests } from "./slotChanges.jsx";
+import { GraduationPlans, MyGraduationPlan } from "./graduationPlans.jsx";
+import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -51,11 +55,14 @@ const navigation = {
     ["home", "Overview", "◈"],
     ["schedule", "My schedule", "▦"],
     ["alternatives", "Eligible groups", "▤"],
+    ["swaps", "Schedule swaps", "⇄"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
   advising_student: [
     ["extra-hours", "Extra-hours requests", "+"],
+    ["slot-changes", "Slot-change requests", "⇄"],
+    ["graduation-plan", "Graduation plan", "◎"],
     ["home", "Overview", "◈"],
     ["schedule", "My schedule", "▦"],
     ["preferences", "Preferences", "≡"],
@@ -66,6 +73,8 @@ const navigation = {
   ],
   advisor: [
     ["extra-hours", "Extra-hours requests", "+"],
+    ["slot-changes", "Slot-change requests", "⇄"],
+    ["graduation-plans", "Graduation plans", "◎"],
     ["home", "Overview", "◈"],
     ["students", "Advising students", "♙"],
     ["profile", "My profile", "○"],
@@ -73,9 +82,12 @@ const navigation = {
   ],
   coordinator: [
     ["extra-hours", "Extra-hours requests", "+"],
+    ["slot-changes", "Slot-change requests", "⇄"],
+    ["graduation-plans", "Graduation plans", "◎"],
     ["home", "Overview", "◈"],
     ["students", "Students", "♙"],
     ["mandatory-removals", "Removal requests", "≡"],
+    ["schedule-activity", "Schedule activity", "↻"],
     ["advisors", "Advisors", "♧"],
     ["templates", "Schedule groups", "▦"],
     ["profile", "My profile", "○"],
@@ -84,6 +96,7 @@ const navigation = {
   administrator: [
     ["home", "Overview", "◈"],
     ["students", "Students", "♙"],
+    ["schedule-activity", "Schedule activity", "↻"],
     ["terms", "Academic terms", "◷"],
     ["courses", "Course catalogue", "▤"],
     ["offerings", "Course offerings", "▦"],
@@ -481,6 +494,37 @@ export default function App() {
     </>
   );
   else if (page === "extra-hours") content = <ExtraHoursRequests ctx={ctx} />;
+  else if (page === "slot-changes")
+    content =
+      role === "advising_student" ? (
+        own ? (
+          <SlotChangeRequests ctx={ctx} student={own} />
+        ) : (
+          <MissingStudent resource={studentsResource} />
+        )
+      ) : (
+        <SlotChangeRequests ctx={ctx} />
+      );
+  else if (page === "graduation-plans") content = (
+    <>
+      <PageTitle title="Graduation plans" description={role === "coordinator"
+        ? "Review submitted graduation plans, then accept or reject them with a response note."
+        : "Track the graduation plans you submitted and the coordinator's decisions."} />
+      <GraduationPlans ctx={ctx} />
+    </>
+  );
+  else if (page === "graduation-plan") content = (
+    <>
+      <PageTitle title="My graduation plan" description="Your remaining courses by term, as accepted by the coordinator." />
+      <MyGraduationPlan ctx={ctx} />
+    </>
+  );
+  else if (page === "schedule-activity") content = (
+    <>
+      <PageTitle title="Schedule activity history" description="Every advising schedule processing and reopening action, recorded automatically." />
+      <ScheduleActivityHistory ctx={ctx} />
+    </>
+  );
   else if (page === "courses") content = <Courses ctx={ctx} />;
   else if (page === "offerings") content = <Offerings ctx={ctx} />;
   else if (page === "terms") content = <Terms ctx={ctx} />;
@@ -493,6 +537,12 @@ export default function App() {
         alternatives={page === "alternatives"}
         view={page === "schedule" ? scheduleView : "combined"}
       />
+    ) : (
+      <MissingStudent resource={studentsResource} />
+    );
+  else if (page === "swaps")
+    content = own ? (
+      <SwapCenter student={own} ctx={ctx} />
     ) : (
       <MissingStudent resource={studentsResource} />
     );
@@ -854,7 +904,27 @@ function Notifications({ ctx }) {
   }, [resource.data]);
   return (
     <>
-      <PageTitle title="Notifications" />
+      <PageTitle
+        title="Notifications"
+        description={items.some((n) => !n.isRead) ? `${items.filter((n) => !n.isRead).length} unread` : undefined}
+        action={
+          items.some((n) => !n.isRead) ? (
+            <button
+              onClick={async () => {
+                try {
+                  if (ctx.demo) ctx.demo.db.notifications.forEach((n) => { n.isRead = true; });
+                  else await ctx.api("/notifications/read-all", { method: "PUT" });
+                  setItems(items.map((n) => ({ ...n, isRead: true })));
+                } catch (e) {
+                  ctx.notify(e.message);
+                }
+              }}
+            >
+              Mark all as read
+            </button>
+          ) : null
+        }
+      />
       <ErrorBox error={resource.error} retry={resource.reload} />
       {resource.loading ? (
         <Loading />
@@ -862,7 +932,7 @@ function Notifications({ ctx }) {
         <Panel title="Your inbox">
           {!items.length && <Empty>No notifications yet.</Empty>}
           {items.map((n) => (
-            <div className="notification" key={n._id}>
+            <div className={n.isRead ? "notification" : "notification unread"} key={n._id}>
               <div>
                 <b>{n.title}</b>
                 <p>{n.message}</p>

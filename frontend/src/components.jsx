@@ -74,11 +74,11 @@ export function DetailScreen({ title, backLabel, onBack, busy = false, children 
 
 export function Badge({ children }) {
   const status = String(children ?? "");
-  const tone = /^(Processed|Published|Assigned|Schedule Assigned|Active|Connected|Approved)$/i.test(status)
+  const tone = /^(Processed|Published|Assigned|Schedule Assigned|Active|Connected|Approved|Accepted)$/i.test(status)
     ? "success"
     : /^(Pending|Draft|Not Started|Preview|Missing)$/i.test(status)
       ? "warning"
-      : /^(Rejected|Inactive)$/i.test(status) ? "error" : "primary";
+      : /^(Rejected|Inactive)/i.test(status) ? "error" : "primary";
   return <Chip size="small" label={children} sx={{
     fontWeight: 700, bgcolor: tone + ".light",
     color: tone === "error" ? "error.dark" : tone + ".main",

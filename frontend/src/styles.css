@@ -1108,6 +1108,17 @@ dialog::backdrop {
   font-size: 0.875rem;
   margin: 10px 0;
 }
+.notification.unread {
+  border-left: 3px solid var(--accent);
+  padding-left: 14px;
+}
+.swap-option {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+.swap-option > label {
+  margin-right: 12px;
+}
 .toast {
   position: fixed;
   bottom: 25px;
@@ -2075,4 +2086,15 @@ footer span {
   .draft-save-bar > button { flex: 1; white-space: normal; }
   .draft-workspace > .panel { padding: 18px; }
   .draft-disclosure > summary span { display: block; margin: 5px 0 0 16px; }
+/* Requirements 110-114: graduation plan terms */
+.graduation-term + .graduation-term {
+  margin-top: 20px;
+}
+.graduation-term h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.graduation-term h3 small {
+  font-weight: 400;
+  color: var(--muted, #5f6b7a);
 }

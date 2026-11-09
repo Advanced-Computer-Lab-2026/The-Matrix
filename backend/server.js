@@ -21,6 +21,8 @@ const userRoutes = require("./routes/userRoutes");
 const schedulingPreferenceRoutes = require("./routes/schedulingPreferenceRoutes");
 
 connectDB();
+// Hourly background jobs: advising-deadline reminders (Req 121) and swap expiry.
+require("./services/scheduledJobs").startScheduledJobs();
 
 const app = express();
 
@@ -31,6 +33,7 @@ app.use("/api/student-schedules", studentScheduleRoutes);
 app.use("/api/swaps", require("./routes/swapRoutes"));
 app.use("/api/slot-change-requests", require("./routes/slotChangeRoutes"));
 app.use("/api/graduation-plans", require("./routes/graduationPlanRoutes"));
+app.use("/api/schedule-activities", require("./routes/scheduleActivityRoutes"));
 app.use("/api/workflow-requests", require("./routes/workflowRequestRoutes"));
 app.use("/api/course-offerings", courseOfferingRoutes);
 app.use("/api/profile", require("./routes/profileRoutes"));

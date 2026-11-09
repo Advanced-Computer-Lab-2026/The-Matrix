@@ -2076,6 +2076,18 @@ footer span {
 .draft-removal-course { display: grid; gap: 5px; padding: 16px; border-radius: 8px; background: var(--selection); }
 .draft-removal-course strong { font-size: 1.15rem; }
 .draft-removal-course span { color: var(--muted); }
+.advising-term-control { max-width: 480px; margin: 24px 0 16px; }
+.eligibility-overview { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+.eligibility-overview-heading { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.eligibility-overview-heading h3 { margin: 0; font-size: 1rem; }
+.eligibility-overview > p { color: var(--muted); line-height: 1.6; }
+.eligibility-disclosure { border: 1px solid var(--border); border-radius: 8px; margin-top: 16px; }
+.eligibility-disclosure > summary { cursor: pointer; padding: 16px 18px; font-weight: 600; color: var(--accent); }
+.eligibility-disclosure-content { border-top: 1px solid var(--border); padding: 4px 18px 18px; }
+.eligibility-disclosure-content p, .eligibility-disclosure-content li { line-height: 1.6; }
+.eligibility-disclosure-content td, .eligibility-disclosure-content th { vertical-align: top; }
+.eligibility-disclosure-content small { display: block; margin-top: 4px; color: var(--muted); }
+.eligibility-result-counts { color: var(--muted); font-size: .875rem; }
 @media (max-width: 760px) {
   .draft-term-row, .draft-course-picker { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .draft-credit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2086,6 +2098,7 @@ footer span {
   .draft-save-bar > button { flex: 1; white-space: normal; }
   .draft-workspace > .panel { padding: 18px; }
   .draft-disclosure > summary span { display: block; margin: 5px 0 0 16px; }
+}
 /* Requirements 110-114: graduation plan terms */
 .graduation-term + .graduation-term {
   margin-top: 20px;

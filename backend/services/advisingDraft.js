@@ -17,7 +17,7 @@ function creditAllowance(student) {
         fail("The advising credit-hour allowance is configured for semester 3 onward");
     }
     const standard = semester <= 4 ? 34 : semester <= 6 ? 30 : semester === 7 ? 28 : 24;
-    const probation = student.academicStanding === "Probation" || Number(student.gpa) >= 3.7;
+    const probation = Number(student.gpa) >= 3.7;
     return { standard, probation, allowed: probation ? Math.ceil(standard * 0.75) : standard };
 }
 

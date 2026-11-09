@@ -25,6 +25,7 @@ import {
 import { PageTitle } from "./App.jsx";
 import { DAYS, termsFrom, useTerms } from "./students.jsx";
 import { offeringPayload, slotPayload, remainingCapacity } from "./offeringForm.js";
+import { OfferingDuplication } from "./OfferingDuplication.jsx";
 
 function Choices({ label, options, value, onChange }) {
   return (
@@ -507,6 +508,7 @@ export function Offerings({ ctx }) {
   const terms = termResource.terms;
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState(null);
+  const [duplicating, setDuplicating] = useState(false);
   const [selectedDetail, setDetail] = useState(null);
   const detailResource = useResource(
     (signal) => selectedDetail
@@ -534,21 +536,30 @@ export function Offerings({ ctx }) {
         title="Course offerings"
         description="Teaching groups, rooms, capacity, and publication."
         action={
-          <Button
-            variant="contained"
-            onClick={() =>
-              setEditing({
-                course: "",
-                term: filter,
-                instructors: [{ name: "", email: "" }],
-                eligibleMajors: ["CSEN"],
-                eligibleSemesters: [1],
-                slots: [blankSlot()],
-              })
-            }
-          >
-            Create offering
-          </Button>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+            {ctx.role === "administrator" && <Button
+              variant="outlined"
+              onClick={() => setDuplicating(true)}
+              disabled={duplicating}
+            >
+              Duplicate offerings from previous term
+            </Button>}
+            <Button
+              variant="contained"
+              onClick={() =>
+                setEditing({
+                  course: "",
+                  term: filter,
+                  instructors: [{ name: "", email: "" }],
+                  eligibleMajors: ["CSEN"],
+                  eligibleSemesters: [1],
+                  slots: [blankSlot()],
+                })
+              }
+            >
+              Create offering
+            </Button>
+          </Stack>
         }
       />
       <OfferingError error={r.error || cr.error || termResource.error || error} retry={() => { r.reload(); cr.reload(); termResource.reload(); }} />
@@ -615,9 +626,11 @@ export function Offerings({ ctx }) {
                 label: "Actions",
                 render: (o) => (
                   <Stack direction={{ xs: "column", sm: "row" }} alignItems="flex-start" useFlexGap flexWrap="wrap">
-                    <Button onClick={() => setDetail(o)}>View details</Button>
-                    <Button onClick={() => setEditing(o)}>Edit</Button>
+                    <Button size="small" variant="outlined" onClick={() => setDetail(o)}>View details</Button>
+                    <Button size="small" variant="outlined" onClick={() => setEditing(o)}>Edit</Button>
                     <Button
+                      size="small"
+                      variant="contained"
                       disabled={pending === o._id}
                       onClick={async () => {
                         setPublicationMessage("");
@@ -644,6 +657,8 @@ export function Offerings({ ctx }) {
                       {pending === o._id ? "Updating…" : o.isPublished ? "Unpublish" : "Publish"}
                     </Button>
                     <Button
+                      size="small"
+                      variant="outlined"
                       color="error"
                       onClick={() => setRemove({ offering: o })}
                     >
@@ -657,6 +672,17 @@ export function Offerings({ ctx }) {
           />
       )}
       </div>
+      {duplicating && <OfferingDuplication
+        ctx={ctx}
+        terms={terms}
+        onClose={() => setDuplicating(false)}
+        onComplete={(target) => { setFilter(target); r.reload(); }}
+        onReview={(offering) => {
+          setDuplicating(false);
+          setDetail(offering);
+          detailResource.reload();
+        }}
+      />}
       {editing && (
         <OfferingEditor
           record={editing}

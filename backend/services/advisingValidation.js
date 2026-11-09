@@ -83,7 +83,7 @@ function collectAdvisingIssues({ schedule, student, term, records = [], removals
     }
     const semester = Number(student.currentSemester);
     const standard = semester >= 8 ? 24 : semester === 7 ? 28 : semester >= 5 ? 30 : semester >= 3 ? 34 : Number(schedule.allowedCreditHours || 0);
-    const probation = student.academicStanding === "Probation" || Number(student.gpa) >= 3.7;
+    const probation = Number(student.gpa) >= 3.7;
     const allowedHours = probation ? Math.ceil(standard * 0.75) : standard;
     const approvedByCourse = new Map();
     let graduating = false;

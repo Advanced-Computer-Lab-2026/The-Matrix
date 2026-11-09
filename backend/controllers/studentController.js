@@ -12,6 +12,7 @@ const mongoose = require("mongoose");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const SlotChangeRequest = require("../models/SlotChangeRequest");
 const ExitExamRequest = require("../models/ExitExamRequest");
+const { advisingSummary } = require("../services/advisingSummary");
 
 // Requirements 6 and 7: list and search students.
 const getStudents = async (req, res) => {
@@ -704,12 +705,20 @@ const getStudentById = async (req, res) => {
 
         // Use the same derived workflow as the directory, rather than the stored
         // seed-time status, so the header reflects the actual schedule.
-        const [currentStudent] = await calculate([student], req.query.termId);
+        const term = await resolveTerm(req.query.termId);
+        const [currentStudent] = await calculate([student], String(term._id));
+        if (student.studentType === "advising") {
+            const [catalogue, records] = await Promise.all([
+                Course.find().lean(),
+                AcademicRecord.find({ student: student._id }).populate("term").lean()
+            ]);
+            Object.assign(currentStudent, advisingSummary(student, catalogue, records, term), { advisingTerm: term });
+        }
         return res.status(200).json({ student: currentStudent });
 
     } catch (error) {
-        return res.status(500).json({
-            message: "Failed to retrieve student details"
+        return res.status(error.status || 500).json({
+            message: error.status ? error.message : "Failed to retrieve student details"
         });
     }
 };

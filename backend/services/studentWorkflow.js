@@ -193,6 +193,9 @@ result = {
         }
     }
 
+    // Processing is final for this version. Settled requests remain as history.
+    if (schedule?.status === "Processed") return result;
+
     // Request records are the source of truth for later advising states. They
     // must be considered independently of ScheduleActivity because a request
     // may be submitted before the next schedule activity is recorded.
@@ -264,7 +267,8 @@ async function calculate(students, termId = null) {
             }).lean()
             : [],
         MandatoryRemovalRequest
-            ? MandatoryRemovalRequest.find({ student: { $in: studentIds }, status: "Pending" }).lean()
+            ? MandatoryRemovalRequest.find({ student: { $in: studentIds }, status: "Pending",
+                $or: [{ term: term._id }, { term: null }] }).lean()
             : []
     ]);
 
@@ -301,7 +305,7 @@ async function calculate(students, termId = null) {
                 {
                     slotChanges: slotChanges.filter(item =>
                         String(item.student) === String(student._id) &&
-                        (!item.schedule || !schedule || String(item.schedule) === String(schedule._id))
+                        schedule && String(item.schedule) === String(schedule._id)
                     ),
                     extraHours: extraHours.filter(item => String(item.student) === String(student._id)),
                     mandatoryRemovals: mandatoryRemovals.filter(item => String(item.student) === String(student._id))

@@ -21,6 +21,7 @@ import {
 } from "./components.jsx";
 import { PageTitle, AcademicHistory, Wallet } from "./App.jsx";
 import { BachelorProject } from "./BachelorProject.jsx";
+import { AdvisingSummary } from "./AdvisingSummary.jsx";
 import { saveBlob } from "./api.js";
 import { AdvisingDraft } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
@@ -358,6 +359,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
   const [current, setCurrent] = useState(student);
   const [advisor, setAdvisor] = useState(idOf(student.assignedAdvisor));
   const [advisorEmail, setAdvisorEmail] = useState("");
+  const [advisingTerm, setAdvisingTerm] = useState("");
   const [term, setTerm] = useState("");
   const [group, setGroup] = useState("");
   const [busy, setBusy] = useState(false);
@@ -366,8 +368,8 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
   const details = useResource(
     (signal) => ctx.demo
       ? Promise.resolve({ student })
-      : ctx.api(`/students/${student._id}`, { signal }),
-    [ctx.api, ctx.demo, student._id],
+      : ctx.api(`/students/${student._id}${advisingTerm ? `?termId=${encodeURIComponent(advisingTerm)}` : ""}`, { signal }),
+    [ctx.api, ctx.demo, student._id, advisingTerm],
   );
   useEffect(() => {
     if (details.data?.student) setCurrent(details.data.student);
@@ -404,6 +406,13 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       </div>
       {tab === "details" && (
         <>
+          {student.studentType === "advising" && ["advisor", "coordinator", "administrator"].includes(ctx.role) && <>
+            <Select label="Advising academic term" value={advisingTerm} onChange={setAdvisingTerm}
+              empty="Current active term" disabled={terms.loading}
+              options={terms.terms.map(term => ({ value: term._id, label: `${term.season} ${term.academicYear}` }))} />
+            <ErrorBox error={terms.error} retry={terms.reload} />
+            {!details.loading && !details.error && <AdvisingSummary student={details.data?.student || current} />}
+          </>}
           <Panel title="Student details">
             <div className="detail-grid">
               {[

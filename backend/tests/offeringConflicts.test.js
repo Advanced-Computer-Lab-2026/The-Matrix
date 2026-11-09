@@ -23,7 +23,9 @@ function fixture(existing = []) {
     const module={exports:{}};
     vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{
       module,require(name){
+        if (name === 'mongoose') return require('mongoose');
         if (name.includes('/models/')) return models[name.split('/').pop()];
+        if (name.endsWith('/offeringDuplication')) return require('../services/offeringDuplication');
         if (name.endsWith('/offeringConflicts')) return load('services/offeringConflicts.js');
         if (name.endsWith('/offeringDetails')) return {};
         throw new Error(`Unmocked dependency ${name}`);

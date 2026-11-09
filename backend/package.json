@@ -7,8 +7,12 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "seed": "node seed/seed.js",
+    "seed:graduation": "node seed/graduationPlans.js",
+    "seed:activity": "node seed/scheduleActivity.js",
     "test": "node --test tests/*.test.js",
-    "test:member4:db": "node tests/runMember4Database.cjs"
+    "test:member4:db": "node tests/runMember4Database.cjs",
+    "test:graduation:db": "node tests/runGraduationPlansDatabase.cjs",
+    "test:activity:db": "node tests/runScheduleActivityDatabase.cjs"
   },
   "keywords": [],
   "author": "",

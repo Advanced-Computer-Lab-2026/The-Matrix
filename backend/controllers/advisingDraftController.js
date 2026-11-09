@@ -57,11 +57,13 @@ async function saveAdvisingDraft(req, res) {
             if (Number(schedule?.version || 0) !== req.body.version) {
                 fail(409, "This schedule changed while you were editing. Reload the draft before saving");
             }
+            // Draft validation accepts incomplete work. Completion issues returned
+            // here are advisory; review/processing performs its own final checks.
             const prepared = prepareDraft(context, req.body.courses);
             const courses = prepared.items.map(item => ({
                 course: item.course._id, offering: item.offering._id, selectedSlots: item.selectedSlots,
                 mandatory: context.policy.mandatory.has(idOf(item.course)),
-                extraHours: prepared.extraCreditHours > 0 && context.policy.extraByCourse.has(idOf(item.course))
+                extraHours: Boolean(schedule?.bachelorProject) || (prepared.extraCreditHours > 0 && context.policy.extraByCourse.has(idOf(item.course)))
             }));
             const offeringIds = [...new Set([...courses, ...(schedule?.courses || [])].map(item => idOf(item.offering)))];
             const updated = await Schedule.findOneAndUpdate(
@@ -78,7 +80,8 @@ async function saveAdvisingDraft(req, res) {
             await Student.updateOne({ _id: student._id }, { $set: {
                 workflowStatus: "Draft", blockingStep: "Advisor action required", workflowLastUpdated: new Date()
             } }, { session });
-            response = { message: "Advising draft saved", schedule: updated, validationIssues: prepared.validationIssues };
+            response = { message: schedule ? "Advising draft saved" : "Open advising draft created", created: !schedule,
+                schedule: updated, validationIssues: prepared.validationIssues };
         }, { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });
         return res.status(200).json(response);
     } catch (error) {

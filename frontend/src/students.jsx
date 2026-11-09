@@ -360,6 +360,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
   const [advisor, setAdvisor] = useState(idOf(student.assignedAdvisor));
   const [advisorEmail, setAdvisorEmail] = useState("");
   const [advisingTerm, setAdvisingTerm] = useState("");
+  const [workTerm, setWorkTerm] = useState("");
   const [term, setTerm] = useState("");
   const [group, setGroup] = useState("");
   const [busy, setBusy] = useState(false);
@@ -380,6 +381,9 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
     ...(student.studentType === "advising" && ["advisor", "coordinator"].includes(ctx.role)
       ? ["preferences", "mandatory", "history"]
       : []),
+    ...(student.studentType === "advising" && (ctx.role === "coordinator" ||
+      (ctx.role === "advisor" && idOf(current.assignedAdvisor) === idOf(ctx.user)))
+      ? ["bachelor project", "draft", "extra-hours"] : []),
   ];
   return (
     <>
@@ -586,13 +590,15 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
         </>
       )}
       {tab === "schedule" && <Schedule student={current} ctx={ctx} />}{" "}
-      {tab === "bachelor project" && <BachelorProject student={current} ctx={ctx} terms={terms} />}
+      {tab === "bachelor project" && <BachelorProject student={current} ctx={ctx} terms={terms}
+        onOpenDraft={term => { setWorkTerm(term); setTab("draft"); }}
+        onOpenExtraHours={term => { setWorkTerm(term); setTab("extra-hours"); }} />}
       {tab === "preferences" && (
         <Preferences student={current} ctx={ctx} readOnly />
       )}
       {tab === "mandatory" && <Mandatory student={current} ctx={ctx} />}{" "}
-      {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} />}
-      {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} />}
+      {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} initialTerm={workTerm} />}
+      {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} initialTerm={workTerm} />}
       {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
       {confirm && (
         <Confirm

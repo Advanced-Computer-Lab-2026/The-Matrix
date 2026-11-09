@@ -1,4 +1,5 @@
 const { creditAllowance } = require("./advisingDraft");
+const { companionIssues } = require("./bachelorProjectPolicy");
 const idOf = value => String(value?._id || value);
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 const money = value => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -28,6 +29,7 @@ function prepareExtraHours({ student, catalogue, records, schedule, reservations
         if (!Number.isInteger(creditHours) || creditHours < 1) fail(409, "Requested courses must have positive whole credit hours");
         const hours = item.hours === undefined ? creditHours : item.hours;
         if (!Number.isInteger(hours) || hours < 1 || hours > creditHours) fail(400, "Requested hours must be a positive whole number within the course credit hours");
+        if (schedule?.bachelorProject && hours !== creditHours) fail(400, "Request all credit hours of each bachelor-project companion course");
         const category = repeated.has(id) ? "repeated" : "new";
         if (item.courseCategory !== undefined && item.courseCategory !== category) fail(400, "Course category must match the academic record");
         const rate = category === "repeated" ? 1000 : 800;
@@ -46,15 +48,21 @@ function prepareExtraHours({ student, catalogue, records, schedule, reservations
         return sum;
     }
     const maximumAllowedHours = graduatingWithinOneYear ? 34 : Math.min(34, allowance.allowed + 3);
+    if (schedule?.bachelorProject) {
+        const issues = companionIssues([...new Set([...selected, ...reserved, ...seen])].map(id => courseMap.get(id)).filter(Boolean));
+        if (issues.length) fail(409, issues.join("; "));
+    }
     if (hoursFor(new Set([...selected, ...reserved, ...seen])) > maximumAllowedHours) fail(409,
         `Selected and requested courses may not exceed ${maximumAllowedHours} total credit hours${graduatingWithinOneYear ? "" : " (at most three above the standard allowance)"}`);
     const requestedHours = courses.reduce((sum, c) => sum + c.hours, 0);
     const reservedHours = reservations.reduce((sum, r) => sum + r.courses.reduce((hours, c) => hours + c.hours, 0), 0);
-    if (requestedHours + reservedHours > maximumAllowedHours - allowance.allowed) fail(409,
-        `Extra-hours requests may add at most ${maximumAllowedHours - allowance.allowed} hours above the standard allowance`);
+    if (requestedHours + reservedHours > maximumAllowedHours - (schedule?.bachelorProject ? 0 : allowance.allowed)) fail(409,
+        schedule?.bachelorProject ? `Bachelor-project requests may cover at most ${maximumAllowedHours} companion-course hours` :
+            `Extra-hours requests may add at most ${maximumAllowedHours - allowance.allowed} hours above the standard allowance`);
     return { courses, requestedHours,
         totalCost: money(courses.reduce((sum, c) => sum + c.subtotal, 0)),
         eligibilityChecks: { isOnProbation: false, graduatingWithinOneYear,
+            bachelorProject: Boolean(schedule?.bachelorProject),
             standardAllowance: allowance.allowed, maximumAllowedHours,
             currentSelectedHours: hoursFor(selected), eligible: true } };
 }

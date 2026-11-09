@@ -1,12 +1,11 @@
 import React, { useState } from "react";
 import { Badge, ErrorBox, Loading, Notice, Panel, Select, Table, useResource } from "./components.jsx";
-import { Preferences } from "./students.jsx";
 
-export function BachelorProject({ student, ctx, terms }) {
+export function BachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHours }) {
   if (ctx.demo) return <Notice>Bachelor projects are available after signing in to the live backend.</Notice>;
-  return <LiveBachelorProject student={student} ctx={ctx} terms={terms} />;
+  return <LiveBachelorProject student={student} ctx={ctx} terms={terms} onOpenDraft={onOpenDraft} onOpenExtraHours={onOpenExtraHours} />;
 }
-function LiveBachelorProject({ student, ctx, terms }) {
+function LiveBachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHours }) {
   const [season, setSeason] = useState(() => terms.terms.find(t => t.isActive)?.season === "Spring" ? "Spring" : "Winter");
   const [termId, setTermId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,7 +15,7 @@ function LiveBachelorProject({ student, ctx, terms }) {
   const resource = useResource(signal => selectedTermId
     ? ctx.api("/student-schedules/" + encodeURIComponent(student.studentId) + "/bachelor-project?termId=" + encodeURIComponent(selectedTermId), {signal})
     : Promise.resolve(null), [ctx.api, student.studentId, selectedTermId]);
-  const data = resource.data;
+  const data = resource.data?.term?._id === selectedTermId ? resource.data : null;
   return <>
     <Panel title="Bachelor project">
       <p>Select Winter or Spring. Eligibility is checked from the student's academic record before the project is added.</p>
@@ -29,7 +28,7 @@ function LiveBachelorProject({ student, ctx, terms }) {
       </div>
       {!terms.loading && !selectedTermId && <Notice>No {season} term is configured. An Administrator must create the term first.</Notice>}
       {resource.loading || terms.loading ? <Loading /> : data && <>
-        <p><Badge>{data.eligibility.eligible ? "Eligible" : "Not eligible"}</Badge>{" "}
+        <p><Badge>{data.eligibility.status || (data.eligibility.eligible ? "Eligible" : "Not eligible")}</Badge>{" "}
           {data.bachelorProject ? "Project added for " + data.bachelorProject.season : "Project not added"}</p>
         {!!data.issues.length && <Notice kind="error"><ul>{data.issues.map((issue,index) => <li key={index}>{issue}</li>)}</ul></Notice>}
         <p>Companion courses: {data.companions.total}/4 · Core: {data.companions.core}/2 · Humanities: {data.companions.humanities}/2 · Extra hours: {data.companions.hours}</p>
@@ -45,13 +44,16 @@ function LiveBachelorProject({ student, ctx, terms }) {
           setBusy(true);setError(null);
           try {
             await ctx.api("/student-schedules/" + encodeURIComponent(student.studentId) + "/bachelor-project", {
-              method:"POST",body:{termId:selectedTermId,season},
+              method:"POST",body:{termId:selectedTermId,season,version:data.version,policyVersion:data.policyVersion},
             });
             resource.reload();ctx.reloadStudents();ctx.notify("Bachelor project added to the draft schedule.");
           } catch(error) {setError(error);} finally {setBusy(false);}
         }}>{busy ? "Adding…" : "Add bachelor project"}</button>
+        {data.bachelorProject && <div className="form-actions">
+          <button disabled={busy} onClick={() => onOpenDraft?.(selectedTermId)}>Edit companion courses</button>
+          <button disabled={busy} onClick={() => onOpenExtraHours?.(selectedTermId)}>Extra-hours requests</button>
+        </div>}
       </>}
     </Panel>
-    {selectedTermId && <Preferences key={selectedTermId} student={student} ctx={ctx} readOnly termId={selectedTermId} />}
   </>;
 }

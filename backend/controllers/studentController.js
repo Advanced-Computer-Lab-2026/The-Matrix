@@ -13,6 +13,7 @@ const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const SlotChangeRequest = require("../models/SlotChangeRequest");
 const ExitExamRequest = require("../models/ExitExamRequest");
 const { advisingSummary } = require("../services/advisingSummary");
+const { mandatoryCourseState } = require("../services/mandatoryCourseCandidates");
 
 // Requirements 6 and 7: list and search students.
 const getStudents = async (req, res) => {
@@ -588,70 +589,19 @@ const getMandatoryCourseCandidates = async (req, res) => {
             });
         }
 
-        const records = await AcademicRecord.find({
-            student: student._id,
-            status: { $in: ["failed", "unattended"] }
-        }).populate("course", "code name creditHours");
+        const term = await resolveTerm(req.query.term);
+        const records = await AcademicRecord.find({ student: student._id,
+            status: { $in: ["failed", "unattended", "completed"] }
+        }).populate("course", "code name creditHours").populate("term", "academicYear season");
 
         const approvedRemovals =
             await MandatoryRemovalRequest.find({
                 student: student._id,
                 status: "Approved",
-                $or: [{ term: (await resolveTerm(req.query.term))._id }, { term: null }]
-            }).select("course");
+                $or: [{ term: term._id }, { term: null }]
+            }).select("course status");
 
-        const removedCourseIds = new Set(
-            approvedRemovals.map(request =>
-                String(request.course)
-            )
-        );
-
-        const completedRecords = await AcademicRecord.find({
-            student: student._id,
-            status: "completed"
-        }).select("course");
-
-        const completedCourseIds = new Set(
-            completedRecords.map(record =>
-                String(record.course)
-            )
-        );
-
-        const candidates = new Map();
-
-        for (const record of records) {
-            if (!record.course) {
-                continue;
-            }
-
-            const courseId = String(record.course._id);
-
-            if (
-                removedCourseIds.has(courseId) ||
-                completedCourseIds.has(courseId)
-            ) {
-                continue;
-            }
-
-            if (!candidates.has(courseId)) {
-                candidates.set(courseId, {
-                    courseId,
-                    courseCode: record.course.code,
-                    courseName: record.course.name,
-                    creditHours: record.course.creditHours,
-                    academicStatuses: [],
-                    mandatory: true
-                });
-            }
-
-            const candidate = candidates.get(courseId);
-
-            if (
-                !candidate.academicStatuses.includes(record.status)
-            ) {
-                candidate.academicStatuses.push(record.status);
-            }
-        }
+        const { candidates } = mandatoryCourseState(records, approvedRemovals, term);
 
         return res.status(200).json({
             message:

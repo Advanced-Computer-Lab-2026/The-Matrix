@@ -88,6 +88,7 @@ test('staff schedule viewing includes normal students; downloads and alternative
     '../controllers/advisingScheduleWorkflowController':{updateAdvisingScheduleStatus:ok,confirmAdvisingSchedule:ok},
     '../controllers/swapController':{createSwapRequest:ok,withdrawSwapRequest:ok},
     '../controllers/advisingSlotController':{getAvailableSlots:ok,assignSlots:ok,getValidationIssues:ok},
+    '../controllers/bachelorProjectController':{getBachelorProject:ok,addBachelorProject:ok},
   },{'../models/Student':{findOne:async()=>student}});
   for(const role of ['advisor','coordinator','administrator']) {
     assert.equal((await run('get','/:studentId',{role,_id:id(3)})).statusCode,200);

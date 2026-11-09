@@ -64,6 +64,15 @@ const scheduleSchema = new mongoose.Schema(
 
         courses: [scheduleCourseSchema],
 
+        bachelorProject: {
+            type: new mongoose.Schema({
+                season: { type: String, enum: ["Winter", "Spring"], required: true },
+                addedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+                addedAt: { type: Date, default: Date.now, required: true }
+            }, { _id: false }),
+            default: null
+        },
+
         status: {
             type: String,
             enum: [

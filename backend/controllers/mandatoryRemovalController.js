@@ -165,11 +165,11 @@ async function decideMandatoryRemovalRequest(req, res) {
                 return { course: course._id, offering: item.offering, selectedSlots: item.selectedSlots,
                     mandatory: context.policy.mandatory.has(idOf(course)), extraHours: context.policy.extraByCourse.has(idOf(course)) };
             });
-            const allowedCreditHours = Math.min(context.policy.allowed + approvedExtra, context.policy.maximumApprovedTotal);
-            courses.forEach(item => { item.extraHours = selectedCreditHours > context.policy.allowed && context.policy.extraByCourse.has(idOf(item.course)); });
+            const allowedCreditHours = Math.min((schedule.bachelorProject ? 0 : context.policy.allowed) + approvedExtra, context.policy.maximumApprovedTotal);
+            courses.forEach(item => { item.extraHours = Boolean(schedule.bachelorProject) || (selectedCreditHours > context.policy.allowed && context.policy.extraByCourse.has(idOf(item.course))); });
             const updated = await Schedule.findOneAndUpdate({ _id: schedule._id, version: schedule.version, status: { $ne: "Processed" } },
                 { $set: { courses, status: "Draft", processedAt: null, selectedCreditHours, allowedCreditHours,
-                    extraCreditHours: Math.max(0, selectedCreditHours - context.policy.allowed) }, $inc: { version: 1 } },
+                    extraCreditHours: schedule.bachelorProject ? selectedCreditHours : Math.max(0, selectedCreditHours - context.policy.allowed) }, $inc: { version: 1 } },
                 { returnDocument: "after", runValidators: true, session });
             if (!updated) fail(409, "The draft changed during approval");
             await refreshDraftSeats(schedule.courses.map(item => item.offering), session);

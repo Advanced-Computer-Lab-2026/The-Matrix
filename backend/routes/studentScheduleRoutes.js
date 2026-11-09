@@ -4,6 +4,7 @@ const router = express.Router();
 const { protect, authorize } = require("../middleware/auth");
 const { getAvailableSlots, assignSlots, getValidationIssues } = require("../controllers/advisingSlotController");
 const Student = require("../models/Student");
+const { getBachelorProject, addBachelorProject } = require("../controllers/bachelorProjectController");
 
 const {
     getStudentSchedule,
@@ -21,6 +22,9 @@ const {
 
 // All routes require login
 router.use(protect);
+
+router.get("/:studentId/bachelor-project", authorize("advisor", "coordinator"), getBachelorProject);
+router.post("/:studentId/bachelor-project", authorize("advisor", "coordinator"), addBachelorProject);
 
 // Check who is allowed to access a student's schedule
 const checkScheduleAccess = (allowStaff = false) => async (req, res, next) => {

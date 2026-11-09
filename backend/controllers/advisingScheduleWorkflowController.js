@@ -48,7 +48,7 @@ function validateCompleteSchedule(schedule, term, student) {
             term: term._id,
             major: student.major,
             semester: student.currentSemester,
-            requireComplete: true,
+            requireComplete: !(schedule.bachelorProject && schedule.courses.length === 0),
             requirePublished: true,
             errorStatus: 409
         }

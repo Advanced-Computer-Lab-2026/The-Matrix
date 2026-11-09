@@ -22,6 +22,7 @@ import { Calendar, Students, StudentDetail, Schedule, Preferences, useStudentSch
 import { Courses, Offerings, Terms, Templates } from "./management.jsx";
 import { MandatoryRemovalRequests } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
+import { SwapCenter } from "./swaps.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -51,6 +52,7 @@ const navigation = {
     ["home", "Overview", "◈"],
     ["schedule", "My schedule", "▦"],
     ["alternatives", "Eligible groups", "▤"],
+    ["swaps", "Schedule swaps", "⇄"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -496,6 +498,12 @@ export default function App() {
     ) : (
       <MissingStudent resource={studentsResource} />
     );
+  else if (page === "swaps")
+    content = own ? (
+      <SwapCenter student={own} ctx={ctx} />
+    ) : (
+      <MissingStudent resource={studentsResource} />
+    );
   else if (page === "preferences")
     content = own ? (
       <Preferences student={own} ctx={ctx} />
@@ -854,7 +862,27 @@ function Notifications({ ctx }) {
   }, [resource.data]);
   return (
     <>
-      <PageTitle title="Notifications" />
+      <PageTitle
+        title="Notifications"
+        description={items.some((n) => !n.isRead) ? `${items.filter((n) => !n.isRead).length} unread` : undefined}
+        action={
+          items.some((n) => !n.isRead) ? (
+            <button
+              onClick={async () => {
+                try {
+                  if (ctx.demo) ctx.demo.db.notifications.forEach((n) => { n.isRead = true; });
+                  else await ctx.api("/notifications/read-all", { method: "PUT" });
+                  setItems(items.map((n) => ({ ...n, isRead: true })));
+                } catch (e) {
+                  ctx.notify(e.message);
+                }
+              }}
+            >
+              Mark all as read
+            </button>
+          ) : null
+        }
+      />
       <ErrorBox error={resource.error} retry={resource.reload} />
       {resource.loading ? (
         <Loading />
@@ -862,7 +890,7 @@ function Notifications({ ctx }) {
         <Panel title="Your inbox">
           {!items.length && <Empty>No notifications yet.</Empty>}
           {items.map((n) => (
-            <div className="notification" key={n._id}>
+            <div className={n.isRead ? "notification" : "notification unread"} key={n._id}>
               <div>
                 <b>{n.title}</b>
                 <p>{n.message}</p>

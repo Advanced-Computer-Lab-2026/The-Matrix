@@ -47,7 +47,40 @@ const markAsRead = async (req, res) => {
     }
 };
 
+// @desc    Run the advising-deadline reminders and swap expiry now (Requirement 121).
+//          The same job also runs automatically every hour.
+// @route   POST /api/notifications/reminders/run
+// @access  Coordinator / Administrator
+const runReminders = async (req, res) => {
+    try {
+        const { runAdvisingDeadlineReminders, expireSwapsForActiveTerms } = require('../services/scheduledJobs');
+        // force=true sends today's reminder even outside the 7/3/1-day windows (once per day).
+        const reminders = await runAdvisingDeadlineReminders({ force: req.body?.force === true });
+        const expiredSwaps = await expireSwapsForActiveTerms();
+        res.status(200).json({ message: 'Reminder job completed', ...reminders, expiredSwaps });
+    } catch (error) {
+        res.status(500).json({ message: 'Reminder job failed', error: error.message });
+    }
+};
+
+// @desc    Mark all of the logged in user's notifications as read
+// @route   PUT /api/notifications/read-all
+// @access  Private
+const markAllAsRead = async (req, res) => {
+    try {
+        const result = await Notification.updateMany(
+            { recipient: req.user._id, isRead: false },
+            { $set: { isRead: true, readAt: new Date() } }
+        );
+        res.status(200).json({ updated: result.modifiedCount });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+};
+
 module.exports = {
     getNotifications,
-    markAsRead
+    markAsRead,
+    markAllAsRead,
+    runReminders
 };

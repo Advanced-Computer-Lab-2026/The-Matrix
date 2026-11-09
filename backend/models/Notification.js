@@ -44,11 +44,24 @@ const notificationSchema = new mongoose.Schema(
         readAt: {
             type: Date,
             default: null
+        },
+
+        // Optional key that stops the same event being delivered twice
+        // (used by reminders and status-change notifications).
+        dedupeKey: {
+            type: String,
+            default: null
         }
     },
     {
         timestamps: true
     }
+);
+
+notificationSchema.index({ recipient: 1, createdAt: -1 });
+notificationSchema.index(
+    { dedupeKey: 1 },
+    { unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } }
 );
 
 module.exports = mongoose.model(

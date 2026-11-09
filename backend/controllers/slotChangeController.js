@@ -5,6 +5,7 @@ const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
 const SlotChangeRequest = require("../models/SlotChangeRequest");
 const { assertBeforeDeadline } = require("../services/termDeadlines");
+const { TYPES, notifyStudents, notifyAssignedAdvisor } = require("../services/notify");
 
 const STAFF_ROLES = ["advisor", "coordinator", "administrator"];
 
@@ -54,6 +55,15 @@ async function createSlotChangeRequest(req, res) {
                 preferenceNote: typeof preferenceNote === "string" ? preferenceNote.trim() : ""
             }], { session });
         });
+        // Requirement 119: tell the assigned Advisor (after the request is saved).
+        await notifyAssignedAdvisor(request.student, {
+            type: TYPES.SLOT_CHANGE_SUBMITTED,
+            title: "New slot-change request",
+            message: `Student ${req.params.studentId} requested a change to one ${componentType} slot.`,
+            relatedEntityType: "SlotChangeRequest",
+            relatedEntityId: request._id,
+            dedupeKey: `slot-change-submitted:${request._id}`
+        });
         return res.status(201).json({ message: "Slot-change request created successfully", request });
     } catch (error) {
         return res.status(error.status || 500).json({ message: error.status ? error.message : "Failed to create slot-change request" });
@@ -96,6 +106,16 @@ async function updateSlotChangeRequest(req, res) {
         request.decidedBy = req.user._id;
         request.decidedAt = new Date();
         await request.save();
+
+        // Requirement 117: tell the student about the decision.
+        await notifyStudents([request.student], {
+            type: TYPES.SLOT_CHANGE_DECIDED,
+            title: `Slot-change request ${status.toLowerCase()}`,
+            message: `Your slot-change request was ${status.toLowerCase()}.${request.responseNote ? ` Note: ${request.responseNote}` : ""}`,
+            relatedEntityType: "SlotChangeRequest",
+            relatedEntityId: request._id,
+            dedupeKey: `slot-change-decided:${request._id}`
+        });
 
         return res.status(200).json({
             message: `Slot-change request ${status.toLowerCase()} successfully`,

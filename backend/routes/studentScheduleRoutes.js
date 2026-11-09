@@ -16,6 +16,9 @@ const {
 } = require("../controllers/advisingScheduleWorkflowController");
 const {
     createSwapRequest,
+    listOpenSwapRequests,
+    completeSwapRequest,
+    listMySwapRequests,
     withdrawSwapRequest
 } = require("../controllers/swapController");
 
@@ -84,13 +87,36 @@ router.post(
     confirmAdvisingSchedule
 );
 
-// Normal-student whole-schedule swap workflow.
+// Normal-student whole-schedule swap workflow (Requirements 35-39).
+// Requirement 38 - My submitted or completed swap requests
+router.get(
+    "/:studentId/swaps",
+    checkScheduleAccess(),
+    listMySwapRequests
+);
+
+// Requirement 35 - Submit a swap request
 router.post(
     "/:studentId/swaps",
     checkScheduleAccess(),
     createSwapRequest
 );
 
+// Requirement 36 - Open requests I am eligible to complete
+router.get(
+    "/:studentId/swaps/open",
+    checkScheduleAccess(),
+    listOpenSwapRequests
+);
+
+// Requirement 37 - Complete an open request
+router.post(
+    "/:studentId/swaps/:swapId/complete",
+    checkScheduleAccess(),
+    completeSwapRequest
+);
+
+// Requirement 39 - Withdraw my open request
 router.delete(
     "/:studentId/swaps/:swapId",
     checkScheduleAccess(),

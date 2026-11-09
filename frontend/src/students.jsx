@@ -24,6 +24,7 @@ import { saveBlob } from "./api.js";
 import { AdvisingDraft } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
 import { SlotChangeRequests } from "./slotChanges.jsx";
+import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 export const DAYS = [
   "Saturday",
   "Sunday",
@@ -369,6 +370,9 @@ export function StudentDetail({ student, ctx, onBack }) {
     ...(student.studentType === "advising" && ["advisor", "coordinator"].includes(ctx.role)
       ? ["preferences", "mandatory", "draft", "extra-hours", "slot-changes", "history"]
       : []),
+    ...(student.studentType === "advising" && ["coordinator", "administrator"].includes(ctx.role)
+      ? ["schedule-activity"]
+      : []),
   ];
   return (
     <>
@@ -389,7 +393,7 @@ export function StudentDetail({ student, ctx, onBack }) {
             className={tab === t ? "active" : ""}
             onClick={() => setTab(t)}
           >
-            {pretty(t)}
+            {t === "schedule-activity" ? "Schedule activity" : pretty(t)}
           </button>
         ))}
       </div>
@@ -576,6 +580,7 @@ export function StudentDetail({ student, ctx, onBack }) {
       {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} />}
       {tab === "slot-changes" && <SlotChangeRequests student={current} ctx={ctx} onScheduleUpdated={details.reload} />}
       {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
+      {tab === "schedule-activity" && <ScheduleActivityHistory student={current} ctx={ctx} />}
       {confirm && (
         <Confirm
           title="Change account access?"

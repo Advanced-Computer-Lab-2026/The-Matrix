@@ -23,6 +23,8 @@ import { Courses, Offerings, Terms, Templates } from "./management.jsx";
 import { MandatoryRemovalRequests } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
 import { SlotChangeRequests } from "./slotChanges.jsx";
+import { GraduationPlans, MyGraduationPlan } from "./graduationPlans.jsx";
+import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -58,6 +60,7 @@ const navigation = {
   advising_student: [
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
+    ["graduation-plan", "Graduation plan", "◎"],
     ["home", "Overview", "◈"],
     ["schedule", "My schedule", "▦"],
     ["preferences", "Preferences", "≡"],
@@ -69,6 +72,7 @@ const navigation = {
   advisor: [
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
+    ["graduation-plans", "Graduation plans", "◎"],
     ["home", "Overview", "◈"],
     ["students", "Advising students", "♙"],
     ["profile", "My profile", "○"],
@@ -77,9 +81,11 @@ const navigation = {
   coordinator: [
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
+    ["graduation-plans", "Graduation plans", "◎"],
     ["home", "Overview", "◈"],
     ["students", "Students", "♙"],
     ["mandatory-removals", "Removal requests", "≡"],
+    ["schedule-activity", "Schedule activity", "↻"],
     ["advisors", "Advisors", "♧"],
     ["templates", "Schedule groups", "▦"],
     ["profile", "My profile", "○"],
@@ -88,6 +94,7 @@ const navigation = {
   administrator: [
     ["home", "Overview", "◈"],
     ["students", "Students", "♙"],
+    ["schedule-activity", "Schedule activity", "↻"],
     ["terms", "Academic terms", "◷"],
     ["courses", "Course catalogue", "▤"],
     ["offerings", "Course offerings", "▦"],
@@ -496,6 +503,26 @@ export default function App() {
       ) : (
         <SlotChangeRequests ctx={ctx} />
       );
+  else if (page === "graduation-plans") content = (
+    <>
+      <PageTitle title="Graduation plans" description={role === "coordinator"
+        ? "Review submitted graduation plans, then accept or reject them with a response note."
+        : "Track the graduation plans you submitted and the coordinator's decisions."} />
+      <GraduationPlans ctx={ctx} />
+    </>
+  );
+  else if (page === "graduation-plan") content = (
+    <>
+      <PageTitle title="My graduation plan" description="Your remaining courses by term, as accepted by the coordinator." />
+      <MyGraduationPlan ctx={ctx} />
+    </>
+  );
+  else if (page === "schedule-activity") content = (
+    <>
+      <PageTitle title="Schedule activity history" description="Every advising schedule processing and reopening action, recorded automatically." />
+      <ScheduleActivityHistory ctx={ctx} />
+    </>
+  );
   else if (page === "courses") content = <Courses ctx={ctx} />;
   else if (page === "offerings") content = <Offerings ctx={ctx} />;
   else if (page === "terms") content = <Terms ctx={ctx} />;

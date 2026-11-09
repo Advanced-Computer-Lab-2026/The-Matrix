@@ -90,6 +90,9 @@ async function updateGraduationPlan(req, res) {
         if (!mongoose.isValidObjectId(req.params.id)) fail(400, "Invalid graduation plan ID");
         const plan = await GraduationPlan.findById(req.params.id);
         if (!plan) fail(404, "Graduation plan not found");
+        // Drafts are private to their creator; submitted and accepted plans are read-only.
+        if (String(plan.advisor) !== String(req.user._id)) fail(404, "Graduation plan not found");
+        if (plan.status !== "Draft") fail(409, "Only draft graduation plans can be updated");
 
         const plannedTerms = req.body?.plannedTerms ?? plan.plannedTerms;
         await validatePlannedTerms(plannedTerms);

@@ -22,6 +22,7 @@ import { Calendar, Students, StudentDetail, Schedule, Preferences, useStudentSch
 import { Courses, Offerings, Terms, Templates } from "./management.jsx";
 import { MandatoryRemovalRequests } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
+import { SlotChangeRequests } from "./slotChanges.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -56,6 +57,7 @@ const navigation = {
   ],
   advising_student: [
     ["extra-hours", "Extra-hours requests", "+"],
+    ["slot-changes", "Slot-change requests", "⇄"],
     ["home", "Overview", "◈"],
     ["schedule", "My schedule", "▦"],
     ["preferences", "Preferences", "≡"],
@@ -66,6 +68,7 @@ const navigation = {
   ],
   advisor: [
     ["extra-hours", "Extra-hours requests", "+"],
+    ["slot-changes", "Slot-change requests", "⇄"],
     ["home", "Overview", "◈"],
     ["students", "Advising students", "♙"],
     ["profile", "My profile", "○"],
@@ -73,6 +76,7 @@ const navigation = {
   ],
   coordinator: [
     ["extra-hours", "Extra-hours requests", "+"],
+    ["slot-changes", "Slot-change requests", "⇄"],
     ["home", "Overview", "◈"],
     ["students", "Students", "♙"],
     ["mandatory-removals", "Removal requests", "≡"],
@@ -481,6 +485,17 @@ export default function App() {
     </>
   );
   else if (page === "extra-hours") content = <ExtraHoursRequests ctx={ctx} />;
+  else if (page === "slot-changes")
+    content =
+      role === "advising_student" ? (
+        own ? (
+          <SlotChangeRequests ctx={ctx} student={own} />
+        ) : (
+          <MissingStudent resource={studentsResource} />
+        )
+      ) : (
+        <SlotChangeRequests ctx={ctx} />
+      );
   else if (page === "courses") content = <Courses ctx={ctx} />;
   else if (page === "offerings") content = <Offerings ctx={ctx} />;
   else if (page === "terms") content = <Terms ctx={ctx} />;

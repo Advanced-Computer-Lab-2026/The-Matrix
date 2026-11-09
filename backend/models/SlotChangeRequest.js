@@ -77,6 +77,11 @@ const slotChangeRequestSchema = new mongoose.Schema(
         decidedAt: {
             type: Date,
             default: null
+        },
+
+        withdrawnAt: {
+            type: Date,
+            default: null
         }
     },
     {

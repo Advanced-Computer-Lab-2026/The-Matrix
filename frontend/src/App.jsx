@@ -121,6 +121,7 @@ function Login({ onLogin, onPreview }) {
       <section className="login-form">
         <div className="login-inner">
           <div className="login-identity">
+            <img className="login-logo" src="/favicon.svg" alt="GUC logo" width="72" height="76" />
             <span>German University in Cairo</span>
           </div>
           <h1>{reset ? "Reset your password" : "Welcome back"}</h1>
@@ -304,6 +305,34 @@ const portalSections = {
   history: [["completed-courses", "Completed courses"], ["current-courses", "Current courses"], ["remaining-courses", "Remaining courses"], ["transcript", "Transcript"]],
 };
 
+const portalGroups = [
+  ["scheduling", "Scheduling", ["schedule", "alternatives", "swaps", "preferences", "templates", "schedule-activity"]],
+  ["academics", "Academics", ["history", "graduation-plan", "graduation-plans", "terms", "courses", "offerings"]],
+  ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals"]],
+  ["people", "People", ["students", "advisors"]],
+  ["account", "Account", ["profile", "wallet", "notifications"]],
+];
+
+function portalMenus(currentNav) {
+  const menus = currentNav.filter(([key]) => key === "home")
+    .map(([key, label]) => ({ key, label, pages: [key] }));
+  for (const [key, label, pages] of portalGroups) {
+    const links = currentNav.filter(([page]) => pages.includes(page));
+    if (!links.length) continue;
+    // A single destination stays directly accessible.
+    if (links.length === 1 && !portalSections[links[0][0]]) {
+      menus.push({ key: links[0][0], label: links[0][1], pages: [links[0][0]] });
+      continue;
+    }
+    menus.push({ key, label, pages: links.map(([page]) => page), sections: links.flatMap(([page, title]) =>
+      portalSections[page]
+        ? portalSections[page].map(([section, label]) => ({ page, section, label }))
+        : [{ page, label: title }]
+    ) });
+  }
+  return menus;
+}
+
 function PortalNavigation({ currentNav, page, selected, go }) {
   const navRef = useRef(null);
   const [open, setOpen] = useState(null);
@@ -315,7 +344,7 @@ function PortalNavigation({ currentNav, page, selected, go }) {
       if (!active) return;
       const bounds = nav.getBoundingClientRect();
       const tab = active.getBoundingClientRect();
-      nav.style.setProperty("--indicator-x", tab.left - bounds.left - nav.clientLeft + "px");
+      nav.style.setProperty("--indicator-x", tab.left - bounds.left - nav.clientLeft + nav.scrollLeft + "px");
       nav.style.setProperty("--indicator-y", tab.top - bounds.top - nav.clientTop + "px");
       nav.style.setProperty("--indicator-width", active.offsetWidth + "px");
       nav.style.setProperty("--indicator-height", active.offsetHeight + "px");
@@ -326,11 +355,30 @@ function PortalNavigation({ currentNav, page, selected, go }) {
     for (const button of nav.querySelectorAll("button")) resize.observe(button);
     return () => resize.disconnect();
   }, [currentNav, page, selected]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const nav = navRef.current;
+    const place = () => {
+      const trigger = nav.querySelector('[aria-expanded="true"]');
+      const menu = nav.querySelector('.portal-subnav');
+      if (!trigger || !menu) return;
+      const bounds = trigger.getBoundingClientRect();
+      nav.style.setProperty('--submenu-top', bounds.bottom + 'px');
+      nav.style.setProperty('--submenu-left', Math.max(8, Math.min(bounds.left, window.innerWidth - menu.offsetWidth - 8)) + 'px');
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
   return (
         <nav ref={navRef} className="top-navigation" aria-label="Main navigation">
           <span className="top-navigation-indicator" aria-hidden="true" />
-          {currentNav.map(([key, label]) => {
-            const sections = portalSections[key];
+          {portalMenus(currentNav).map(({key, label, pages, sections}) => {
+            const active = pages.includes(page) && !selected;
             const expanded = open === key && Boolean(sections);
             return (
               <div key={key} className="portal-nav-item"
@@ -346,9 +394,9 @@ function PortalNavigation({ currentNav, page, selected, go }) {
                   }
                 }}>
                 <ListItemButton component="button" type="button"
-                  className={key === "profile" || key === "notifications" ? "portal-utility" : undefined}
-                  selected={page === key && !selected}
-                  aria-current={page === key && !selected ? "page" : undefined}
+                  className={key === "account" ? "portal-utility" : undefined}
+                  selected={active}
+                  aria-current={active ? "page" : undefined}
                   aria-expanded={sections ? expanded : undefined}
                   aria-controls={expanded ? "portal-sections-" + key : undefined}
                   onKeyDown={event => {
@@ -358,16 +406,18 @@ function PortalNavigation({ currentNav, page, selected, go }) {
                     }
                   }}
                   onClick={() => {
-                    go(key);
-                    if (sections) setOpen(key);
+                    if (sections) setOpen(open === key ? null : key);
+                    else { setOpen(null); go(key); }
                   }}>
                   {label}{sections && <span className="portal-nav-chevron" aria-hidden="true" />}
                 </ListItemButton>
                 {expanded && <div className="portal-subnav" id={"portal-sections-" + key}>
-                  {sections.map(([id, title]) => (
-                    <button type="button" key={id} onClick={() => {
+                  {sections.map(({page: destination, section, label: title}) => (
+                    <button type="button" key={destination + (section || "")}
+                      aria-current={page === destination && !selected ? "page" : undefined}
+                      onClick={() => {
                       setOpen(null);
-                      go(key, id);
+                      go(destination, section);
                     }}>{title}</button>
                   ))}
                 </div>}
@@ -410,7 +460,7 @@ export default function App() {
           students: [studentFromProfile(profile, user)],
         }));
       }
-      return api("/students", { signal });
+      return api("/students", { signal, timeoutMs: 60000 });
     },
     [api, user?.id, role, demo],
   );
@@ -587,10 +637,21 @@ export default function App() {
                   .join("")}
               </span>
               <div>
-                <b>{user.fullName}</b>
+                <button type="button" className="account-profile-link" onClick={() => go("profile")}
+                  aria-label={"Open profile for " + user.fullName}>
+                  <b>{user.fullName}</b>
+                </button>
                 <small>{pretty(role)}</small>
               </div>
             </div>
+            <button type="button" className="account-notifications" onClick={() => go("notifications")}
+              aria-label="Open notifications" title="Notifications">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                <path d="M10 21h4M12 2V1" />
+              </svg>
+            </button>
             <button
               className="text-button"
               onClick={async () => {

@@ -101,7 +101,7 @@ export function Students({
       filters.pendingRequestType
         ? ctx.api(
             `/students?pendingRequestType=${encodeURIComponent(filters.pendingRequestType)}`,
-            { signal },
+            { signal, timeoutMs: 60000 },
           )
         : Promise.resolve({ students: ctx.students }),
     [ctx.api, filters.pendingRequestType, ctx.students],
@@ -290,7 +290,7 @@ export function Students({
       </Drawer>
       {resource.loading || pendingResource.loading ? (
         <Loading />
-      ) : (
+      ) : resource.error || pendingResource.error ? null : (
         <Panel title={"Student directory · " + shown.length + (shown.length === 1 ? " student" : " students")}
           action={<Button variant="outlined" onClick={refresh}>Refresh</Button>}>
           <Table
@@ -300,9 +300,12 @@ export function Students({
                 label: "Student",
                 render: (s) => (
                   <div>
-                    <b>{s.user?.fullName || "Unnamed account"}</b>
+                    <button type="button" className="student-name-button" onClick={() => onSelect(s)}
+                      aria-label={"View student " + (s.user?.fullName || s.studentId)}>
+                      {s.studentId} - {s.user?.fullName || "Unnamed account"}
+                    </button>
                     <small>
-                      {s.studentId} · {s.user?.email}
+                      {s.user?.email}
                     </small>
                   </div>
                 ),
@@ -340,11 +343,6 @@ export function Students({
                 render: (s) => (
                   <Badge>{s.user?.enrollmentStatus || "Unknown"}</Badge>
                 ),
-              },
-              {
-                label: "Action",
-                render: (s) => <Button onClick={() => onSelect(s)}
-                  aria-label={"View student " + (s.user?.fullName || s.studentId)}>View student</Button>,
               },
             ]}
             empty="No students match these filters. Try clearing a filter or changing your search."
@@ -388,7 +386,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       : []),
     ...(student.studentType === "advising" && (ctx.role === "coordinator" ||
       (ctx.role === "advisor" && idOf(current.assignedAdvisor) === idOf(ctx.user)))
-      ? ["bachelor project", "draft", "extra-hours"] : []),
+      ? ["bachelor project"] : []),
   ];
   return (
     <>

@@ -51,18 +51,27 @@ export function AdvisingSummary({ student }) {
   const eligibility = student.bachelorProjectEligibility;
   const eligibilityStatus = eligibility?.status || (eligibility?.eligible === true ? "Eligible" :
     eligibility?.eligible === false ? "Not eligible" : "Cannot determine eligibility");
-  return <Panel title="Advising information">
-    <div className="detail-grid">
-      <div><small>Advising reason</small><b>{(student.advisingReasons || []).map(reason => reasonLabels[reason] || reason).join(", ") || "No advising reason recorded"}</b></div>
-      <div><small>Schedule status (automatic)</small><b>{student.workflowStatus}</b></div>
-      <>
-        <div><small>Standard credit-hour allowance</small><b>{allowance?.standard == null ? "Unavailable" : `${allowance.standard} hours`}</b></div>
-        <div><small>Calculated credit-hour allowance</small><b>{allowance?.allowed == null ? "Unavailable" : `${allowance.allowed} hours`}</b></div>
-        <div><small>Probation</small><b>{!allowance ? "Unavailable" : allowance.probation ? "Yes — 25% reduction, rounded up" : "No"}</b></div>
-        <div><small>Credit-hour increase</small><b>{!allowance ? "Unavailable" : allowance.increaseAllowed ? "Subject to extra-hours approval and settlement" : "Not permitted"}</b></div>
-      </>
-    </div>
-    {student.advisingTerm && <p>{student.advisingTerm.season} {student.advisingTerm.academicYear}</p>}
+  const remaining = eligibility?.remainingCourses || [];
+  const courseGroups = [...new Set(remaining.map(course => course.status))].map(status => ({
+    status,
+    label: status === "unknown" ? "Missing academic results" : status === "current" ? "Currently enrolled" : status.replaceAll("_", " "),
+    courses: remaining.filter(course => course.status === status),
+  }));
+  return <div className="advising-summary"><Panel title="Advising summary"
+    action={student.advisingTerm && <span className="advising-summary-term">{student.advisingTerm.season} {student.advisingTerm.academicYear}</span>}>
+    <dl className="advising-summary-facts">
+      <div><dt>Credit-hour allowance</dt><dd>{allowance?.allowed == null ? "Unavailable" : `${allowance.allowed} hours`}</dd></div>
+      <div><dt>Schedule status (automatic)</dt><dd><Badge>{student.workflowStatus}</Badge></dd></div>
+      <div><dt>Advising reason</dt><dd>{(student.advisingReasons || []).map(reason => reasonLabels[reason] || reason).join(", ") || "No advising reason recorded"}</dd></div>
+    </dl>
+    <details className="advising-summary-details">
+      <summary>Credit allowance details</summary>
+      <dl className="advising-summary-rules">
+        <div><dt>Standard allowance</dt><dd>{allowance?.standard == null ? "Unavailable" : `${allowance.standard} hours`}</dd></div>
+        <div><dt>Probation adjustment</dt><dd>{!allowance ? "Unavailable" : allowance.probation ? "25% reduction, rounded up" : "None"}</dd></div>
+        <div><dt>Credit-hour increase</dt><dd>{!allowance ? "Unavailable" : allowance.increaseAllowed ? "Subject to extra-hours approval and settlement" : "Not permitted"}</dd></div>
+      </dl>
+    </details>
     {allowance?.issue && <Notice>{allowance.issue}</Notice>}
     <div className="eligibility-overview">
       <div className="eligibility-overview-heading"><h3>Bachelor-project eligibility</h3><Badge>{eligibilityStatus}</Badge></div>

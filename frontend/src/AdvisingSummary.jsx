@@ -84,5 +84,5 @@ export function AdvisingSummary({ student }) {
       <BachelorEligibilityDetails eligibility={eligibility} />
     </>}
     </div>
-  </Panel>;
+  </Panel></div>;
 }

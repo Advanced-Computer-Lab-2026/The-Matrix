@@ -81,6 +81,29 @@ button.text-button {
 button.text-button:hover {
   text-decoration: underline;
 }
+button.student-name-button {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+button.student-name-button:hover {
+  text-decoration: underline;
+}
+button.student-name-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.student-name-button + small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
 button.icon-button {
   border: 0;
   font-size: 1.75rem;
@@ -1796,6 +1819,13 @@ footer span {
   border-radius: 50%;
   font: 400 1.45rem Georgia, serif;
 }
+.login-logo {
+  display: block;
+  width: 72px;
+  height: auto;
+  margin-bottom: 10px;
+  object-fit: contain;
+}
 .login-identity b { font: 400 1.35rem Georgia, serif; }
 .login-identity > span:last-child {
   color: var(--muted);
@@ -1822,7 +1852,7 @@ footer span {
 .portal-app .workspace { width: 100%; margin: 0; }
 .portal-header {
   display: grid;
-  grid-template-columns: minmax(190px, 1fr) auto minmax(190px, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 20px;
   padding: 12px clamp(18px, 3vw, 48px);
@@ -1833,8 +1863,16 @@ footer span {
 .portal-wordmark small { display: block; margin-top: 4px; color: #cad4e2; font-size: .7rem; }
 .top-navigation {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  max-width: 100%;
+  width: max-content;
+  justify-self: center;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: thin;
   gap: 3px;
   padding: 4px;
   border: 1px solid #53647b;
@@ -1855,10 +1893,19 @@ footer span {
 .top-navigation .MuiListItemButton-root:hover { background: #3a506c; }
 .top-navigation .MuiListItemButton-root.Mui-selected,
 .top-navigation .MuiListItemButton-root.Mui-selected:hover { background: #f1e7d4; color: #152641; }
-.portal-header .topbar-right { justify-self: end; }
+.portal-header .topbar-right { grid-column: 3; grid-row: 1; justify-self: end; }
+.portal-header .account { flex-shrink: 0; }
+.portal-header .account b, .portal-header .account small { white-space: nowrap; }
+.portal-nav-item { flex: 0 0 auto; }
 @media (max-width: 1350px) {
   .portal-header { grid-template-columns: 1fr auto; gap: 8px 16px; }
-  .top-navigation { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+  .portal-header .topbar-right { grid-column: 2; }
+  .portal-header .top-navigation { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 600px) {
+  .portal-header { grid-template-columns: minmax(0, 1fr); }
+  .portal-header .topbar-right { grid-column: 1; grid-row: 2; justify-self: stretch; justify-content: space-between; }
+  .portal-header .top-navigation { grid-row: 3; }
 }
 
 .top-navigation .MuiListItemButton-root {
@@ -1901,6 +1948,33 @@ footer span {
 .portal-header .topbar-right { gap: 12px; }
 .portal-header .account b { font-size: .8rem; font-weight: 650; }
 .portal-header .account small { font-size: .72rem; }
+.portal-header .account-profile-link {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.portal-header .account-profile-link:hover { text-decoration: underline; }
+.portal-header .account-notifications {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #edf0f5;
+}
+.portal-header .account-notifications:hover { background: #304663; }
+.portal-header .account-profile-link:focus-visible,
+.portal-header .account-notifications:focus-visible {
+  outline: 2px solid #f1e7d4;
+  outline-offset: 3px;
+}
 .portal-header .topbar-right > .text-button {
   border-left: 1px solid #53647b;
   padding-left: 12px;
@@ -1945,11 +2019,10 @@ footer span {
   transform: rotate(45deg);
 }
 .portal-subnav {
-  position: absolute;
+  position: fixed;
   z-index: 2;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
+  top: var(--submenu-top);
+  left: var(--submenu-left);
   min-width: 188px;
   padding: 7px;
   border: 1px solid #52647f;
@@ -2030,6 +2103,42 @@ footer span {
   .form-grid, .search-panel { grid-template-columns: minmax(0, 1fr); }
 }
 
+.advising-summary > .panel { padding: 20px 24px; }
+.advising-summary .panel-heading { margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
+.advising-summary .panel-heading h2 { font-size: 1.05rem; }
+.advising-summary-term { color: var(--muted); font-size: .8rem; }
+.advising-summary-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 0 0 12px;
+}
+.advising-summary dt { color: var(--muted); font-size: .78rem; }
+.advising-summary dd { margin: 6px 0 0; font-size: .9rem; font-weight: 600; }
+.advising-summary-facts > div:first-child dd { font-size: 1.3rem; color: var(--navy); }
+.advising-summary-details { border-top: 1px solid var(--border); }
+.advising-summary-details > summary {
+  padding: 12px 0;
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.advising-summary-details > summary span { margin-left: 12px; color: var(--muted); font-size: .78rem; font-weight: 400; }
+.advising-summary-rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; }
+.advising-summary-eligibility { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); font-size: .9rem; }
+.advising-summary-issues { padding-left: 20px; margin: 0 0 16px; font-size: .85rem; color: var(--muted); line-height: 1.6; }
+.advising-summary-missing { margin-bottom: 16px; font-size: .85rem; }
+.advising-summary-missing summary { cursor: pointer; margin-bottom: 8px; }
+.advising-summary-courses { margin-bottom: 16px; }
+.advising-summary-courses h3 { font-size: .8rem; text-transform: capitalize; margin: 0 0 8px; }
+.advising-summary-courses h3 span { color: var(--muted); margin-left: 4px; font-weight: 400; }
+.advising-summary-courses ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.advising-summary-courses li { background: var(--selection); color: var(--navy); border-radius: 5px; padding: 5px 8px; font-size: .75rem; }
+@media (max-width: 700px) {
+  .advising-summary-facts, .advising-summary-rules { grid-template-columns: 1fr; }
+  .advising-summary > .panel { padding: 18px; }
+}
+
 /* Advising draft: keep the primary work visible and explanations on demand. */
 .draft-workspace { display: grid; gap: 18px; min-width: 0; }
 .draft-workspace > .panel { margin: 0; padding: 24px; min-width: 0; }
@@ -2086,6 +2195,7 @@ footer span {
   .draft-save-bar > button { flex: 1; white-space: normal; }
   .draft-workspace > .panel { padding: 18px; }
   .draft-disclosure > summary span { display: block; margin: 5px 0 0 16px; }
+}
 /* Requirements 110-114: graduation plan terms */
 .graduation-term + .graduation-term {
   margin-top: 20px;

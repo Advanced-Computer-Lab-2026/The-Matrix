@@ -8,10 +8,10 @@ export const baseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(
 );
 export async function request(
   path,
-  { method = "GET", body, signal, binary = false } = {},
+  { method = "GET", body, signal, binary = false, timeoutMs = 20000 } = {},
 ) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
   try {

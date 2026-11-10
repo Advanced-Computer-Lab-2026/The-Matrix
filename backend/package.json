@@ -11,8 +11,8 @@
     "seed:activity": "node seed/scheduleActivity.js",
     "test": "node --test tests/*.test.js",
     "test:member4:db": "node tests/runMember4Database.cjs",
-    "test:member3:db": "node tests/runMember3Database.cjs"
-    "test:swaps:db": "node tests/runSwapsDatabase.cjs"
+    "test:member3:db": "node tests/runMember3Database.cjs",
+    "test:swaps:db": "node tests/runSwapsDatabase.cjs",
     "test:graduation:db": "node tests/runGraduationPlansDatabase.cjs",
     "test:activity:db": "node tests/runScheduleActivityDatabase.cjs"
   },

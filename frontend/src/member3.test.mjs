@@ -12,7 +12,21 @@ test("Member 3 staff views render with existing shared components", async t => {
   try {
     const { Offerings } = await server.ssrLoadModule("/src/management.jsx");
     const { OfferingTable } = await server.ssrLoadModule("/src/offeringUi.jsx");
-    const { AdvisingSummary } = await server.ssrLoadModule("/src/AdvisingSummary.jsx");
+    const { AdvisingSummary, BachelorEligibilityDetails } = await server.ssrLoadModule("/src/AdvisingSummary.jsx");
+    await t.test("Student details UI: eligibility results are collapsed, deduplicated and distinguish missing results from failures", () => {
+      const failed = { _id: "c1", code: "CHEMP102", name: "Chemistry", status: "failed" };
+      const current = { _id: "c2", code: "AS102", name: "English", status: "current" };
+      const missing = { _id: "c3", code: "RPW401", name: "Research Paper Writing", status: "unknown" };
+      const html = renderToStaticMarkup(React.createElement(BachelorEligibilityDetails, { eligibility: {
+        remainingCourses: [failed, current, missing], incompleteEnglish: [current, missing], missingRecords: [missing],
+        missingInformation: ["Academic results are missing for: RPW401.", "Academic-term information is missing from records for: RPW401."]
+      } }));
+      assert.match(html, /<details class="eligibility-disclosure">/); assert.match(html, /3 course results to review/);
+      for (const text of ["CHEMP102", "AS102", "RPW401", "Failed", "In progress", "Result missing", "does not mean the student failed", "missing their academic-term"]) assert.ok(html.includes(text), text);
+      assert.equal((html.match(/<strong>RPW401<\/strong>/g) || []).length, 1);
+      assert.doesNotMatch(html, /RPW401 \(unknown\)|Academic results are missing for: RPW401/);
+      assert.doesNotThrow(() => renderToStaticMarkup(React.createElement(BachelorEligibilityDetails, { eligibility: { remainingCourses: [{ code: "LEGACY" }] } })));
+    });
     const { StudentDetail } = await server.ssrLoadModule("/src/students.jsx");
     const { BachelorProject } = await server.ssrLoadModule("/src/BachelorProject.jsx");
     const { DraftPreferences, MandatoryDraftCourses, draftCreditBudget, eligibleDraftOfferings, draftAdditionIssue, EligibleCoursesInfo, DraftCreditHours, selectedDraftOfferings, restoredDraftSelections, DraftSaveHelp, MandatoryRemovalForm } = await server.ssrLoadModule("/src/advising.jsx");
@@ -36,7 +50,8 @@ test("Member 3 staff views render with existing shared components", async t => {
       }));
       for (const text of ["MAND101", "Mandatory one", "Coordinator must approve", "Reason category", "Explain the request", "pending request already exists", "Submit removal request"]) assert.ok(html.includes(text), text);
       assert.doesNotMatch(html, /Mandatory course<|<option value="m"/);
-      assert.match(html, /maxLength="5000"/); assert.match(html, /disabled=""[^>]*type="submit"/);
+      assert.match(html, /maxLength="5000"/);
+      assert.match(html, /<button\b(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>/);
     });
     await t.test("74: reopening restores partial selections exactly without confusing loading or another draft with empty work", () => {
       const data = { studentId: "99-00001", term: { _id: "winter" }, schedule: { courses: [
@@ -172,7 +187,7 @@ test("Member 3 staff views render with existing shared components", async t => {
         bachelorProjectEligibility: { eligible: true, failedCourseException: true, issues: [], remainingCourses: [{ code: "CSEN301", status: "failed" }] }
       } }));
       for (const text of ["Probation, Transfer", "Schedule status (automatic)", "Pending Approval", "30 hours", "23 hours",
-        "Not permitted", "Eligible", "one or two failed", "CSEN301 (failed)"]) assert.ok(html.includes(text), text);
+        "Not permitted", "Eligible", "one or two failed", "CSEN301", "Failed"]) assert.ok(html.includes(text), text);
     });
     await t.test("59: missing curriculum data is shown as cannot determine eligibility", () => {
       const html = renderToStaticMarkup(React.createElement(AdvisingSummary, { student: {

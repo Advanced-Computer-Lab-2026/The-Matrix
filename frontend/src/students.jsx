@@ -413,13 +413,6 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       </div>
       {tab === "details" && (
         <>
-          {student.studentType === "advising" && ["advisor", "coordinator", "administrator"].includes(ctx.role) && <>
-            <Select label="Advising academic term" value={advisingTerm} onChange={setAdvisingTerm}
-              empty="Current active term" disabled={terms.loading}
-              options={terms.terms.map(term => ({ value: term._id, label: `${term.season} ${term.academicYear}` }))} />
-            <ErrorBox error={terms.error} retry={terms.reload} />
-            {!details.loading && !details.error && <AdvisingSummary student={details.data?.student || current} />}
-          </>}
           <Panel title="Student details">
             <div className="detail-grid">
               {[
@@ -444,6 +437,15 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
               ))}
             </div>
           </Panel>
+          {student.studentType === "advising" && ["advisor", "coordinator", "administrator"].includes(ctx.role) && <>
+            <div className="advising-term-control">
+              <Select label="Advising academic term" value={advisingTerm} onChange={setAdvisingTerm}
+                empty="Current active term" disabled={terms.loading}
+                options={terms.terms.map(term => ({ value: term._id, label: `${term.season} ${term.academicYear}` }))} />
+            </div>
+            <ErrorBox error={terms.error} retry={terms.reload} />
+            {!details.loading && !details.error && <AdvisingSummary student={details.data?.student || current} />}
+          </>}
           {ctx.role === "administrator" && (
             <Panel title="Account access">
               <p>

@@ -8,6 +8,20 @@ const slotChangeRequestSchema = new mongoose.Schema(
             required: true
         },
 
+        // The student's assigned Advisor when the request was submitted.
+        // The controller saves and populates these two fields, so they must be in the schema.
+        advisor: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null
+        },
+
+        term: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "AcademicTerm",
+            default: null
+        },
+
         schedule: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Schedule",

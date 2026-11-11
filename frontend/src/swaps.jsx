@@ -236,6 +236,7 @@ function NewRequest({ base, student, ctx, revision, onDone }) {
   if (schedule.loading || groups.loading || mine.loading) return <Loading />;
   const options = groups.data?.alternativeGroups || [];
   const open = (mine.data?.swapRequests || []).find((r) => r.myRole === "requester" && r.status === "Open");
+  const currentGroup = mine.data?.myGroup || (student.studyGroup ? `G${student.studyGroup}` : null);
   const toggle = (id) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
   async function submit() {
@@ -261,8 +262,11 @@ function NewRequest({ base, student, ctx, revision, onDone }) {
           Withdraw it from "My requests" before submitting a new one.
         </Notice>
       )}
-      <Panel title={`Your current schedule${student.studyGroup ? ` · G${student.studyGroup}` : ""}`}>
-        <p className="muted">Filled in automatically from your processed schedule. It cannot be edited.</p>
+      <Panel title={`Your current schedule${currentGroup ? ` · ${currentGroup}` : ""}`}>
+        <p className="muted">
+          {currentGroup ? <>Current group: <b>{currentGroup}</b>. </> : null}
+          Filled in automatically from your processed schedule. It cannot be edited.
+        </p>
         <Calendar courses={schedule.data?.courses || []} />
       </Panel>
       <Panel title="Choose the groups you want">

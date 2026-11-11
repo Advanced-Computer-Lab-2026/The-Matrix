@@ -530,6 +530,12 @@ async function listMySwapRequests(req, res) {
             $or: [{ requester: student._id }, { completedWith: student._id }]
         }).sort({ submittedAt: -1 });
 
+        // The student's current group number, shown read-only on the request form (Requirement 35).
+        const mySchedule = await processedSchedule(student, term);
+        const myGroup = mySchedule?.standardGroup
+            ? (await ScheduleTemplate.findById(mySchedule.standardGroup).select("studyGroup").lean())?.studyGroup || null
+            : null;
+
         const groupIds = [...new Set(requests.flatMap(r =>
             [r.currentGroup, r.completedIntoGroup, ...r.desiredGroups].filter(Boolean).map(idOf)))];
         const groups = await templatePopulation(ScheduleTemplate.find({ _id: { $in: groupIds } }));
@@ -562,6 +568,7 @@ async function listMySwapRequests(req, res) {
 
         return res.status(200).json({
             message: "Swap requests retrieved successfully",
+            myGroup,
             swapDeadline: term.swapDeadline,
             swapRequests
         });

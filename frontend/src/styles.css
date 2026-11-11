@@ -2406,6 +2406,56 @@ footer span {
 .draft-sidebar-details .panel { padding: 12px 0; border: 0; background: transparent; margin: 0; }
 .draft-sidebar-details .panel-heading { display: none; }
 .draft-sidebar-details p { line-height: 1.5; }
+
+#schedule-validation { padding: 24px; margin-top: 24px; }
+#schedule-validation .panel-heading { margin-bottom: 18px; flex-wrap: wrap; }
+#schedule-validation .panel-heading h2 { font-size: 1.1rem; }
+.validation-refresh { font-size: .8rem; }
+.validation-result {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 8px;
+  background: var(--mui-palette-success-light);
+  color: var(--mui-palette-success-main);
+}
+.validation-result.has-issues {
+  background: var(--mui-palette-error-light);
+  color: var(--mui-palette-error-main);
+}
+.validation-result > svg { width: 28px; height: 28px; flex-shrink: 0; }
+.validation-result-copy { flex: 1; min-width: 0; }
+.validation-result strong { display: block; font-size: .95rem; }
+.validation-result p { margin: 4px 0 0; font-size: .85rem; line-height: 1.5; }
+.validation-result ul { margin: 8px 0 0; padding-left: 20px; font-size: .875rem; line-height: 1.6; }
+.validation-credits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 20px 0; }
+.validation-credits > div { padding: 0 24px; border-right: 1px solid var(--border); }
+.validation-credits > div:first-child { padding-left: 0; }
+.validation-credits > div:last-child { border-right: 0; }
+.validation-credits dt { color: var(--muted); font-size: .8rem; margin-bottom: 6px; }
+.validation-credits dd { margin: 0; font-size: 1.65rem; font-weight: 700; line-height: 1.3; color: var(--navy); }
+.validation-credits dd span { font-size: .8rem; color: var(--muted); font-weight: 500; }
+.validation-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.validation-actions p { margin: 0; font-size: .85rem; line-height: 1.5; color: var(--muted); }
+.validation-actions button { flex-shrink: 0; }
+.validation-workflow { border-top: 1px solid var(--border); padding-top: 18px; }
+.validation-workflow form { max-width: 680px; }
+@media (max-width: 600px) {
+  #schedule-validation { padding: 18px; }
+  .validation-result { flex-wrap: wrap; padding: 14px; gap: 10px; }
+  .validation-result-copy { flex-basis: calc(100% - 38px); }
+  .validation-credits > div { padding-inline: 12px; }
+  .validation-credits dd { font-size: 1.4rem; }
+  .validation-actions { align-items: stretch; flex-direction: column; }
+}
 @media (max-width: 1100px) {
   .draft-editor-header { gap: 12px; padding-inline: 12px; }
   .draft-editor-body { grid-template-columns: minmax(0, 1fr) 260px; }

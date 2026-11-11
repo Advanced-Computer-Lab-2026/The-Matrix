@@ -749,18 +749,33 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
   const [saving, setSaving] = useState(false);
   const [transitionError, setTransitionError] = useState(null);
   return (
-    <Panel title="Schedule validation">
-      <button onClick={resource.reload} disabled={resource.loading}>Refresh validation</button>
+    <Panel id="schedule-validation" title="Schedule validation" action={
+      <button className="validation-refresh" onClick={resource.reload} disabled={resource.loading || saving}>
+        {resource.loading ? "Checking…" : "Refresh validation"}
+      </button>
+    }>
       <ErrorBox error={resource.error || transitionError} retry={resource.reload} />
       {resource.loading ? <Loading /> : resource.data && <>
-        <p>Selected: {resource.data.selectedCreditHours} CH · Allowed: {resource.data.allowedCreditHours} CH · Active approved extra hours: {resource.data.approvedExtraCreditHours} CH</p>
-        {resource.data.valid ? <Notice kind="success">No blocking validation issues found.</Notice> :
-          <Notice kind="error">
-            <strong>{resource.data.issues.length} blocking issue{resource.data.issues.length === 1 ? "" : "s"} to resolve</strong>
-            <ul>{resource.data.issues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul>
-          </Notice>}
-        {resource.data.status === "Draft" && <>
-          <button disabled={saving || !resource.data.valid} onClick={async () => {
+        <div className={`validation-result ${resource.data.valid ? "is-valid" : "has-issues"}`} role="status">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            {resource.data.valid ? <path d="m7.5 12 3 3 6-6" /> : <path d="M12 7v6m0 3v1" />}
+          </svg>
+          <div className="validation-result-copy">
+            <strong>{resource.data.valid ? "All checks passed" : `${resource.data.issues.length} blocking issue${resource.data.issues.length === 1 ? "" : "s"} to resolve`}</strong>
+            {resource.data.valid ? <p>No blocking validation issues found.</p> :
+              <ul>{resource.data.issues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul>}
+          </div>
+          <Badge>{resource.data.status}</Badge>
+        </div>
+        <dl className="validation-credits">
+          <div><dt>Selected credits</dt><dd>{resource.data.selectedCreditHours} <span>CH</span></dd></div>
+          <div><dt>Allowed credits</dt><dd>{resource.data.allowedCreditHours} <span>CH</span></dd></div>
+          <div><dt>Approved extra hours</dt><dd>{resource.data.approvedExtraCreditHours} <span>CH</span></dd></div>
+        </dl>
+        {resource.data.status === "Draft" && <div className="validation-actions">
+          <p>{resource.data.valid ? "The schedule can be shared with the student for review." : "Resolve all blocking issues to enable student review."}</p>
+          <button className="primary" disabled={saving || !resource.data.valid} onClick={async () => {
             setSaving(true); setTransitionError(null);
             try {
               await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/status`, {
@@ -770,15 +785,14 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
             } catch (error) { setTransitionError(error); resource.reload(); }
             finally { setSaving(false); }
           }}>{saving ? "Checking schedule…" : "Mark ready for student review"}</button>
-          {!resource.data.valid && <p>Resolve all blocking issues to enable student review.</p>}
-        </>}
-        {["Ready for Student Review", "Ready to Process"].includes(resource.data.status) && <>
+        </div>}
+        {["Ready for Student Review", "Ready to Process"].includes(resource.data.status) && <div className="validation-workflow">
           <Notice>The student can view this completed schedule. Processing finalizes it and closes pre-processing slot-change requests.</Notice>
           {resource.data.processingIssues?.length > 0 && <Notice kind="error">
             <strong>Resolve before processing</strong>
             <ul>{resource.data.processingIssues.map(issue => <li key={issue.code}>{issue.message}</li>)}</ul>
           </Notice>}
-          <button disabled={saving || !resource.data.canProcess} onClick={async () => {
+          <button className="primary" disabled={saving || !resource.data.canProcess} onClick={async () => {
             setSaving(true); setTransitionError(null);
             try {
               await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/status`, {
@@ -788,8 +802,8 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
             } catch (error) { setTransitionError(error); resource.reload(); }
             finally { setSaving(false); }
           }}>{saving ? "Processing…" : "Process schedule"}</button>
-        </>}
-        {resource.data.status === "Processed" && <>
+        </div>}
+        {resource.data.status === "Processed" && <div className="validation-workflow">
           <Notice kind="success">This schedule is finalized. The student can view and download it.</Notice>
           <form onSubmit={async event => {
             event.preventDefault();
@@ -812,7 +826,7 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
               {saving ? "Reopening…" : "Reopen schedule"}
             </button>
           </form>
-        </>}
+        </div>}
       </>}
     </Panel>
   );
@@ -947,28 +961,6 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
           </button>
         </Notice>
       )}
-      {!alternatives && !ctx.demo && student.studentType === "advising" &&
-        ["advisor", "coordinator"].includes(ctx.role) && (
-          <ScheduleValidation student={student} ctx={ctx} revision={validationRevision}
-            onReopened={() => {
-              setAssignmentMessage("Schedule reopened as a draft. It is hidden from the student until ready for review again.");
-              setValidationRevision(value => value + 1);
-              resource.reload();
-              onUpdated?.();
-            }}
-            onProcessed={() => {
-              setAssignmentMessage("Schedule processed successfully. The student can now download the final schedule.");
-              setValidationRevision(value => value + 1);
-              resource.reload();
-              onUpdated?.();
-            }}
-            onReady={() => {
-              setAssignmentMessage("Schedule marked Ready for Student Review. The student can now view it.");
-              setValidationRevision(value => value + 1);
-              resource.reload();
-              onUpdated?.();
-            }} />
-        )}
       <ErrorBox error={resource.error || error} retry={resource.reload} />
       {resource.loading ? (
         <Loading />
@@ -1009,6 +1001,28 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
           )}
           {!alternatives && data.bachelorProject && <Notice>Bachelor project · {data.bachelorProject.season}</Notice>}
           <Calendar courses={courses} />
+          {!alternatives && !ctx.demo && student.studentType === "advising" &&
+            ["advisor", "coordinator"].includes(ctx.role) && (
+              <ScheduleValidation student={student} ctx={ctx} revision={validationRevision}
+                onReopened={() => {
+                  setAssignmentMessage("Schedule reopened as a draft. It is hidden from the student until ready for review again.");
+                  setValidationRevision(value => value + 1);
+                  resource.reload();
+                  onUpdated?.();
+                }}
+                onProcessed={() => {
+                  setAssignmentMessage("Schedule processed successfully. The student can now download the final schedule.");
+                  setValidationRevision(value => value + 1);
+                  resource.reload();
+                  onUpdated?.();
+                }}
+                onReady={() => {
+                  setAssignmentMessage("Schedule marked Ready for Student Review. The student can now view it.");
+                  setValidationRevision(value => value + 1);
+                  resource.reload();
+                  onUpdated?.();
+                }} />
+            )}
           <Panel title="Registered courses">
             <Table
               rows={courses}

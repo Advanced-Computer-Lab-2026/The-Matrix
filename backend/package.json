@@ -14,7 +14,8 @@
     "test:member3:db": "node tests/runMember3Database.cjs",
     "test:swaps:db": "node tests/runSwapsDatabase.cjs",
     "test:graduation:db": "node tests/runGraduationPlansDatabase.cjs",
-    "test:activity:db": "node tests/runScheduleActivityDatabase.cjs"
+    "test:activity:db": "node tests/runScheduleActivityDatabase.cjs",
+    "test:payments:db": "node tests/runPaymentsDatabase.cjs"
   },
   "keywords": [],
   "author": "",

@@ -87,6 +87,11 @@ async function notifyRoles(roles, payload) {
     }
 }
 
+/** Notify every active coordinator (Requirement 120). */
+async function notifyCoordinators(payload) {
+    return notifyRoles(["coordinator"], payload);
+}
+
 /** Notify the advisor currently assigned to a student, if any (Requirement 119). */
 async function notifyAssignedAdvisor(student, payload) {
     try {
@@ -129,7 +134,13 @@ const TYPES = Object.freeze({
     SLOT_CHANGE_SUBMITTED: "slot_change_submitted",
     SLOT_CHANGE_WITHDRAWN: "slot_change_withdrawn",
     // Advisors and coordinators
-    ADVISING_DEADLINE_REMINDER: "advising_deadline_reminder"
+    ADVISING_DEADLINE_REMINDER: "advising_deadline_reminder",
+    // Coordinators (Requirement 120)
+    GRADUATION_PLAN_SUBMITTED: "graduation_plan_submitted",
+    EXIT_EXAM_REQUESTED: "exit_exam_requested",
+    MANDATORY_REMOVAL_REQUESTED: "mandatory_removal_requested",
+    EXTRA_HOURS_REQUESTED: "extra_hours_requested",
+    FINANCIAL_REVERSAL_REQUESTED: "financial_reversal_requested"
 });
 
 module.exports = {
@@ -137,5 +148,6 @@ module.exports = {
     notifyUsers,
     notifyStudents,
     notifyRoles,
+    notifyCoordinators,
     notifyAssignedAdvisor
 };

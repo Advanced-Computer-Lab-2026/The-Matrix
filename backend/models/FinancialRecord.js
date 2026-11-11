@@ -116,14 +116,69 @@ const financialRecordSchema = new mongoose.Schema(
             default: null
         },
 
-        reversalHistory: [reversalHistorySchema]
+        reversalHistory: [reversalHistorySchema],
+
+        // Requirements 91 and 93: third-party gateway attempt details.
+        // Card numbers, CVVs and gateway passwords are never received or stored;
+        // the student enters payment details on the gateway's own page.
+        gatewayProvider: {
+            type: String,
+            enum: ["stripe", "sandbox"],
+            default: null
+        },
+
+        gatewaySessionId: {
+            type: String,
+            default: null
+        },
+
+        // Hosted checkout page, so an interrupted attempt can be resumed.
+        gatewayCheckoutUrl: {
+            type: String,
+            default: null
+        },
+
+        // SHA-256 hash of the one-time token in the gateway return URL.
+        gatewayReturnTokenHash: {
+            type: String,
+            default: null,
+            select: false
+        },
+
+        attempt: {
+            type: Number,
+            default: 1,
+            min: 1
+        },
+
+        failureReason: {
+            type: String,
+            default: ""
+        },
+
+        failedAt: {
+            type: Date,
+            default: null
+        },
+
+        cancelledAt: {
+            type: Date,
+            default: null
+        }
     },
     {
         timestamps: true
     }
 );
 
+financialRecordSchema.index({ student: 1, createdAt: -1 });
+financialRecordSchema.index({ extraHoursRequest: 1, createdAt: -1 });
+financialRecordSchema.index(
+    { gatewaySessionId: 1 },
+    { unique: true, partialFilterExpression: { gatewaySessionId: { $type: "string" } } }
+);
+
 module.exports = mongoose.model(
     "FinancialRecord",
     financialRecordSchema
-);
+);

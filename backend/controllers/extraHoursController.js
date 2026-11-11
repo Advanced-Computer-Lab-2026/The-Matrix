@@ -9,6 +9,7 @@ const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const { assertCanAdvise } = require("../services/advisingAccess");
 const { prepareExtraHours } = require("../services/extraHoursPolicy");
 const { TYPES, notifyStudents } = require("../services/notify");
+const coordinatorAlerts = require("../services/coordinatorNotifications");
 const idOf = value => String(value?._id || value);
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 function validId(id, label = "request") { if (typeof id !== "string" || !mongoose.isValidObjectId(id)) fail(400, `Invalid ${label} ID`); }
@@ -86,6 +87,9 @@ async function createExtraHoursRequest(req, res) {
                 statusHistory: [history("Pending", req.user, "Submitted for coordinator review")] }], { session });
             return created;
         });
+        // Requirement 120: the coordinator must decide this request.
+        await coordinatorAlerts.extraHoursRequested({ _id: request._id, student: req.student, advisor: req.user,
+            requestedHours: request.requestedHours, totalCost: request.totalCost });
         return res.status(201).json({ message: "Extra-hours request submitted", request });
     } catch (error) { return handleError(res, error); }
 }
@@ -218,36 +222,4 @@ async function withdrawExtraHoursRequest(req, res) {
     } catch (error) { return handleError(res, error); }
 }
 
-async function chooseExtraHoursSettlement(req, res) {
-    try {
-        if (req.user?.role !== "advising_student") fail(403, "Only the advising student can choose settlement");
-        validId(req.params.requestId);
-        const option = req.body?.settlementOption;
-        if (!["Pay Now", "Next Installment"].includes(option)) fail(400, "Invalid settlement option");
-        const request = await transaction(async session => {
-            const original = await ExtraHoursRequest.findById(req.params.requestId).session(session);
-            if (!original) fail(404, "Extra-hours request not found");
-            const student = await lockStudent(original.student, session);
-            if (idOf(student.user) !== idOf(req.user)) fail(403, "You can only settle your own request");
-            if (original.requestStatus !== "Approved" || original.settlementStatus !== "Awaiting Payment Choice") fail(409, "The request is not awaiting a settlement choice");
-            if (original.settlementOption === option) return original;
-            const settlementStatus = option === "Next Installment" ? "Deferred to Next Installment" : "Awaiting Payment Choice";
-            return ExtraHoursRequest.findOneAndUpdate({ _id: original._id, requestStatus: "Approved", settlementStatus: "Awaiting Payment Choice" },
-                { $set: { settlementOption: option, settlementStatus }, $push: { statusHistory: history(settlementStatus, req.user, option) } },
-                { returnDocument: "after", runValidators: true, session });
-        });
-        // Requirement 117: deferred charge created (paid-now notifications belong to the payment flow).
-        if (request?.settlementStatus === "Deferred to Next Installment") {
-            await notifyStudents([request.student], {
-                type: TYPES.DEFERRED_CHARGE_CREATED,
-                title: "Charge added to your next installment",
-                message: `The extra-hours amount (${request.totalCost}) will be added to your next university installment.`,
-                relatedEntityType: "ExtraHoursRequest",
-                relatedEntityId: request._id,
-                dedupeKey: `deferred-charge:${request._id}`
-            });
-        }
-        return res.json({ message: "Settlement choice saved", request });
-    } catch (error) { return handleError(res, error); }
-}
-module.exports = { extraHoursContext, createExtraHoursRequest, listExtraHoursRequests, getExtraHoursRequest, decideExtraHoursRequest, withdrawExtraHoursRequest, chooseExtraHoursSettlement };
+module.exports = { extraHoursContext, createExtraHoursRequest, listExtraHoursRequests, getExtraHoursRequest, decideExtraHoursRequest, withdrawExtraHoursRequest };

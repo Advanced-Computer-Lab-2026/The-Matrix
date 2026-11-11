@@ -10,6 +10,7 @@ const { assertCanAdvise } = require("../services/advisingAccess");
 const { removalCases } = require("../services/mandatoryRemovalPolicy");
 const { idOf, loadDraftContext } = require("../services/advisingDraft");
 const { refreshDraftSeats } = require("../services/draftSeats");
+const coordinatorAlerts = require("../services/coordinatorNotifications");
 
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 function handleError(res, error) {
@@ -50,6 +51,8 @@ async function createMandatoryRemovalRequest(req, res) {
         if (!cases.includes(removalCase)) fail(409, "The selected removal case is not supported by the academic record. Restricted-pair deferral awaits policy clarification");
         const request = await MandatoryRemovalRequest.create({ student: student._id, course, term: term._id,
             advisor: req.user._id, reason, removalCase, status: "Pending" });
+        // Requirement 120: the coordinator must decide this request.
+        await coordinatorAlerts.mandatoryRemovalRequested({ _id: request._id, student, advisor: req.user, course });
         return res.status(201).json({ message: "Removal request submitted", request });
     } catch (error) { return handleError(res, error); }
 }

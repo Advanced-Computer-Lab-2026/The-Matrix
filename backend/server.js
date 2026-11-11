@@ -38,6 +38,12 @@ app.use("/api/workflow-requests", require("./routes/workflowRequestRoutes"));
 app.use("/api/course-offerings", courseOfferingRoutes);
 app.use("/api/profile", require("./routes/profileRoutes"));
 app.use("/api/wallet", require("./routes/walletRoutes"));
+// Requirements 90-94, 97: extra-hours settlement, receipts and payment history.
+app.use("/api/payments", require("./routes/paymentRoutes"));
+// Built-in sandbox payment gateway pages (used when no Stripe test key is set).
+app.use("/api/sandbox-gateway", require("./routes/sandboxGatewayRoutes"));
+// Requirement 116: Google Calendar connection and schedule synchronization.
+app.use("/api/calendar", require("./routes/calendarRoutes"));
 app.use( "/api/course-offerings", offeringManagementRoutes);
 
 app.use("/api/terms", termRoutes);

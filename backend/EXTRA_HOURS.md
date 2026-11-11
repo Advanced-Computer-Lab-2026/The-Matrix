@@ -6,7 +6,7 @@ The server rejects probation students using the application's shared allowance p
 
 Coordinators can list all requests, search by student ID and combine filters for requesting advisor, decision, settlement option and settlement status. Detail views include the student, advisor, term, course items, eligibility snapshot, cost, decision, response, settlement, dates and history. Students see their own requests; advisors see their own submitted requests. Only coordinators decide requests and must supply a response note. Approval rechecks the current academic records, draft, reservations and bill.
 
-Approval sets **Awaiting Payment Choice** and never adds courses or activates extra hours. The shared draft policy and review/confirmation/processing paths require a **Paid** or **Deferred to Next Installment** settlement before including an approved request in the usable allowance. The pre-existing settlement-choice API remains available and now records history; payment execution, gateway integration, cancellation and refund processing are separate workflows, outside these requirements.
+Approval sets **Awaiting Payment Choice** and never adds courses or activates extra hours. The shared draft policy and review/confirmation/processing paths require a **Paid** or **Deferred to Next Installment** settlement before including an approved request in the usable allowance. Settlement by the student (choice, wallet or gateway payment, deferral, retries, receipts and history) is documented in [PAYMENTS_AND_CALENDAR.md](PAYMENTS_AND_CALENDAR.md). Cancellation and refund processing are separate workflows, outside these requirements.
 
 Only the requesting advisor may withdraw a pending, unsettled request. Approved, rejected, withdrawn, paid or deferred requests cannot be withdrawn. Decisions and withdrawals use conditional updates inside transactions. All mutations serialize against the student's advising revision, also used by draft saves, to prevent approval/withdrawal and hour-reservation races.
 
@@ -22,7 +22,7 @@ All endpoints below are under `/api/workflow-requests` and require authenticatio
 | POST | `/extra-hours/:studentId` | Assigned advisor submission |
 | PATCH | `/extra-hours/request/:requestId` | Coordinator decision with `status` and `responseNote` |
 | PATCH | `/extra-hours/request/:requestId/withdraw` | Requesting advisor withdrawal |
-| PATCH | `/extra-hours/request/:requestId/settlement` | Existing owner-only settlement choice |
+| PATCH | `/extra-hours/request/:requestId/settlement` | Owner-only settlement choice (Req 90; see PAYMENTS_AND_CALENDAR.md) |
 
 Student selectors accept university IDs or MongoDB IDs. Submission body:
 

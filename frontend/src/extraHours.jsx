@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
+import { SettlementPanel } from "./payments.jsx";
 
 const root = "/workflow-requests/extra-hours";
 const egp = value => new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" }).format(value || 0);
@@ -24,14 +25,17 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
   const list = useResource(signal => ctx.demo ? Promise.resolve({ requests: [], total: 0, requesters: [] }) : ctx.api(`${root}?${query}`, { signal }), [ctx.api, ctx.demo, query]);
   const detail = useResource(signal => selected && !ctx.demo ? ctx.api(`${root}/request/${selected}`, { signal }) : Promise.resolve(null), [ctx.api, ctx.demo, selected]);
   const request = detail.data?.request?._id === selected ? detail.data.request : null;
+  // Keep the settlement panel mounted while the details reload (Requirements 90-94).
+  const [lastRequest, setLastRequest] = useState(null);
+  useEffect(() => { if (request) setLastRequest(request); }, [request]);
+  const settleTarget = ctx.role === "advising_student" && lastRequest?._id === selected && lastRequest.requestStatus === "Approved" ? lastRequest : null;
   const change = (key, value) => { setFilters(current => ({ ...current, [key]: value })); setPage(1); };
   useEffect(() => { setNote(""); setConfirmed(false); setError(null); }, [selected]);
   async function act(action, body = {}) {
     setBusy(true); setError(null);
     try {
-      await ctx.api(`${root}/request/${selected}${action === "withdraw" ? "/withdraw" : action === "settlement" ? "/settlement" : ""}`, { method: "PATCH", body });
-      list.reload(); detail.reload(); ctx.reloadStudents(); ctx.notify(action === "withdraw" ? "Request withdrawn." :
-        action === "settlement" ? "Installment deferral confirmed." : `Request ${body.status.toLowerCase()}.`);
+      await ctx.api(`${root}/request/${selected}${action === "withdraw" ? "/withdraw" : ""}`, { method: "PATCH", body });
+      list.reload(); detail.reload(); ctx.reloadStudents(); ctx.notify(action === "withdraw" ? "Request withdrawn." : `Request ${body.status.toLowerCase()}.`);
       setConfirmed(false); setNote("");
     } catch (e) { setError(e); } finally { setBusy(false); }
   }
@@ -79,11 +83,8 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
         <p>Standard allowance: {request.eligibilityChecks?.standardAllowance} · Maximum allowed: {request.eligibilityChecks?.maximumAllowedHours} · Selected hours at eligibility check: {request.eligibilityChecks?.currentSelectedHours} · Eligible: {request.eligibilityChecks?.eligible ? "Yes" : "No"}</p>
         <p>Coordinator: {request.decidedBy?.fullName || "Pending decision"} · Decided: {date(request.decidedAt)}</p>
         {request.responseNote && <p>Response: {request.responseNote}</p>}
-        {request.requestStatus === "Approved" && request.settlementStatus === "Awaiting Payment Choice" && <Notice>The coordinator has approved this request. It is awaiting your payment choice. Approval alone does not activate the hours or add courses to your usable schedule.</Notice>}
-        {ctx.role === "advising_student" && request.eligibilityChecks?.bachelorProject && request.requestStatus === "Approved" && request.settlementStatus === "Awaiting Payment Choice" && <>
-          <p>Confirming deferral activates the approved companion-course hours and selects your next installment for settlement.</p>
-          <button disabled={busy} onClick={() => act("settlement", { settlementOption: "Next Installment" })}>Confirm deferral to next installment</button>
-        </>}
+        {request.requestStatus === "Approved" && request.settlementStatus === "Awaiting Payment Choice" && <Notice>The coordinator has approved this request. It is awaiting {ctx.role === "advising_student" ? "your" : "the student's"} payment choice. Approval alone does not activate the hours or add courses to the usable schedule.</Notice>}
+        {ctx.role === "advising_student" && request.requestStatus === "Approved" && <p><a href="#settlement">Go to settlement options ↓</a></p>}
         {ctx.role === "coordinator" && request.requestStatus === "Pending" && <>
           <Field label="Response note (required)"><textarea required maxLength={5000} value={note} onChange={e => setNote(e.target.value)} disabled={busy} /></Field>
           <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={busy} /> I confirm the eligibility rules, graduation proximity and itemized cost.</label>
@@ -97,6 +98,8 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
         ]} empty="No recorded history for this request." />
       </>}
     </Panel>
+    {settleTarget && <SettlementPanel key={settleTarget._id} ctx={ctx} requestId={settleTarget._id}
+      onChanged={() => { list.reload(); detail.reload(); ctx.reloadStudents(); }} />}
     </DetailScreen>}
   </>;
 }

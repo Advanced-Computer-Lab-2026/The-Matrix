@@ -1,0 +1,523 @@
+// Settlement of coordinator-approved extra-hours requests by the advising student.
+//
+// Requirement 90  choose "Pay Now" or "Next Installment" (stays Awaiting Payment Choice until confirmed)
+// Requirement 91  pay now from the wallet or through a sandbox third-party gateway
+// Requirement 92  confirm deferral to the next university installment
+// Requirement 93  retry a failed or cancelled gateway payment
+// Requirement 94  view / download a paid receipt or a deferred-payment confirmation
+// Requirement 97  view the extra-hours payment and deferred-charge history
+//
+// Approved hours and courses become usable only when the request's settlement
+// status is "Paid" or "Deferred to Next Installment" (enforced by the shared
+// advising draft policy), so they are activated exactly when payment succeeds
+// or the deferral is confirmed.
+
+const crypto = require("node:crypto");
+const mongoose = require("mongoose");
+const Student = require("../models/Student");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const FinancialRecord = require("../models/FinancialRecord");
+const WalletTransaction = require("../models/WalletTransaction");
+const AcademicTerm = require("../models/AcademicTerm");
+const policy = require("../services/settlementPolicy");
+const gateways = require("../services/paymentGateway");
+const { TYPES, notifyStudents } = require("../services/notify");
+const coordinatorAlerts = require("../services/coordinatorNotifications");
+const { writeSettlementPdf } = require("../utils/settlementPdf");
+
+const idOf = value => String(value?._id || value);
+function fail(status, message) { throw Object.assign(new Error(message), { status }); }
+function validId(id, label = "request") {
+    if (typeof id !== "string" || !mongoose.isValidObjectId(id)) fail(400, `Invalid ${label} ID`);
+}
+function handleError(res, error) {
+    if (!error.status) console.error("Extra-hours settlement error:", error);
+    return res.status(error.status || 500).json({ message: error.status ? error.message : "The settlement could not be completed. Please try again." });
+}
+function studentOnly(user) {
+    if (user?.role !== "advising_student") fail(403, "Only the advising student can settle extra-hours requests");
+}
+const sha256 = value => crypto.createHash("sha256").update(String(value)).digest("hex");
+const egp = value => `EGP ${Number(value || 0).toLocaleString("en-US")}`;
+
+async function transaction(work) {
+    const session = await mongoose.startSession();
+    try {
+        let result;
+        await session.withTransaction(async () => { result = await work(session); },
+            { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });
+        return result;
+    } finally { await session.endSession(); }
+}
+
+// Serializes every settlement write for one student (same revision lock as drafts and approvals).
+async function lockStudent(studentId, session) {
+    const student = await Student.findOneAndUpdate({ _id: studentId }, { $inc: { advisingRevision: 1 } },
+        { returnDocument: "after", session });
+    if (!student) fail(404, "Student not found");
+    return student;
+}
+
+function assertOwner(user, student) {
+    if (!student || idOf(student.user) !== idOf(user)) fail(403, "You can only settle your own extra-hours requests");
+    if (student.studentType !== "advising") fail(403, "Extra-hours settlement is only available to advising students");
+}
+
+async function ownStudent(user) {
+    const student = await Student.findOne({ user: user._id });
+    if (!student) fail(404, "Student record not found");
+    assertOwner(user, student);
+    return student;
+}
+
+function history(status, user, note) {
+    return { status, changedBy: user?._id || user || null, note, changedAt: new Date() };
+}
+
+function publicBaseUrl(req) {
+    const configured = (process.env.PUBLIC_API_URL || "").trim().replace(/\/$/, "");
+    return configured || `${req.protocol}://${req.get("host")}`;
+}
+
+function populateRequest(query) {
+    return query.populate("term", "season academicYear").populate("courses.course", "code name creditHours");
+}
+
+async function currentWalletBalance(student, session = null) {
+    const latest = await WalletTransaction.findOne({ student: student._id }).sort({ createdAt: -1, _id: -1 }).session(session).lean();
+    return policy.walletBalance(student, latest);
+}
+
+// ---------- Gateway attempt resolution ----------
+
+const STATUS_FOR_STATE = { paid: "Paid", failed: "Failed", expired: "Failed", cancelled: "Cancelled" };
+
+/** Applies a final gateway outcome to a pending attempt exactly once. */
+async function applyOutcome(recordId, outcome) {
+    const status = STATUS_FOR_STATE[outcome.state];
+    if (!status) return { changed: false };
+    const result = await transaction(async session => {
+        const pending = await FinancialRecord.findOne({ _id: recordId, status: "Pending" }).session(session);
+        if (!pending) return { changed: false };
+        const student = await lockStudent(pending.student, session);
+        const now = new Date();
+        const reason = outcome.failureReason || (status === "Cancelled" ? "Payment was cancelled before completion" : "The payment did not go through");
+        const set = status === "Paid"
+            ? { status, paidAt: now, transactionReference: outcome.paymentReference || policy.reference("GW", now), failureReason: "" }
+            : status === "Failed" ? { status, failedAt: now, failureReason: reason } : { status, cancelledAt: now, failureReason: reason };
+        const record = await FinancialRecord.findOneAndUpdate({ _id: recordId, status: "Pending" }, { $set: set },
+            { returnDocument: "after", runValidators: true, session });
+        if (!record) return { changed: false };
+        const note = status === "Paid"
+            ? `Paid through the payment gateway · ${record.transactionReference}`
+            : `Gateway payment attempt ${record.attempt} ${status.toLowerCase()}: ${reason}`;
+        const filter = status === "Paid"
+            ? { _id: record.extraHoursRequest, requestStatus: "Approved", settlementStatus: { $nin: ["Paid", "Deferred to Next Installment", "Refunded"] } }
+            : { _id: record.extraHoursRequest, requestStatus: "Approved", settlementStatus: "Awaiting Payment Choice" };
+        const request = await ExtraHoursRequest.findOneAndUpdate(filter,
+            { $set: { settlementStatus: status, settlementOption: "Pay Now" }, $push: { statusHistory: history(status, student.user, note) } },
+            { returnDocument: "after", runValidators: true, session });
+        return { changed: true, record, request, student };
+    });
+    if (!result.changed) return result;
+    const { record, request } = result;
+    if (record.status === "Paid" && !request) {
+        // Money was collected for a request that can no longer use it; a coordinator must refund it.
+        await coordinatorAlerts.financialReversalRequested(record, { reason: "A gateway payment completed after the request was already settled" });
+    }
+    await notifyStudents([record.student], record.status === "Paid" ? {
+        type: TYPES.PAYMENT_COMPLETED,
+        title: "Extra-hours payment received",
+        message: `Your payment of ${egp(record.amount)} was received (reference ${record.transactionReference}). Your approved extra hours are now active.`,
+        relatedEntityType: "FinancialRecord", relatedEntityId: record._id, dedupeKey: `payment-completed:${record._id}`
+    } : {
+        type: TYPES.PAYMENT_FAILED,
+        title: record.status === "Cancelled" ? "Extra-hours payment cancelled" : "Extra-hours payment failed",
+        message: `Your gateway payment of ${egp(record.amount)} was ${record.status.toLowerCase()}. You can retry it from Extra-hours requests.`,
+        relatedEntityType: "FinancialRecord", relatedEntityId: record._id, dedupeKey: `payment-failed:${record._id}`
+    });
+    return result;
+}
+
+/**
+ * Brings a pending gateway attempt up to date with the gateway.
+ * cancel=true also closes an open checkout (the student cancelled or switched method).
+ */
+async function syncAttempt(record, { cancel = false } = {}) {
+    if (!record || record.settlementOption !== "gateway" || record.status !== "Pending") return { changed: false };
+    if (!record.gatewaySessionId) {
+        // The checkout page was never created; nothing can have been charged.
+        const stale = Date.now() - new Date(record.createdAt || 0).getTime() > 2 * 60 * 1000;
+        if (!cancel && !stale) return { changed: false };
+        return applyOutcome(record._id, { state: "failed", failureReason: "The payment page could not be opened" });
+    }
+    const gateway = gateways.gatewayFor(record.gatewayProvider);
+    let outcome = cancel ? await gateway.expireCheckout(record.gatewaySessionId) : await gateway.retrieveCheckout(record.gatewaySessionId);
+    if (cancel && outcome.state === "expired") outcome = { state: "cancelled", failureReason: "Payment was cancelled before completion" };
+    if (outcome.state === "open") return { changed: false };
+    return applyOutcome(record._id, outcome);
+}
+
+async function syncRequestAttempts(requestId, options) {
+    const pending = await FinancialRecord.find({ extraHoursRequest: requestId, settlementOption: "gateway", status: "Pending" });
+    for (const record of pending) await syncAttempt(record, options);
+}
+
+async function loadOwnedRequest(user, requestId) {
+    validId(requestId);
+    const request = await ExtraHoursRequest.findById(requestId).select("student").lean();
+    if (!request) fail(404, "Extra-hours request not found");
+    const student = await Student.findById(request.student);
+    assertOwner(user, student);
+    return { request, student };
+}
+
+async function settlementView(requestId, student) {
+    const [request, records] = await Promise.all([
+        populateRequest(ExtraHoursRequest.findById(requestId)).populate("decidedBy", "fullName email").lean(),
+        FinancialRecord.find({ extraHoursRequest: requestId }).sort({ createdAt: -1, _id: -1 }).lean()
+    ]);
+    const actions = policy.settlementActions(request, records);
+    let provider = null;
+    try { provider = gateways.configuredProvider(); } catch { provider = null; }
+    return {
+        request,
+        records: records.map(record => ({
+            ...policy.historyEntry(record, null),
+            gatewayCheckoutUrl: record.status === "Pending" ? record.gatewayCheckoutUrl : null
+        })),
+        actions: { ...actions, pendingAttempt: actions.pendingAttempt ? String(actions.pendingAttempt._id) : null },
+        walletBalance: await currentWalletBalance(student),
+        gatewayProvider: provider,
+        nextInstallment: policy.nextInstallment(request?.term)
+    };
+}
+
+// ---------- Endpoints ----------
+
+// GET /api/payments/extra-hours/:requestId
+async function getSettlement(req, res) {
+    try {
+        studentOnly(req.user);
+        const { student } = await loadOwnedRequest(req.user, req.params.requestId);
+        await syncRequestAttempts(req.params.requestId);
+        return res.json(await settlementView(req.params.requestId, student));
+    } catch (error) { return handleError(res, error); }
+}
+
+// Requirement 90. PATCH /api/payments/extra-hours/:requestId/choice  { settlementOption }
+// (also served at the original PATCH /api/workflow-requests/extra-hours/request/:requestId/settlement)
+async function chooseExtraHoursSettlement(req, res) {
+    try {
+        studentOnly(req.user);
+        const option = req.body?.settlementOption;
+        if (!["Pay Now", "Next Installment"].includes(option)) fail(400, "Choose Pay Now or Next Installment");
+        const { student } = await loadOwnedRequest(req.user, req.params.requestId);
+        await syncRequestAttempts(req.params.requestId);
+        await transaction(async session => {
+            const request = await ExtraHoursRequest.findById(req.params.requestId).session(session);
+            if (!request) fail(404, "Extra-hours request not found");
+            assertOwner(req.user, await lockStudent(request.student, session));
+            const records = await FinancialRecord.find({ extraHoursRequest: request._id }).session(session).lean();
+            policy.assertAction(policy.settlementActions(request, records), "canChoose", "This request is not awaiting a settlement choice");
+            if (request.settlementOption === option && request.settlementStatus === "Awaiting Payment Choice") return request;
+            const updated = await ExtraHoursRequest.findOneAndUpdate(
+                { _id: request._id, requestStatus: "Approved", settlementStatus: request.settlementStatus },
+                { $set: { settlementOption: option, settlementStatus: "Awaiting Payment Choice" },
+                    $push: { statusHistory: history("Awaiting Payment Choice", req.user,
+                        option === "Pay Now" ? "Student chose to pay now" : "Student chose to add the amount to the next installment (not yet confirmed)") } },
+                { returnDocument: "after", runValidators: true, session });
+            if (!updated) fail(409, "The request has already changed. Refresh and try again.");
+            return updated;
+        });
+        const view = await settlementView(req.params.requestId, student);
+        return res.json({ message: option === "Pay Now"
+            ? "Pay now selected. Choose your wallet or the payment gateway."
+            : "Next installment selected. Confirm to add the amount to your next installment.", ...view });
+    } catch (error) { return handleError(res, error); }
+}
+
+// Requirement 91. POST /api/payments/extra-hours/:requestId/wallet
+async function payWithWallet(req, res) {
+    try {
+        studentOnly(req.user);
+        await loadOwnedRequest(req.user, req.params.requestId);
+        await syncRequestAttempts(req.params.requestId, { cancel: true });
+        const result = await transaction(async session => {
+            const request = await ExtraHoursRequest.findById(req.params.requestId).session(session);
+            if (!request) fail(404, "Extra-hours request not found");
+            const student = await lockStudent(request.student, session);
+            assertOwner(req.user, student);
+            const records = await FinancialRecord.find({ extraHoursRequest: request._id }).session(session).lean();
+            policy.assertAction(policy.settlementActions(request, records), "canPayNow", "Choose Pay Now before paying");
+            const amount = policy.money(request.totalCost);
+            const balance = await currentWalletBalance(student, session);
+            if (balance < amount) fail(409, `Insufficient wallet balance: ${egp(balance)} available, ${egp(amount)} required. Use the payment gateway or add the amount to your next installment.`);
+            const now = new Date();
+            const balanceAfter = policy.money(balance - amount);
+            const [record] = await FinancialRecord.create([{ student: student._id, extraHoursRequest: request._id, amount,
+                settlementOption: "wallet", status: "Paid", transactionReference: policy.reference("WAL", now), paidAt: now }], { session });
+            await WalletTransaction.create([{ student: student._id, type: "debit", reason: "payment", amount,
+                relatedExtraHoursRequest: request._id, relatedFinancialRecord: record._id, balanceAfter }], { session });
+            await Student.updateOne({ _id: student._id }, { $set: { walletBalance: balanceAfter } }, { session });
+            const updated = await ExtraHoursRequest.findOneAndUpdate(
+                { _id: request._id, requestStatus: "Approved", settlementStatus: request.settlementStatus },
+                { $set: { settlementStatus: "Paid", settlementOption: "Pay Now" },
+                    $push: { statusHistory: history("Paid", req.user, `Paid from wallet · ${record.transactionReference}`) } },
+                { returnDocument: "after", runValidators: true, session });
+            if (!updated) fail(409, "The request has already changed. Refresh and try again.");
+            return { record, balanceAfter };
+        });
+        await notifyStudents([result.record.student], {
+            type: TYPES.PAYMENT_COMPLETED,
+            title: "Extra-hours payment received",
+            message: `${egp(result.record.amount)} was paid from your wallet (reference ${result.record.transactionReference}). Your approved extra hours are now active.`,
+            relatedEntityType: "FinancialRecord", relatedEntityId: result.record._id, dedupeKey: `payment-completed:${result.record._id}`
+        });
+        return res.status(201).json({ message: "Payment completed from your wallet. Your approved extra hours are now active.",
+            record: policy.historyEntry(result.record, null), walletBalance: result.balanceAfter });
+    } catch (error) { return handleError(res, error); }
+}
+
+async function startGateway(req, res, { retry }) {
+    try {
+        studentOnly(req.user);
+        await loadOwnedRequest(req.user, req.params.requestId);
+        await syncRequestAttempts(req.params.requestId);
+        const gateway = gateways.currentGateway();
+        const token = crypto.randomBytes(24).toString("hex");
+        const { record, request } = await transaction(async session => {
+            // No populate inside the transaction: MongoDB transactions do not allow parallel operations.
+            const request = await ExtraHoursRequest.findById(req.params.requestId).session(session);
+            if (!request) fail(404, "Extra-hours request not found");
+            const student = await lockStudent(request.student, session);
+            assertOwner(req.user, student);
+            const records = await FinancialRecord.find({ extraHoursRequest: request._id }).session(session).lean();
+            const actions = policy.settlementActions(request, records);
+            if (retry) policy.assertAction(actions, "canRetry", "Only a failed or cancelled gateway payment can be retried");
+            policy.assertAction(actions, "canPayNow", "Choose Pay Now before paying");
+            const attempt = records.filter(r => r.settlementOption === "gateway").length + 1;
+            const [record] = await FinancialRecord.create([{ student: student._id, extraHoursRequest: request._id,
+                amount: policy.money(request.totalCost), settlementOption: "gateway", status: "Pending",
+                gatewayProvider: gateway.name, attempt, gatewayReturnTokenHash: sha256(token) }], { session });
+            if (request.settlementStatus !== "Awaiting Payment Choice") {
+                const updated = await ExtraHoursRequest.findOneAndUpdate(
+                    { _id: request._id, requestStatus: "Approved", settlementStatus: request.settlementStatus },
+                    { $set: { settlementStatus: "Awaiting Payment Choice" },
+                        $push: { statusHistory: history("Awaiting Payment Choice", req.user, `Retrying gateway payment (attempt ${attempt})`) } },
+                    { returnDocument: "after", runValidators: true, session });
+                if (!updated) fail(409, "The request has already changed. Refresh and try again.");
+            }
+            return { record, request };
+        });
+        const term = await AcademicTerm.findById(request.term).select("season academicYear").lean();
+        const base = publicBaseUrl(req);
+        const returnUrl = `${base}/api/payments/gateway/return?record=${record._id}&token=${token}`;
+        let checkout;
+        try {
+            checkout = await gateway.createCheckout({
+                amount: record.amount,
+                description: `GUC extra credit hours · ${request.requestedHours} h · ${term?.season || ""} ${term?.academicYear || ""}`.trim(),
+                merchantReference: String(record._id),
+                successUrl: `${returnUrl}&outcome=success`,
+                cancelUrl: `${returnUrl}&outcome=cancel`,
+                baseUrl: base
+            });
+        } catch (error) {
+            await applyOutcome(record._id, { state: "failed", failureReason: "The payment page could not be opened" });
+            throw error.status ? error : Object.assign(new Error("The payment gateway could not be reached. Please try again."), { status: 502 });
+        }
+        await FinancialRecord.updateOne({ _id: record._id, status: "Pending" },
+            { $set: { gatewaySessionId: checkout.sessionId, gatewayCheckoutUrl: checkout.url } });
+        return res.status(201).json({
+            message: "Complete the payment on the gateway page. Your extra hours activate once the payment succeeds.",
+            recordId: record._id, checkoutUrl: checkout.url, provider: gateway.name, attempt: record.attempt
+        });
+    } catch (error) { return handleError(res, error); }
+}
+
+// Requirement 91. POST /api/payments/extra-hours/:requestId/gateway
+const startGatewayPayment = (req, res) => startGateway(req, res, { retry: false });
+// Requirement 93. POST /api/payments/extra-hours/:requestId/gateway/retry
+const retryGatewayPayment = (req, res) => startGateway(req, res, { retry: true });
+
+// Requirement 92. POST /api/payments/extra-hours/:requestId/defer  { confirm: true }
+async function confirmDeferral(req, res) {
+    try {
+        studentOnly(req.user);
+        if (req.body?.confirm !== true) fail(400, "Confirm that the amount will be added to your next installment");
+        await loadOwnedRequest(req.user, req.params.requestId);
+        await syncRequestAttempts(req.params.requestId, { cancel: true });
+        const record = await transaction(async session => {
+            const request = await ExtraHoursRequest.findById(req.params.requestId).session(session);
+            if (!request) fail(404, "Extra-hours request not found");
+            const student = await lockStudent(request.student, session);
+            assertOwner(req.user, student);
+            const records = await FinancialRecord.find({ extraHoursRequest: request._id }).session(session).lean();
+            policy.assertAction(policy.settlementActions(request, records), "canDefer", "Choose Next Installment before confirming");
+            const term = await AcademicTerm.findById(request.term).select("season academicYear").session(session).lean();
+            const now = new Date();
+            const [record] = await FinancialRecord.create([{ student: student._id, extraHoursRequest: request._id,
+                amount: policy.money(request.totalCost), settlementOption: "deferred", status: "Deferred",
+                deferredChargeReference: policy.reference("DEF", now), installment: policy.nextInstallment(term), confirmedAt: now }], { session });
+            const updated = await ExtraHoursRequest.findOneAndUpdate(
+                { _id: request._id, requestStatus: "Approved", settlementStatus: request.settlementStatus },
+                { $set: { settlementStatus: "Deferred to Next Installment", settlementOption: "Next Installment" },
+                    $push: { statusHistory: history("Deferred to Next Installment", req.user,
+                        `Added to ${record.installment} · ${record.deferredChargeReference}`) } },
+                { returnDocument: "after", runValidators: true, session });
+            if (!updated) fail(409, "The request has already changed. Refresh and try again.");
+            return record;
+        });
+        await notifyStudents([record.student], {
+            type: TYPES.DEFERRED_CHARGE_CREATED,
+            title: "Charge added to your next installment",
+            message: `${egp(record.amount)} will be added to your ${record.installment} (reference ${record.deferredChargeReference}). Your approved extra hours are now active.`,
+            relatedEntityType: "FinancialRecord", relatedEntityId: record._id, dedupeKey: `deferred-charge:${record._id}`
+        });
+        return res.status(201).json({ message: "Deferral confirmed. The amount will be added to your next installment and your approved extra hours are now active.",
+            record: policy.historyEntry(record, null) });
+    } catch (error) { return handleError(res, error); }
+}
+
+// Requirement 97. GET /api/payments/extra-hours/history?status=&settlementOption=
+async function listMyPayments(req, res) {
+    try {
+        studentOnly(req.user);
+        const student = await ownStudent(req.user);
+        const filter = { student: student._id };
+        const { status, settlementOption } = req.query || {};
+        if (status !== undefined) {
+            if (!["Pending", "Paid", "Deferred", "Failed", "Cancelled", "Refunded"].includes(status)) fail(400, "Invalid status filter");
+            filter.status = status;
+        }
+        if (settlementOption !== undefined) {
+            if (!["wallet", "gateway", "deferred"].includes(settlementOption)) fail(400, "Invalid settlement option filter");
+            filter.settlementOption = settlementOption;
+        }
+        const pending = await FinancialRecord.find({ student: student._id, settlementOption: "gateway", status: "Pending" });
+        for (const record of pending) await syncAttempt(record);
+        const records = await FinancialRecord.find(filter).sort({ createdAt: -1, _id: -1 }).limit(500)
+            .populate({ path: "extraHoursRequest", select: "term courses requestedHours requestStatus settlementStatus",
+                populate: [{ path: "term", select: "season academicYear" }, { path: "courses.course", select: "code name" }] })
+            .lean();
+        return res.json({ records: records.map(record => policy.historyEntry(record, record.extraHoursRequest)) });
+    } catch (error) { return handleError(res, error); }
+}
+
+async function ownedRecord(user, recordId, select = "") {
+    validId(recordId, "payment record");
+    const record = await FinancialRecord.findById(recordId).select(select);
+    if (!record) fail(404, "Payment record not found");
+    assertOwner(user, await Student.findById(record.student));
+    return record;
+}
+
+// POST /api/payments/records/:recordId/verify — check a gateway attempt with the gateway.
+async function verifyRecord(req, res) {
+    try {
+        studentOnly(req.user);
+        await syncAttempt(await ownedRecord(req.user, req.params.recordId));
+        const record = await FinancialRecord.findById(req.params.recordId).lean();
+        return res.json({ record: policy.historyEntry(record, null) });
+    } catch (error) { return handleError(res, error); }
+}
+
+// POST /api/payments/records/:recordId/cancel — abandon an unfinished gateway attempt.
+async function cancelRecord(req, res) {
+    try {
+        studentOnly(req.user);
+        const record = await ownedRecord(req.user, req.params.recordId);
+        if (record.settlementOption !== "gateway" || record.status !== "Pending") fail(409, "Only an unfinished gateway payment can be cancelled");
+        await syncAttempt(record, { cancel: true });
+        const latest = await FinancialRecord.findById(record._id).lean();
+        return res.json({ message: latest.status === "Paid" ? "This payment had already been completed." : "Payment attempt cancelled. You can retry it at any time.",
+            record: policy.historyEntry(latest, null) });
+    } catch (error) { return handleError(res, error); }
+}
+
+// Requirement 94. GET /api/payments/records/:recordId/document[?format=pdf]
+async function getRecordDocument(req, res) {
+    try {
+        studentOnly(req.user);
+        await ownedRecord(req.user, req.params.recordId);
+        const record = await FinancialRecord.findById(req.params.recordId).lean();
+        const [request, student] = await Promise.all([
+            populateRequest(ExtraHoursRequest.findById(record.extraHoursRequest)).lean(),
+            Student.findById(record.student).populate("user", "fullName email").lean()
+        ]);
+        const document = policy.buildDocument(record, request, student);
+        if (req.query?.format === "pdf") {
+            const name = document.type === "receipt" ? "payment-receipt" : "deferred-payment-confirmation";
+            res.setHeader("Content-Type", "application/pdf");
+            res.setHeader("Content-Disposition", `attachment; filename="${name}-${record._id}.pdf"`);
+            return writeSettlementPdf(document, res);
+        }
+        return res.json({ document });
+    } catch (error) {
+        if (res.headersSent) return res.end();
+        return handleError(res, error);
+    }
+}
+
+// ---------- Gateway return page (opened by the gateway in the payment window) ----------
+
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function resultPage(res, { title, message, status }) {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'");
+    return res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHtml(title)}</title><style>body{font-family:system-ui,sans-serif;background:#f5f6f8;margin:0;display:grid;place-items:center;min-height:100vh}
+main{background:#fff;border:1px solid #dde1e6;border-radius:12px;padding:32px;max-width:420px;text-align:center}h1{font-size:1.3rem;margin:0 0 12px}
+p{color:#444;line-height:1.5}button{margin-top:16px;padding:10px 18px;border-radius:8px;border:1px solid #1f3a68;background:#1f3a68;color:#fff;font-weight:600;cursor:pointer}</style></head>
+<body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><button type="button" onclick="window.close()">Close this window</button></main>
+<script>try{window.opener&&window.opener.postMessage({type:"matrix-payment",status:${JSON.stringify(status)}},"*")}catch(e){}setTimeout(function(){window.close()},2500)</script></body></html>`);
+}
+
+// GET /api/payments/gateway/return?record=&token=&outcome=success|cancel  (no session: the gateway redirects here)
+async function gatewayReturn(req, res) {
+    try {
+        const { record: recordId, token, outcome } = req.query || {};
+        if (typeof recordId !== "string" || !mongoose.isValidObjectId(recordId) || typeof token !== "string" || !/^[a-f0-9]{48}$/.test(token)) {
+            return resultPage(res.status(400), { title: "Invalid payment link", message: "Return to the portal to check your payment.", status: "unknown" });
+        }
+        const record = await FinancialRecord.findById(recordId).select("+gatewayReturnTokenHash");
+        const expected = Buffer.from(record?.gatewayReturnTokenHash || "", "hex");
+        const actual = Buffer.from(sha256(token), "hex");
+        if (!record || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+            return resultPage(res.status(404), { title: "Payment not found", message: "Return to the portal to check your payment.", status: "unknown" });
+        }
+        await syncAttempt(record, { cancel: outcome === "cancel" });
+        const latest = await FinancialRecord.findById(recordId).lean();
+        const pages = {
+            Paid: { title: "Payment successful", message: `Your payment of ${egp(latest.amount)} was received (reference ${latest.transactionReference}). Your approved extra hours are now active.` },
+            Failed: { title: "Payment failed", message: `${latest.failureReason || "The payment did not go through"}. No amount was charged. You can retry from the portal.` },
+            Cancelled: { title: "Payment cancelled", message: "No amount was charged. You can retry or choose another option from the portal." },
+            Pending: { title: "Payment being confirmed", message: "The gateway has not confirmed your payment yet. Return to the portal; the status updates automatically." }
+        };
+        return resultPage(res, { ...(pages[latest.status] || pages.Pending), status: latest.status });
+    } catch (error) {
+        console.error("Gateway return error:", error);
+        return resultPage(res.status(error.status || 500), { title: "Payment status unavailable", message: "Return to the portal to check your payment status.", status: "unknown" });
+    }
+}
+
+module.exports = {
+    getSettlement,
+    chooseExtraHoursSettlement,
+    payWithWallet,
+    startGatewayPayment,
+    retryGatewayPayment,
+    confirmDeferral,
+    listMyPayments,
+    verifyRecord,
+    cancelRecord,
+    getRecordDocument,
+    gatewayReturn,
+    // exported for tests
+    applyOutcome,
+    syncAttempt,
+    resultPage
+};

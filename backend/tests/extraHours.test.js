@@ -191,6 +191,7 @@ function harness(overrides = {}) {
             if (name.endsWith("extraHoursPolicy")) return { prepareExtraHours };
             if (name.endsWith("advisingDraft")) return require("../services/advisingDraft");
             if (name.endsWith("/notify")) return { TYPES: {}, notifyStudents: async () => { state.notified = (state.notified || 0) + 1; return 1; } };
+            if (name.endsWith("/coordinatorNotifications")) return { extraHoursRequested: async request => { state.coordinatorAlerts = [...(state.coordinatorAlerts || []), request]; return 1; } };
             throw new Error(`Unexpected import ${name}`);
         }
     });
@@ -291,11 +292,18 @@ test("87 and 96: conditional writes reject a conflicting decision or withdrawal"
         assert.equal(res.statusCode, 409); assert.equal(h.state.request.requestStatus, "Pending"); assert.equal(h.state.ended, true);
     }
 });
-test("95: settlement choices remain owner-only and append a status history entry", async () => {
-    const h = harness(); h.state.request.requestStatus = "Approved"; h.state.request.settlementStatus = "Awaiting Payment Choice";
-    assert.equal((await h.call("chooseExtraHoursSettlement", { user: { _id: ids.foreign, role: "advising_student" }, body: { settlementOption: "Next Installment" } })).statusCode, 403);
-    const res = await h.call("chooseExtraHoursSettlement", { user: { _id: ids.owner, role: "advising_student" }, body: { settlementOption: "Next Installment" } });
-    assert.equal(res.statusCode, 200); assert.equal(res.body.request.statusHistory[0].status, "Deferred to Next Installment");
+// The settlement choice (Requirement 90) moved to controllers/extraHoursPaymentController.js;
+// its owner-only and status-history behaviour is covered in tests/extraHoursPayments.test.js.
+test("120: a submitted extra-hours request notifies coordinators after it is saved", async () => {
+    const h = harness();
+    const res = await h.call("createExtraHoursRequest", { body: { courses: fixture().inputCourses } });
+    assert.equal(res.statusCode, 201);
+    assert.equal(h.state.coordinatorAlerts.length, 1);
+    assert.equal(h.state.coordinatorAlerts[0].requestedHours, 3);
+    assert.equal(h.state.coordinatorAlerts[0].totalCost, 2400);
+    const denied = harness();
+    await denied.call("createExtraHoursRequest", { user: coordinator, body: { courses: fixture().inputCourses } });
+    assert.equal(denied.state.coordinatorAlerts, undefined);
 });
 test("new request and populated history fields validate against the actual Mongoose schema", async () => {
     const f = fixture();

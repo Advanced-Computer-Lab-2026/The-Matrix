@@ -37,13 +37,12 @@ const formatScheduleCourses = (schedule) => {
 const buildWeeklyTimetable = (formattedCourses) => {
 
     const days = [
+        "Saturday",
         "Sunday",
         "Monday",
         "Tuesday",
         "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday"
+        "Thursday"
     ];
 
     const weeklyTimetable = [];

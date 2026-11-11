@@ -12,20 +12,18 @@ test("Member 3 staff views render with existing shared components", async t => {
   try {
     const { Offerings } = await server.ssrLoadModule("/src/management.jsx");
     const { OfferingTable } = await server.ssrLoadModule("/src/offeringUi.jsx");
-    const { AdvisingSummary, BachelorEligibilityDetails } = await server.ssrLoadModule("/src/AdvisingSummary.jsx");
-    await t.test("Student details UI: eligibility results are collapsed, deduplicated and distinguish missing results from failures", () => {
-      const failed = { _id: "c1", code: "CHEMP102", name: "Chemistry", status: "failed" };
-      const current = { _id: "c2", code: "AS102", name: "English", status: "current" };
-      const missing = { _id: "c3", code: "RPW401", name: "Research Paper Writing", status: "unknown" };
-      const html = renderToStaticMarkup(React.createElement(BachelorEligibilityDetails, { eligibility: {
-        remainingCourses: [failed, current, missing], incompleteEnglish: [current, missing], missingRecords: [missing],
-        missingInformation: ["Academic results are missing for: RPW401.", "Academic-term information is missing from records for: RPW401."]
-      } }));
-      assert.match(html, /<details class="eligibility-disclosure">/); assert.match(html, /3 course results to review/);
-      for (const text of ["CHEMP102", "AS102", "RPW401", "Failed", "In progress", "Result missing", "does not mean the student failed", "missing their academic-term"]) assert.ok(html.includes(text), text);
-      assert.equal((html.match(/<strong>RPW401<\/strong>/g) || []).length, 1);
-      assert.doesNotMatch(html, /RPW401 \(unknown\)|Academic results are missing for: RPW401/);
-      assert.doesNotThrow(() => renderToStaticMarkup(React.createElement(BachelorEligibilityDetails, { eligibility: { remainingCourses: [{ code: "LEGACY" }] } })));
+    const { AdvisingSummary } = await server.ssrLoadModule("/src/AdvisingSummary.jsx");
+    await t.test("Student details UI shows only the binary bachelor-project eligibility status", () => {
+      for (const eligible of [true, false, null]) {
+        const html = renderToStaticMarkup(React.createElement(AdvisingSummary, { student: {
+          allowance: { standard: 34, allowed: 26, probation: true }, bachelorProjectEligibility: {
+            eligible, status: eligible == null ? "Cannot determine eligibility" : undefined,
+            remainingCourses: [{ code: "CHEMP102", status: "failed" }], missingInformation: ["Academic results are missing."]
+          }
+        } }));
+        assert.match(html, eligible === true ? />Eligible</ : />Not eligible</);
+        assert.doesNotMatch(html, /Cannot determine eligibility|View eligibility details|CHEMP102|Academic results are missing|course results to review/);
+      }
     });
     const { StudentDetail } = await server.ssrLoadModule("/src/students.jsx");
     const { BachelorProject } = await server.ssrLoadModule("/src/BachelorProject.jsx");
@@ -180,26 +178,27 @@ test("Member 3 staff views render with existing shared components", async t => {
       const html = renderToStaticMarkup(React.createElement(OfferingTable, { rows, label: "Course offerings", columns: [{ label: "Course", key: "code" }] }));
       for (const row of rows) assert.ok(html.includes(row.code), row.code);
     });
-    await t.test("59: server-calculated allowance, reasons, automatic status and failed-course exception are shown", () => {
+    await t.test("59: server-calculated allowance, reasons, automatic status and eligibility are shown", () => {
       const html = renderToStaticMarkup(React.createElement(AdvisingSummary, { student: {
         advisingReasons: ["probation", "transfer"], workflowStatus: "Pending Approval",
         allowance: { standard: 30, allowed: 23, probation: true, increaseAllowed: false },
         bachelorProjectEligibility: { eligible: true, failedCourseException: true, issues: [], remainingCourses: [{ code: "CSEN301", status: "failed" }] }
       } }));
       for (const text of ["Probation, Transfer", "Schedule status (automatic)", "Pending Approval", "30 hours", "23 hours",
-        "Not permitted", "Eligible", "one or two failed", "CSEN301", "Failed"]) assert.ok(html.includes(text), text);
+        "Not permitted", "Eligible"]) assert.ok(html.includes(text), text);
+      assert.doesNotMatch(html, /one or two failed|CSEN301|View eligibility details/);
     });
-    await t.test("59: missing curriculum data is shown as cannot determine eligibility", () => {
+    await t.test("59: missing curriculum data does not mark the student eligible or show detailed results", () => {
       const html = renderToStaticMarkup(React.createElement(AdvisingSummary, { student: {
         workflowStatus: "Draft", allowance: { standard: 34, allowed: 34, probation: false, increaseAllowed: true },
         bachelorProjectEligibility: { eligible: null, status: "Cannot determine eligibility", missingInformation: ["English curriculum data is missing: RPW401."], issues: [], remainingCourses: [] }
       } }));
-      assert.match(html, /Cannot determine eligibility/); assert.match(html, /RPW401/); assert.match(html, /34 hours/);
-      assert.doesNotMatch(html, /Not eligible|available when student details are loaded/);
+      assert.match(html, /Not eligible/); assert.match(html, /34 hours/);
+      assert.doesNotMatch(html, /Cannot determine eligibility|RPW401|View eligibility details/);
     });
     await t.test("59: old API payloads show a concrete missing-field error without inventing calculations", () => {
       const html = renderToStaticMarkup(React.createElement(AdvisingSummary, { student: { workflowStatus: "Draft", gpa: 2.35, currentSemester: 3 } }));
-      assert.match(html, /API response is missing advising calculations/); assert.match(html, /Cannot determine eligibility/);
+      assert.match(html, /API response is missing advising calculations/); assert.match(html, /Not eligible/);
       assert.doesNotMatch(html, /34 hours|available when student details are loaded/);
     });
     await t.test("60: project tab is available to the assigned advisor and coordinator, with draft and approval navigation", () => {

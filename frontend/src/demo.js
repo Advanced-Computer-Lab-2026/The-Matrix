@@ -1,4 +1,5 @@
 import fixtures from "./fixtures.json";
+import { TEACHING_DAYS } from "./scheduleDays.js";
 const copy = (x) => structuredClone(x);
 const term = {
   _id: "0000000000000000000000f1",
@@ -70,15 +71,7 @@ export function createDemo() {
         (n, c) => n + c.creditHours,
         0,
       ),
-      weeklyTimetable: [
-        "Saturday",
-        "Sunday",
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-      ].map((day) => ({
+      weeklyTimetable: TEACHING_DAYS.map((day) => ({
         day,
         sessions: courses.flatMap((c) =>
           c.slots

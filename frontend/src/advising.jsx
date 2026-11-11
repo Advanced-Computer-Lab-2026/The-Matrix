@@ -1,5 +1,6 @@
-import { Autocomplete, Button, TextField } from "@mui/material";
-import React, { useEffect, useState } from "react";
+import { Button } from "@mui/material";
+import React, { useEffect, useRef, useState } from "react";
+import { DraftTimetable } from "./DraftTimetable.jsx";
 import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Modal, Notice, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
 
 const caseOptions = [
@@ -105,7 +106,7 @@ export function MandatoryDraftCourses({ courses, selected, onRequestRemoval, pen
 
 // The server owns academic eligibility. These helpers only apply draft editing rules.
 export function eligibleDraftOfferings(offerings, courses) {
-  return offerings.filter(o => o.eligibilityIssues.length === 0 && !courses.some(c => idOf(c.offering) === idOf(o)))
+  return offerings.filter(o => !o.eligibilityIssues?.length && !courses.some(c => idOf(c.offering) === idOf(o)))
     .sort((a, b) => Number(b.mandatory) - Number(a.mandatory) || a.course.code.localeCompare(b.course.code));
 }
 
@@ -155,15 +156,67 @@ export function DraftPreferences({ preferences }) {
   </Panel>;
 }
 
+export function draftCourseAdditionIssue(offering, courses, data, project) {
+  if (!offering || !data) return "Course information is unavailable.";
+  if (courses.some(item => idOf(item.offering) === idOf(offering))) return "";
+  if (offering.eligibilityIssues?.length) return offering.eligibilityIssues.join("; ");
+  const selected = selectedDraftOfferings(courses, data);
+  const missingMandatory = (data.mandatoryCourses || []).some(course => !selected.some(o => idOf(o.course) === idOf(course)));
+  const issue = draftAdditionIssue(offering, selected, missingMandatory, project);
+  const budget = draftCreditBudget([...selected, offering], data.allowance, Boolean(project));
+  if (!budget.canSave) return budget.issue || "Not enough available credit hours.";
+  return issue;
+}
+
+export function DraftCourseList({ offerings, courses, selected, data, project, editable, busy, onAdd, onRemove, renderAction }) {
+  const [search, setSearch] = useState("");
+  const selectedIds = new Set(courses.map(item => idOf(item.offering)));
+  const mandatoryIds = new Set((data.mandatoryCourses || []).map(idOf));
+  const rows = [...offerings.filter(o => selectedIds.has(idOf(o)) || !o.eligibilityIssues?.length),
+    ...selected.filter(o => !offerings.some(live => idOf(live) === idOf(o)))];
+  rows.sort((a, b) => Number(selectedIds.has(idOf(b))) - Number(selectedIds.has(idOf(a))) || Number(Boolean(b.mandatory)) - Number(Boolean(a.mandatory)) || (a.course?.code || "").localeCompare(b.course?.code || ""));
+  const filtered = rows.filter(o => `${o.course?.code || ""} ${o.course?.name || "Unavailable course"}`.toLowerCase().includes(search.trim().toLowerCase()));
+  return <div className="draft-course-browser">
+    <div className="draft-course-browser-heading"><h2>Courses</h2><span>{selectedIds.size} selected</span></div>
+    <label className="draft-course-search"><span className="visually-hidden">Search available courses</span><input type="search" placeholder="Search code or course name" value={search} onChange={event => setSearch(event.target.value)} /></label>
+    <ul className="draft-course-list" aria-label="Available courses">
+      {filtered.map(offering => {
+        const key = idOf(offering), checked = selectedIds.has(key), item = courses.find(c => idOf(c.offering) === key);
+        const storedCourse = data.schedule?.courses?.find(course => idOf(course.offering) === key)?.course;
+        const mandatory = mandatoryIds.has(idOf(offering.course || storedCourse));
+        const unavailable = !offerings.some(o => idOf(o) === key);
+        const reason = checked ? unavailable ? "Offering unavailable; saved selections preserved." : "" : draftCourseAdditionIssue(offering, courses, data, project);
+        const disabled = !editable || busy || (!checked && Boolean(reason));
+        const index = courses.findIndex(c => idOf(c.offering) === key);
+        return <li key={key} className={`draft-course-option draft-tone-${Math.max(0,index) % 6}${checked ? " is-selected" : ""}${!checked && disabled ? " is-disabled" : ""}`}>
+          <label title={reason || offering.course?.name}>
+            <input type="checkbox" checked={checked} disabled={disabled}
+              aria-label={`${checked ? "Remove" : "Add"} ${offering.course?.code || "unavailable course"}${reason ? ": " + reason : ""}`}
+              onChange={() => checked ? onRemove(item) : onAdd(offering)} />
+            <span className="draft-course-option-copy"><span className="draft-course-option-title"><strong>{offering.course?.code || "Unavailable course"}</strong><span>{offering.course?.creditHours ?? "?"} hr</span></span>
+              <span className="draft-course-option-name">{offering.course?.name || "Contact the coordinator to restore catalogue information"}</span>
+              <small>{mandatory ? checked ? "Mandatory" : "Mandatory · select before saving" : checked ? "Selected" : "Available"}{checked ? ` · ${item.selectedSlots.length} sessions selected` : ""}</small>
+              {reason && <small className="draft-course-blocker">{reason}</small>}
+              {checked && !offering.slots?.length && !unavailable && <small>Teaching groups are not available yet.</small>}
+            </span>
+          </label>
+          {mandatory && renderAction?.(item || { offering: key, selectedSlots: [] })}
+        </li>;
+      })}
+    </ul>
+    {!filtered.length && <p className="draft-course-list-empty">{search ? "No matching courses." : "No eligible courses available in this term."}</p>}
+  </div>;
+}
+
 export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
   const [term, setTerm] = useState(initialTerm);
   const [courses, setCourses] = useState([]);
-  const [offering, setOffering] = useState("");
   const [removalCourse, setRemovalCourse] = useState(null);
   const [removalError, setRemovalError] = useState(null);
   const [requestedRemovals, setRequestedRemovals] = useState(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const removedSelections = useRef(new Map());
   const terms = useResource(signal => ctx.demo ? Promise.resolve({ terms: [] }) : ctx.api("/terms", { signal }), [ctx.api, ctx.demo]);
   useEffect(() => {
     const active = (terms.data?.terms || []).filter(t => t.isActive);
@@ -173,14 +226,16 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
   const draft = useResource(signal => term && !ctx.demo ? ctx.api(`${path}?term=${encodeURIComponent(term)}`, { signal }) : Promise.resolve(null), [ctx.api, ctx.demo, path, term]);
   useEffect(() => {
     setCourses([]);
-    setOffering(""); setRemovalCourse(null); setRemovalError(null); setError(null);
+    removedSelections.current.clear();
+    setRemovalCourse(null); setRemovalError(null); setError(null);
   }, [path, term]);
   useEffect(() => {
     const restored = restoredDraftSelections(draft.data, student.studentId, term);
     // Loading, failures and stale student/term responses are not empty drafts.
     if (restored === null) return;
     setCourses(restored);
-    setOffering(""); setError(null);
+    removedSelections.current.clear();
+    setError(null);
   }, [draft.data, student.studentId, term]);
   const data = draft.data?.studentId === student.studentId && idOf(draft.data?.term) === term ? draft.data : null;
   const offerings = data?.offerings || [];
@@ -193,11 +248,20 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
   const availableOfferings = eligibleDraftOfferings(offerings, courses);
   const editable = !data?.schedule || data.schedule.status === "Draft";
   const budget = data ? draftCreditBudget(selected, data.allowance, Boolean(project)) : null;
-  const nextOffering = availableOfferings.find(o => o._id === offering);
-  const additionIssue = draftAdditionIssue(nextOffering, selected, missingMandatory, project);
-  const canAdd = nextOffering && !additionIssue && draftCreditBudget([...selected, nextOffering], data.allowance, Boolean(project)).canSave;
   const pendingRemovals = new Set((data?.mandatoryCourses || []).filter(c => requestedRemovals.has(`${student.studentId}:${term}:${c._id}`)).map(c => c._id));
   const dirty = data && JSON.stringify(courses) !== JSON.stringify(restoredDraftSelections(data, student.studentId, term));
+  function addCourse(offering) {
+    if (!editable || busy || draft.loading) return;
+    const previous = removedSelections.current.get(idOf(offering));
+    const availableSlots = new Set((offering.slots || []).map(idOf));
+    setCourses(current => current.some(item => idOf(item.offering) === idOf(offering)) || draftCourseAdditionIssue(offering, current, data, project)
+      ? current : [...current, { offering: idOf(offering), selectedSlots: (previous?.selectedSlots || []).filter(slotId => availableSlots.has(slotId)) }]);
+  }
+  function removeCourse(item) {
+    if (!editable || busy || !item) return;
+    removedSelections.current.set(idOf(item.offering), { ...item, selectedSlots: [...item.selectedSlots] });
+    setCourses(current => current.filter(course => idOf(course.offering) !== idOf(item.offering)));
+  }
   function openRemoval(course) {
     if (ctx.role !== "advisor" || !mandatoryIds.has(course._id)) return;
     setRemovalError(null); setRemovalCourse(course);
@@ -218,68 +282,64 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
       ctx.notify(response.created ? "Open draft created. You can continue editing it later." : "Draft saved. Your selections are preserved so you can continue later."); draft.reload(); ctx.reloadStudents();
     } catch (e) { setError(e); } finally { setBusy(false); }
   }
-  return <div className="draft-workspace">
-    <Panel title="Build a draft schedule">
-      <p className="draft-intro">Choose courses, assign teaching groups, and save your progress. You can finish the schedule later.</p>
-      {ctx.demo && <Notice>Sign in to use the live advising workflow.</Notice>}
-      <div className="draft-term-row">
-        <Select label="Academic term" value={term} onChange={setTerm} options={termOptions(terms.data?.terms || [])} disabled={busy} />
-        {data && <div className="draft-status"><Badge>{data.schedule?.status || "Not saved yet"}</Badge><span>{dirty ? "Unsaved changes" : data.schedule ? "All changes saved" : "Create your first draft below"}</span></div>}
+  return <>
+    <section className="draft-editor" aria-labelledby="draft-editor-title">
+      <header className="draft-editor-header">
+        <div className="draft-editor-heading">
+          <div><h2 id="draft-editor-title">Schedule draft</h2><span>{student.user?.fullName || student.studentId}</span></div>
+        </div>
+        <div className="draft-editor-term">
+          <Select label="Academic term" value={term} onChange={setTerm} options={termOptions(terms.data?.terms || [])} disabled={busy} />
+        </div>
+        <div className="draft-editor-save">
+          <span className="draft-editor-save-status" role="status">{dirty ? "Unsaved changes" : data?.schedule ? "All changes saved" : "Not saved yet"}</span>
+          <Button type="button" disabled={busy || draft.loading || !term} onClick={draft.reload}>Reload</Button>
+          <Button variant="contained" type="button" disabled={!data || !editable || busy || draft.loading} onClick={save}>{busy ? "Saving…" : "Save draft"}</Button>
+        </div>
+      </header>
+      <div className="draft-editor-body">
+        <aside className="draft-editor-sidebar" aria-label="Course selection">
+          {budget && <div className="draft-sidebar-budget" aria-live="polite">
+            <div><span>Credit hours</span><Badge>{data.schedule?.status || "Draft"}</Badge></div>
+            <strong>{budget.selectedHours ?? "?"}<small> / {budget.allowedHours ?? "?"} hours</small></strong>
+            <progress aria-label="Selected credit hours" value={budget.selectedHours ?? 0} max={Math.max(1, budget.allowedHours ?? 0)} />
+            <span>{budget.remainingHours ?? "?"} hours available{budget.approvedExtraHours > 0 ? " · includes " + budget.approvedExtraHours + " approved extra hours" : ""}</span>
+            {budget.issue && <p>{budget.issue}</p>}
+          </div>}
+          {draft.loading && <Loading />}
+          {data && <DraftCourseList offerings={offerings} courses={courses} selected={selected} data={data}
+            project={project} editable={editable} busy={busy || draft.loading} onAdd={addCourse} onRemove={removeCourse}
+            renderAction={item => {
+              const offering = selected.find(o => idOf(o) === idOf(item.offering)) || offerings.find(o => idOf(o) === idOf(item.offering));
+              const mandatory = (data.mandatoryCourses || []).find(course => idOf(course) === idOf(offering?.course));
+              return mandatory && ctx.role === "advisor" ? <CourseRemovalButton course={mandatory} onRequest={openRemoval} pending={pendingRemovals.has(mandatory._id)} disabled={busy} /> : null;
+            }} />}
+          {data && <div className="draft-sidebar-details">
+            {project && <p>Companion courses: {selected.length}/4 · Core: {coreCount}/2 · Humanities: {humanitiesCount}/2</p>}
+            <details><summary>Scheduling preferences</summary><DraftPreferences preferences={data.preferences} /></details>
+            <details><summary>Course eligibility</summary><EligibleCoursesInfo offerings={availableOfferings} summary={data.eligibilitySummary} missingMandatory={missingMandatory} /></details>
+            {(data.mandatoryCourses || []).some(course => course.eligibilityIssues?.length) && <details><summary>Mandatory course requirements</summary>
+              {(data.mandatoryCourses || []).filter(course => course.eligibilityIssues?.length).map(course => <p key={course._id}><strong>{course.code}</strong><br />{course.eligibilityIssues.join("; ")}</p>)}
+            </details>}
+          </div>}
+          {!data && !draft.loading && <p className="draft-course-list-empty">{ctx.demo ? "Sign in to use the live advising workflow." : "Select an academic term to load available courses."}</p>}
+        </aside>
+        <section className="draft-editor-main" aria-label="Schedule editor">
+          <ErrorBox error={terms.error || draft.error || error} retry={draft.reload} />
+          {!editable && <Notice>This schedule must be reopened before editing.</Notice>}
+          {project && <Notice>Companion hours require approval and settlement before teaching groups can be selected.</Notice>}
+          {!term && !terms.loading && !ctx.demo && !terms.data?.terms?.length && <Notice>No academic terms are configured. An Administrator must create a term.</Notice>}
+          <DraftTimetable courses={courses} offerings={offerings} selected={selected} mandatoryIds={mandatoryIds}
+            editable={Boolean(data) && editable} busy={busy || draft.loading} project={project} onChange={setCourses} />
+        </section>
       </div>
-      {!ctx.demo && !terms.loading && !term && <Notice>{terms.data?.terms?.length
-        ? "Select an academic term to create an open draft or continue a saved draft."
-        : "No academic terms are configured. An Administrator must create a term before a draft can be created."}</Notice>}
-      <ErrorBox error={terms.error || draft.error || error} retry={draft.reload} />
-      {draft.loading && <Loading />}
-    </Panel>
-      {data && <>
-        <DraftCreditHours budget={budget} allowance={data.allowance} project={project} />
-        {data.schedule?.bachelorProject && <Notice>Bachelor project · {data.schedule.bachelorProject.season}. Select at most two core courses and two permitted humanities. All companion hours require approval and settlement before assigning teaching groups or sending for review.</Notice>}
-        {project && <p>Companion courses: {selected.length}/4 · Core: {coreCount}/2 · Humanities: {humanitiesCount}/2</p>}
-        {!editable && <Notice>This schedule must be reopened before editing.</Notice>}
-        <details className="draft-disclosure"><summary>Student scheduling preferences <span>Optional guidance</span></summary><DraftPreferences preferences={data.preferences} /></details>
-        <MandatoryDraftCourses courses={data.mandatoryCourses || []} selected={selected}
-          onRequestRemoval={ctx.role === "advisor" ? openRemoval : undefined} pendingRemovals={pendingRemovals} busy={busy} />
-        <Panel title="2. Add courses to the draft">
-        <p>Search by course code or name. Add the mandatory courses first, then choose any other eligible courses.</p>
-        <div className="draft-course-picker">
-          <Autocomplete options={availableOfferings} value={nextOffering || null} onChange={(_event, value) => setOffering(value?._id || "")}
-            getOptionLabel={o => `${o.course.code} · ${o.course.name}${o.mandatory ? " (mandatory)" : ""}`}
-            isOptionEqualToValue={(a, b) => a._id === b._id} disabled={busy || draft.loading || !availableOfferings.length}
-            noOptionsText="No matching eligible courses" renderInput={params => <TextField {...params} label="Find an eligible course" placeholder="Type a course code or name" />} />
-          <Button variant="outlined" type="button" disabled={!editable || busy || !canAdd} onClick={() => { if (canAdd) { setCourses([...courses, { offering, selectedSlots: [] }]); setOffering(""); } }}>Add to draft</Button>
-        </div>
-        {nextOffering && <p>{nextOffering.course.code}: {nextOffering.course.creditHours} credit hours{nextOffering.mandatory ? " · Mandatory" : " · Other eligible course"}</p>}
-        {missingMandatory && <p className="draft-inline-hint">Next: select the mandatory courses listed above before adding other courses.</p>}
-        {!project && budget.remainingHours === 0 && <Notice>The selected courses consume all allowed hours. Another course requires approved extra hours and completed payment or an accepted payment deferral.</Notice>}
-        {additionIssue && <Notice>{additionIssue}</Notice>}
-        {nextOffering && !additionIssue && !canAdd && <Notice>This course exceeds the available credit hours. Use the existing extra-hours request and settlement workflow before adding it.</Notice>}
-        <EligibleCoursesInfo offerings={availableOfferings} summary={data.eligibilitySummary} missingMandatory={missingMandatory} />
-        </Panel>
-        <Panel title="3. Assign teaching groups" action={<Badge>{`${courses.length} selected courses`}</Badge>}>
-          <p>Choose the lecture, tutorial and lab sessions for each course. You can save with groups left unselected.</p>
-          <Table rows={courses} rowKey="offering" label="Selected draft courses" empty="No courses selected yet. Search for a course above and choose Add to draft." columns={[
-            { label: "Course", render: item => { const o = selected.find(o => o._id === item.offering); const published = offerings.some(o => o._id === item.offering); return o?.course ? <><strong>{o.course.code}</strong><small>{o.course.name}</small>{mandatoryIds.has(idOf(o.course)) && <Badge>Mandatory</Badge>}{!published && <small>Offering unavailable · hours still counted</small>}</> : "Unavailable course — contact the coordinator to restore catalogue information"; } },
-            { label: "Hours", render: item => selected.find(o => o._id === item.offering)?.course?.creditHours ?? "Unavailable" },
-            { label: "Teaching groups", render: item => { const o = offerings.find(o => o._id === item.offering); return o?.slots.length ? <div className="draft-sessions">{[...new Set(o.slots.map(slot => slot.type))].map(type => <fieldset key={type}><legend>{pretty(type)}</legend>{o.slots.filter(slot => slot.type === type).map(slot => <label key={slot._id} className="draft-session"><input type="checkbox" disabled={!editable || busy || (!item.selectedSlots.includes(slot._id) && (slot.remainingCapacity <= 0 || (project && !o.companionSettlement?.activated)))} checked={item.selectedSlots.includes(slot._id)} onChange={e => setCourses(courses.map(c => c === item ? { ...c, selectedSlots: e.target.checked ? [...c.selectedSlots, slot._id] : c.selectedSlots.filter(s => s !== slot._id) } : c))} /><span><strong>Group {slot.groupNumber}</strong> · {slot.day} {slot.startTime}–{slot.endTime}<small>{slot.room} · {slot.remainingCapacity} seats available</small></span></label>)}</fieldset>)}</div> : <small>Teaching groups are not available yet. You can save this course and continue later.</small>; } },
-            { label: "Action", render: item => { const o = selected.find(o => o._id === item.offering); const stored = data.schedule?.courses.find(c => idOf(c.offering) === item.offering); const mandatory = (data.mandatoryCourses || []).find(c => c._id === idOf(o?.course || stored?.course)); return mandatory ? ctx.role === "advisor" ? <CourseRemovalButton course={mandatory} onRequest={openRemoval} pending={pendingRemovals.has(mandatory._id)} disabled={busy} /> : <small>An Advisor can request removal.</small> : <Button size="small" type="button" disabled={busy || !editable} onClick={() => setCourses(courses.filter(c => c !== item))}>Remove from draft</Button>; } },
-          ]} />
-        </Panel>
-        {(data.validationIssues || []).length > 0 && <details className="draft-disclosure"><summary>Items to finish before student review <span>{data.validationIssues.length} reminders</span></summary><p>{dirty ? "These checks are from the saved draft. Save your latest changes to refresh them." : "You can save an incomplete draft while you work through these items."}</p><ul>{data.validationIssues.map((issue, i) => <li key={i}>{issue}</li>)}</ul></details>}
-        <div className="draft-save-bar">
-          <div><strong>{dirty ? "Save your progress" : data.schedule ? "Continue whenever you’re ready" : "Create your draft"}</strong><span>{dirty ? "Your latest changes have not been saved." : "Courses and group selections can be left incomplete."}</span></div>
-          <Button type="button" disabled={busy} onClick={draft.reload}>Reload saved draft</Button>
-          <Button variant="contained" type="button" disabled={!editable || busy || draft.loading} onClick={save}>{busy ? "Saving…" : data.schedule ? "Save draft" : "Create open draft"}</Button>
-        </div>
-        {editable && <details className="draft-explanation"><summary>How saving a draft works</summary><DraftSaveHelp /></details>}
-      </>}
+    </section>
     {data && removalCourse && <Modal title="Request course removal" onClose={() => !busy && setRemovalCourse(null)}>
-      <MandatoryRemovalForm key={`${term}:${removalCourse._id}`} course={removalCourse} busy={busy} error={removalError}
+      <MandatoryRemovalForm key={term + ":" + removalCourse._id} course={removalCourse} busy={busy} error={removalError}
         onSubmit={requestRemoval} onCancel={() => setRemovalCourse(null)} />
     </Modal>}
-  </div>;
+  </>;
 }
-
 export function MandatoryRemovalRequests({ ctx }) {
   const [filters, setFilters] = useState({ search: "", advisor: "", status: "", from: "", to: "" });
   const [page, setPage] = useState(1);

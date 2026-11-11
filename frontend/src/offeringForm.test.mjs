@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-const source = readFileSync(new URL('./offeringForm.js', import.meta.url), 'utf8');
-const { offeringPayload, slotPayload, remainingCapacity } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+import { offeringPayload, slotPayload, remainingCapacity } from './offeringForm.js';
 const slot = () => ({type:'lecture',groupNumber:'1',day:'Sunday',startTime:'08:30',endTime:'10:00',room:'C1',maximumCapacity:40});
 const offering = () => ({course:'course-id',term:'term-id',instructors:[{name:'Instructor',email:'instructor@example.test'}],eligibleMajors:['CSEN'],eligibleSemesters:[1],slots:[slot()]});
 test('creation validates required instructors, sessions, course and term', () => {

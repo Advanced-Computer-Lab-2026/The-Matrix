@@ -1,4 +1,4 @@
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+import { TEACHING_DAYS as DAYS } from "./scheduleDays.js";
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function remainingCapacity(slot) {

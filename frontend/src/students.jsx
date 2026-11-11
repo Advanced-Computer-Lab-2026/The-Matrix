@@ -27,15 +27,9 @@ import { AdvisingDraft } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
 import { SlotChangeRequests } from "./slotChanges.jsx";
 import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
-export const DAYS = [
-  "Saturday",
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-];
+import { TEACHING_DAYS, teachingPeriodFor } from "./scheduleDays.js";
+import { ScheduleGrid } from "./ScheduleGrid.jsx";
+export const DAYS = TEACHING_DAYS;
 export function termsFrom(offerings) {
   return [
     ...new Map(
@@ -602,7 +596,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
         <Preferences student={current} ctx={ctx} readOnly />
       )}
       {tab === "mandatory" && <Mandatory student={current} ctx={ctx} />}{" "}
-      {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} />}
+      {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} initialTerm={workTerm} />}
       {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} />}
       {tab === "slot-changes" && <SlotChangeRequests student={current} ctx={ctx} onScheduleUpdated={details.reload} />}
       {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
@@ -635,95 +629,23 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
 }
 
 export function Calendar({ courses = [], overview = false }) {
-  const slots = courses.flatMap((c, i) =>
-    (c.slots || []).map((s) => ({
-      ...s,
-      courseCode: c.courseCode,
-      courseName: c.courseName,
-      index: i,
-    })),
-  );
-  const minutes = (t) => {
-    const [h, m] = String(t || "08:00")
-      .split(":")
-      .map(Number);
-    return h * 60 + m;
-  };
-  const start = slots.length
-    ? Math.max(0, Math.floor(Math.min(...slots.map(s => minutes(s.startTime))) / 60) * 60 - 60)
-    : 480;
-  const end = slots.length
-    ? Math.min(1440, Math.ceil(Math.max(...slots.map(s => minutes(s.endTime))) / 60) * 60 + 60)
-    : 1020;
-  const range = end - start;
-  const shortestSession = Math.min(60, ...slots.map(s => Math.max(30, minutes(s.endTime) - minutes(s.startTime))));
-  const hourHeight = Math.ceil(112 * 60 / shortestSession);
-  const days = overview ? DAYS.filter(day => !["Friday", "Saturday"].includes(day) || slots.some(slot => slot.day === day)) : DAYS;
-  return (
-    <div className={overview ? "calendar-scroll calendar-overview" : "calendar-scroll"} role="region" aria-label="Weekly classes" tabIndex={0}>
-      <div className="calendar" style={{
-        "--calendar-days": days.length,
-        "--calendar-hours": range / 60,
-        "--calendar-height": `${range / 60 * hourHeight}px`,
-        "--calendar-hour-height": `${hourHeight}px`,
-      }}>
-        <div className="calendar-time">
-          <div className="day-heading">TIME</div>
-          <div className="calendar-body">
-            {Array.from({ length: Math.ceil(range / 60) + 1 }, (_, i) => (
-              <span
-                className="hour"
-                key={i}
-                style={{ top: ((i * 60) / range) * 100 + "%" }}
-              >
-                {overview ? ((start / 60 + i) % 12 || 12) + (start / 60 + i < 12 ? " AM" : " PM") : String(start / 60 + i).padStart(2, "0") + ":00"}
-              </span>
-            ))}
-          </div>
-        </div>
-        {days.map((day) => {
-          const entries = slots.filter((s) => s.day === day);
-          return (
-            <div className="calendar-day" key={day}>
-              <div className="day-heading">
-                {overview ? day : day.slice(0, 3)}
-                {!entries.length && <small>Day off</small>}
-              </div>
-              <div className="calendar-body">
-                {Array.from({ length: Math.floor(range / 60) + 1 }, (_, hour) => (
-                  <span key={hour} className="calendar-hour-line" aria-hidden="true"
-                    style={{ top: ((hour * 60) / range) * 100 + "%" }} />
-                ))}
-                {entries.map((s, i) => (
-                  <div
-                    key={i}
-                    className={"session " + (overview ? "week-tone-" : "color-") + (s.index % 4)}
-                    style={{
-                      top: ((minutes(s.startTime) - start) / range) * 100 + "%",
-                      height:
-                        ((minutes(s.endTime) - minutes(s.startTime)) / range) *
-                          100 +
-                        "%",
-                    }}
-                    title={`${s.courseName} · ${s.type} · ${s.room}`}
-                  >
-                    <b>{s.courseCode}</b>
-                    <span>{overview ? s.room || pretty(s.type) : pretty(s.type) + " · G" + s.groupNumber}</span>
-                    <small>
-                      {s.startTime}–{s.endTime}
-                    </small>
-                    {!overview && <small>{s.room}</small>}
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-function AvailableCourseSlots({ student, courseCode, ctx, onAssigned }) {
+  const slots = courses.flatMap((course, index) => (course.slots || [])
+    .filter(slot => DAYS.includes(slot.day))
+    .map(slot => ({ ...slot, courseCode: course.courseCode, courseName: course.courseName, index })));
+  return <div className={overview ? "calendar-scroll calendar-overview" : "calendar-scroll"}
+    role="region" aria-label="Weekly classes">
+    <ScheduleGrid caption="Weekly classes" occupiedDays={new Set(slots.map(slot => slot.day))}
+      renderCell={(day, period) => slots.filter(slot => slot.day === day && teachingPeriodFor(slot.startTime) === period)
+        .map((slot, index) => <div key={slot._id || slot.courseCode + ":" + index}
+          className={"schedule-event week-tone-" + slot.index % 4}
+          title={slot.courseName + " · " + pretty(slot.type) + " · " + slot.room}>
+          <strong>{slot.courseCode}</strong>
+          <span>{slot.room}</span>
+          {!overview && <span>{pretty(slot.type)} · G{slot.groupNumber}</span>}
+          <small>{slot.startTime}–{slot.endTime}</small>
+        </div>)} />
+  </div>;
+}function AvailableCourseSlots({ student, courseCode, ctx, onAssigned }) {
   const resource = useResource(
     (signal) => ctx.api(
       `/student-schedules/${encodeURIComponent(student.studentId)}/courses/${encodeURIComponent(courseCode)}/available-slots`,

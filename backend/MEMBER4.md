@@ -27,7 +27,10 @@ Implemented requirements 64–69 and 71–72 in the existing Express/React app.
 - The existing `mandatory-course-candidates` route still expects a MongoDB
   student ID; optional `term` selects a MongoDB term ID, otherwise the active term.
 - Request creation takes `{term, course, removalCase, reason}`. Cases are
-  `first_makeup`, `second_makeup`, and `deferral_hours`.
+  `first_makeup`, `second_makeup`, `deferral_hours`, and `restricted_pair`.
+  Restricted-pair requests also require `pairedCourse`, selected from the draft
+  response's `mandatoryCourses[].restrictedPairs`. Each mandatory course includes
+  `removalCases` so the form lists only currently supported reasons.
 - Decisions take `{status, responseNote}`. Legacy pending requests without a
   term additionally require an explicit `term`; their details UI offers this.
 - Draft saves take `{term, version, policyVersion, courses}`. Obtain both version
@@ -43,12 +46,44 @@ including `[]`, cannot remove an already selected mandatory course. Non-mandator
 courses require all mandatory courses to be selected first.
 
 First makeup is available until a makeup record exists for the latest course
-attempt. Second makeup requires a failed first makeup, no second-makeup record,
-and one or two distinct still-failed courses in that exam term. Term chronology,
+attempt, with no subject-count cap. Second makeup requires that same student's
+failed First Makeup record for the latest course attempt and no Second Makeup
+record for that attempt. Eligibility counts all distinct failed First Makeup
+courses for the same student and academic term, using each course's latest
+attempt in that term. Attempt numbers are per course and need not match across
+different courses. Exactly one or
+two failures qualify; three or more disqualify the entire group, even when only
+one or two courses are requested. All recorded First Makeup results in the group
+must be final (`failed` or `completed`); current, unattended, missing or unknown
+statuses block the decision. Passed and never-taken courses do not qualify.
+The existing schema has no separate makeup participation roster: a participation
+record must exist to detect a pending/missing result, and entirely absent records
+cannot establish participation. Academic term is the available grouping key;
+multiple separate makeup sessions within one term would need a clarified mapping.
+The draft supplies this eligibility and its explanation to the removal form.
+In addition, at most two
+distinct subjects may have pending or approved Second Makeup removal requests
+for a student in the selected advising term. Rejected requests do not reserve a
+slot. Transactions serialize concurrent submissions using `makeupSelectionRevision`.
+Eligibility and the cap are rechecked at approval. The draft API supplies the
+selection count and filters unavailable reasons; the frontend updates its count
+after each submission without discarding unsaved draft edits. Legacy termless
+active requests conservatively count toward the limit. This app has per-course
+Advisor removal requests, not a separate student makeup-registration workflow;
+bulk course payloads are rejected rather than partially accepted. Term chronology,
 assessment period and attempt data come from existing academic records. Completed
 courses are excluded. Hour-based deferral requires **strictly more than 157**
-completed hours. Restricted CS/Math/Physics pairs remain **pending policy
-clarification**; no subject-wide or guessed pair restriction was introduced.
+completed hours. Following the supplied TA clarification, two CS courses, two Math
+courses, or two Physics courses form restricted pairs, except Physics III theory
+and practical (PHYST301/PHYSP301). The user's additional rule also matches course
+names that differ only in sequence numbers (Roman, Arabic, or one through ten),
+such as Electric Circuits I/II. Different course codes are required. Unrelated
+courses are not grouped merely because they share a department outside CS/Math/Physics.
+Both courses must be relevant to the selected term: saved in its draft, or still
+mandatory with published offerings in that term. The removal target must remain
+mandatory. Catalogue membership alone is insufficient. Save unsaved draft changes
+before requesting removal against an optional partner. Pair validity is rechecked
+transactionally before approval; no 157-hour threshold applies to this reason.
 
 New requests and approvals are term-scoped. Existing approved legacy requests
 without a term retain their previous global effect; no historical records were
@@ -82,9 +117,13 @@ The pre-existing draft service/controller were extended in place. Untracked
 `studyGroup.js` and the root lockfile were left unchanged. Nothing was committed
 or pushed.
 
-Verified in this workspace: 68 offline tests passed (the opt-in database suite
-is skipped by that command); all 13 isolated HTTP/database workflow checks
-passed; the frontend production build passed. Database checks include policy
+Verified for the clarified makeup eligibility correction: 219 offline tests
+passed, with 8 opt-in database suites skipped by the offline command; all 24
+isolated Member 4 HTTP/database workflow checks passed (25 including the parent
+test); the frontend production build passed. Offline tests cover all 11 supplied
+TA examples, incomplete results, student/term/attempt isolation and unlimited
+First Makeup. Database checks include subset bypass rejection, full-pool
+revalidation at approval, policy
 boundaries, role restrictions, list/detail search and filters, legacy term
 selection, approval versus rejection, rollback, stale saves, simultaneous
 approval/save, and final-seat contention. Browser interaction and production

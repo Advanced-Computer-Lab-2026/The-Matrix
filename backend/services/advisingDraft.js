@@ -8,6 +8,8 @@ const Schedule = require("../models/Schedule");
 const { validateScheduleItems } = require("./scheduleValidation");
 const { companionCategory, companionSettlements, bachelorProjectIssues } = require("./bachelorProjectPolicy");
 const { mandatoryCourseState } = require("./mandatoryCourseCandidates");
+const { restrictedPairCourses } = require("./restrictedCoursePairs");
+const { removalCases, secondMakeupSelection, secondMakeupEligibility } = require("./mandatoryRemovalPolicy");
 
 const idOf = value => String(value?._id || value);
 const plain = value => value?.toObject ? value.toObject({ virtuals: true }) : value;
@@ -115,13 +117,15 @@ async function loadDraftContext(student, term, session = null) {
         SchedulingPreference.findOne({ student: student._id, term: term._id }).populate("preferences.course", "code name").session(session),
         Course.find({}).session(session),
         CourseOffering.find({ term: term._id, isPublished: true }).populate("course").session(session),
-        Schedule.findOne({ student: student._id, term: term._id }).session(session)
+        Schedule.findOne({ student: student._id, term: term._id }).session(session),
+        MandatoryRemovalRequest.find({ student: student._id, removalCase: "second_makeup", status: { $in: ["Pending", "Approved"] },
+            $or: [{ term: term._id }, { term: null }] }).session(session)
     ];
     // The MongoDB driver does not support parallel operations in a transaction.
     const results = [];
     if (session) { for (const query of queries) results.push(await query); }
     else results.push(...await Promise.all(queries));
-    const [records, removals, approvals, preference, catalogue, offerings, schedule] = results;
+    const [records, removals, approvals, preference, catalogue, offerings, schedule, makeupRequests] = results;
     const policy = academicPolicy(student, records, removals, approvals, term);
     policy.bachelorProject = Boolean(schedule?.bachelorProject);
     const occupancy = new Map();
@@ -141,7 +145,8 @@ async function loadDraftContext(student, term, session = null) {
     }
     const preferences = preference ? plain(preference) : { preferences: [], note: "", lastUpdatedAt: null };
     preferences.preferences = [...(preferences.preferences || [])].sort((a, b) => a.priority - b.priority);
-    return { student, term, policy, catalogue, records, approvals, offerings, schedule, occupancy, preferences };
+    return { student, term, policy, catalogue, records, approvals, offerings, schedule, occupancy, preferences,
+        secondMakeupSelection: secondMakeupSelection(makeupRequests) };
 }
 
 function prepareDraft(context, courses) {
@@ -253,13 +258,18 @@ function draftResponse(context) {
         allowance: { standard: policy.standard, allowed: policy.allowed, probation: policy.probation,
             maximumApprovedTotal: policy.maximumApprovedTotal },
         preferences, validationIssues, eligibilitySummary, creditHours, savedCourseDetails,
+        secondMakeupSelection: context.secondMakeupSelection || secondMakeupSelection(),
         mandatoryCourses: [...policy.mandatory].map(id => {
             const course = context.catalogue.find(course => idOf(course) === id);
             const offerings = context.offerings.filter(offering => idOf(offering.course) === id);
             const eligibilityIssues = !course ? ["Course catalogue information is missing"] : !offerings.length
                 ? ["No published offering in the selected term"]
                 : [...new Set(offerings.flatMap(offering => courseIssues(course, offering, student, term, policy)))];
+            const restrictedPairs = restrictedPairCourses(context, id);
             return { _id: id, code: course?.code || id, name: course?.name || "Unavailable course",
+                restrictedPairs, secondMakeupEligibility: secondMakeupEligibility(student, id, context.records || []),
+                removalCases: removalCases(student, id, context.records || [], restrictedPairs)
+                    .filter(reason => reason !== "second_makeup" || (context.secondMakeupSelection?.remaining ?? 2) > 0),
                 creditHours: course?.creditHours, academicStatuses: policy.candidates.get(id)?.academicStatuses || [], eligibilityIssues };
         }),
         offerings

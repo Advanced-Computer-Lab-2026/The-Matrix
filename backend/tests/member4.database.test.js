@@ -73,6 +73,73 @@ test("Member 4 HTTP workflows on an isolated MongoDB replica set", { skip: proce
             assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
             assert.equal(await Removal.countDocuments({ status: "Pending" }), 1);
         });
+        await t.test("restricted sequence pairs appear in the draft, submit below 157 hours, and are approved with cleanup", async () => {
+            await fixture();
+            await Course.updateOne({ _id: f.m._id }, { $set: { code: "ELCT301", name: "Electric Circuits I" } });
+            await Course.updateOne({ _id: f.n._id }, { $set: { code: "ELCT401", name: "Electric Circuits II" } });
+            await Record.create({ student: f.student._id, course: f.n._id, term: f.otherTerm._id, status: "failed" });
+            const draft = await api("advisor", "GET", draftPath());
+            assert.equal(draft.status, 200);
+            const target = draft.body.mandatoryCourses.find(c => c._id === String(f.m._id));
+            assert.ok(target.removalCases.includes("restricted_pair"));
+            assert.equal(target.restrictedPairs[0].code, "ELCT401");
+            const path = `/workflow-requests/mandatory-removals/${f.student.studentId}`;
+            const body = { ...submit(), removalCase: "restricted_pair", pairedCourse: String(f.n._id) };
+            assert.equal((await api("advisor", "POST", path, { ...body, pairedCourse: String(f.m._id) })).status, 409);
+            const created = await api("advisor", "POST", path, body);
+            assert.equal(created.status, 201, JSON.stringify(created.body));
+            const details = await api("coordinator", "GET", decisionPath(created.body.request));
+            assert.equal(details.body.request.pairedCourse.code, "ELCT401");
+            const approved = await api("coordinator", "PATCH", decisionPath(created.body.request), { status: "Approved", responseNote: "Postpone Circuits I" });
+            assert.equal(approved.status, 200, JSON.stringify(approved.body));
+            const after = await api("advisor", "GET", draftPath());
+            assert.ok(!after.body.mandatoryCourses.some(c => c._id === String(f.m._id)));
+            assert.equal(after.body.schedule.courses.length, 0);
+        });
+        await t.test("ELCT201 Digital Logic and ELCT301 Circuits I do not qualify by department prefix alone", async () => {
+            await fixture();
+            await Course.updateOne({ _id: f.m._id }, { $set: { code: "ELCT301", name: "Electric Circuits I" } });
+            await Course.updateOne({ _id: f.n._id }, { $set: { code: "ELCT201", name: "Digital Logic Design" } });
+            await Record.create({ student: f.student._id, course: f.n._id, term: f.otherTerm._id, status: "failed" });
+            const draft = await api("advisor", "GET", draftPath());
+            for (const course of draft.body.mandatoryCourses) {
+                assert.deepEqual(course.restrictedPairs, []);
+                assert.ok(!course.removalCases.includes("restricted_pair"));
+            }
+            const response = await api("advisor", "POST", `/workflow-requests/mandatory-removals/${f.student.studentId}`,
+                { ...submit(), removalCase: "restricted_pair", pairedCourse: String(f.n._id) });
+            assert.equal(response.status, 409);
+            assert.equal(await Removal.countDocuments({ removalCase: "restricted_pair" }), 0);
+        });
+        await t.test("restricted pairs are checked again at approval and are scoped to the selected term", async () => {
+            await fixture();
+            await Course.updateOne({ _id: f.m._id }, { $set: { code: "MATH103", name: "Maths" } });
+            await Course.updateOne({ _id: f.n._id }, { $set: { code: "MATH203", name: "Mathematics I" } });
+            await Record.create({ student: f.student._id, course: f.n._id, term: f.otherTerm._id, status: "failed" });
+            const path = `/workflow-requests/mandatory-removals/${f.student.studentId}`;
+            const body = { ...submit(), removalCase: "restricted_pair", pairedCourse: String(f.n._id) };
+            await Offering.updateOne({ _id: f.on._id }, { $set: { term: f.otherTerm._id } });
+            assert.equal((await api("advisor", "POST", path, body)).status, 409);
+            await Offering.updateOne({ _id: f.on._id }, { $set: { term: f.term._id } });
+            const created = await api("advisor", "POST", path, body);
+            assert.equal(created.status, 201);
+            await Record.create({ student: f.student._id, course: f.n._id, term: f.term._id, status: "completed" });
+            const result = await api("coordinator", "PATCH", decisionPath(created.body.request), { status: "Approved", responseNote: "Try stale pair" });
+            assert.equal(result.status, 409);
+            assert.equal((await Removal.findById(created.body.request._id)).status, "Pending");
+            assert.equal((await Schedule.findById(f.schedule._id)).courses.length, 1);
+        });
+        await t.test("Physics III practical and theoretical are not a restricted removal pair", async () => {
+            await fixture();
+            await Course.updateOne({ _id: f.m._id }, { $set: { code: "PHYSP301", name: "Physics III (p)" } });
+            await Course.updateOne({ _id: f.n._id }, { $set: { code: "PHYST301", name: "Physics III (t)" } });
+            await Record.create({ student: f.student._id, course: f.n._id, term: f.otherTerm._id, status: "failed" });
+            const draft = await api("advisor", "GET", draftPath());
+            assert.ok(draft.body.mandatoryCourses.every(c => !c.removalCases.includes("restricted_pair")));
+            const result = await api("advisor", "POST", `/workflow-requests/mandatory-removals/${f.student.studentId}`,
+                { ...submit(), removalCase: "restricted_pair", pairedCourse: String(f.n._id) });
+            assert.equal(result.status, 409);
+        });
         await t.test("coordinator list searches every field, combines filters and opens details", async () => {
             await fixture(); const request = await pending({ submittedAt: new Date("2026-05-10T23:59:59Z") });
             await pending({ status: "Rejected", submittedAt: new Date("2026-05-11T00:00:00Z") });
@@ -84,14 +151,150 @@ test("Member 4 HTTP workflows on an isolated MongoDB replica set", { skip: proce
             assert.equal((await api("coordinator", "GET", decisionPath(request))).body.request.reason, "Test reason");
             assert.equal((await api("advisor", "GET", decisionPath(request))).status, 403);
         });
-        await t.test("HTTP submission applies second-makeup failure counts and the strict 157-hour boundary", async () => {
+        async function makeupFixture(period = "First Makeup", failures = 2) {
+            await fixture();
+            const courses = [f.m, f.n];
+            for (const suffix of [3, 4, 5, 6, 7]) courses.push(await Course.create({ code: `MAKEUP${suffix}`, name: `Subject ${suffix}`,
+                creditHours: 3, courseType: "core", majors: ["CSEN"], offeringSeasons: ["Winter"] }));
+            await Record.deleteMany({ student: f.student._id });
+            for (let i = 0; i < 4; i++) await Record.create({ student: f.student._id, course: courses[i]._id,
+                term: f.otherTerm._id, status: i < failures ? "failed" : "completed", assessmentPeriod: period });
+            await Record.create({ student: f.student._id, course: courses[4]._id, term: f.otherTerm._id, status: "completed", assessmentPeriod: "First Makeup" });
+            await Record.create({ student: f.student._id, course: courses[5]._id, term: f.otherTerm._id, status: "failed", assessmentPeriod: "Regular" });
+            await Record.create({ student: new mongoose.Types.ObjectId(), course: courses[5]._id, term: f.otherTerm._id, status: "failed", assessmentPeriod: "First Makeup" });
+            await Record.create({ student: f.student._id, course: courses[6]._id, term: f.otherTerm._id, status: "completed", assessmentPeriod: "First Makeup" });
+            const path = `/workflow-requests/mandatory-removals/${f.student.studentId}`;
+            const body = i => ({ ...submit(), course: String(courses[i]._id), removalCase: period === "First Makeup" ? "second_makeup" : "first_makeup" });
+            return { courses, path, body };
+        }
+        await t.test("Second Makeup HTTP: only the two failed First Makeup courses qualify", async () => {
+            const { courses, path, body } = await makeupFixture();
+            const before = await api("advisor", "GET", draftPath());
+            assert.equal(before.body.secondMakeupSelection.count, 0);
+            for (const course of courses.slice(0, 2)) assert.ok(before.body.mandatoryCourses.find(c => c._id === String(course._id)).removalCases.includes("second_makeup"));
+            for (const i of [2, 3, 4, 5, 6]) assert.equal((await api("advisor", "POST", path, body(i))).status, 409);
+            assert.equal((await api("advisor", "POST", path, { ...body(0), courses: courses.slice(0, 4).map(c => String(c._id)) })).status, 400);
+            assert.equal((await api("advisor", "POST", path, { ...body(0), course: courses.slice(0, 4).map(c => String(c._id)) })).status, 400);
+            const one = await api("advisor", "POST", path, body(1));
+            assert.equal(one.status, 201, JSON.stringify(one.body));
+            assert.equal((await api("advisor", "GET", draftPath())).body.secondMakeupSelection.count, 1);
+            const two = await api("advisor", "POST", path, body(0));
+            assert.equal(two.status, 201);
+            for (const i of [2, 3]) assert.equal((await api("advisor", "POST", path, body(i))).status, 409);
+            const full = await api("advisor", "GET", draftPath());
+            assert.equal(full.body.secondMakeupSelection.count, 2);
+            assert.ok(full.body.mandatoryCourses.every(c => !c.removalCases.includes("second_makeup")));
+            assert.equal((await api("coordinator", "PATCH", decisionPath(one.body.request), { status: "Approved", responseNote: "Eligible" })).status, 200);
+            assert.equal((await api("advisor", "POST", path, body(2))).status, 409);
+            assert.equal((await api("coordinator", "PATCH", decisionPath(two.body.request), { status: "Rejected", responseNote: "Use another subject" })).status, 200);
+            assert.equal((await api("advisor", "POST", path, body(0))).status, 201);
+        });
+        await t.test("six First Makeup courses, four failures: one-course and two-course subsets are rejected", async () => {
+            const { path, body } = await makeupFixture("First Makeup", 4);
+            const scope = { student: f.student._id, term: f.otherTerm._id, assessmentPeriod: "First Makeup" };
+            assert.equal(await Record.countDocuments(scope), 6);
+            assert.equal(await Record.countDocuments({ ...scope, status: "failed" }), 4);
+            const one = await api("advisor", "POST", path, body(0));
+            assert.equal(one.status, 409);
+            assert.match(one.body.message, /failed more than two courses in First Makeup/);
+            // The API accepts a single course per request. Both submissions in
+            // a two-course subset must fail, without creating either request.
+            const two = await Promise.all([1, 2].map(i => api("advisor", "POST", path, body(i))));
+            assert.deepEqual(two.map(r => r.status), [409, 409]);
+            for (const response of two) assert.match(response.body.message, /failed more than two courses in First Makeup/);
+            const bulk = await api("advisor", "POST", path, { ...body(0), courses: [body(0).course, body(1).course] });
+            assert.equal(bulk.status, 400); // Bulk payloads are unsupported, not partially accepted.
+            assert.equal(await Removal.countDocuments({ student: f.student._id }), 0);
+        });
+        await t.test("HTTP failure counts isolate students, academic terms, assessment periods and superseded attempts", async () => {
+            for (const unrelated of ["student", "term", "period", "attempt"]) {
+                const { courses, path, body } = await makeupFixture();
+                const values = { student: f.student._id, course: courses[5]._id,
+                    term: f.otherTerm._id, assessmentPeriod: "First Makeup", status: "failed" };
+                if (unrelated === "student") {
+                    values.student = new mongoose.Types.ObjectId();
+                    await Record.create(values);
+                } else if (unrelated === "term") {
+                    values.term = f.term._id;
+                    await Record.create(values);
+                } else if (unrelated === "period") {
+                    // The fixture already contains this student's Regular failure.
+                    assert.equal(await Record.countDocuments({ ...values, assessmentPeriod: "Regular" }), 1);
+                } else {
+                    await Record.create(values);
+                    await Record.create({ ...values, attemptNumber: 2, status: "completed" });
+                }
+                const response = await api("advisor", "POST", path, body(0));
+                assert.equal(response.status, 201, `${unrelated}: ${JSON.stringify(response.body)}`);
+                if (unrelated !== "term") {
+                    const rejected = await api("advisor", "POST", path, body(5));
+                    assert.equal(rejected.status, 409, unrelated);
+                }
+            }
+        });
+        await t.test("three or more failures reject every direct request, even a subset of two", async () => {
+            for (const failures of [3, 4]) {
+                const { path, body } = await makeupFixture("First Makeup", failures);
+                for (const i of [0, 1]) {
+                    const response = await api("advisor", "POST", path, body(i));
+                    assert.equal(response.status, 409);
+                    assert.match(response.body.message, /more than two courses/);
+                }
+                assert.equal(await Removal.countDocuments({}), 0);
+                const draft = await api("advisor", "GET", draftPath());
+                assert.ok(draft.body.mandatoryCourses.every(c => !c.removalCases.includes("second_makeup")));
+            }
+        });
+        await t.test("pending and all-passed results block direct Second Makeup requests", async () => {
+            for (const status of ["current", "unattended", "completed"]) {
+                const { courses, path, body } = await makeupFixture("First Makeup", status === "completed" ? 0 : 2);
+                if (status !== "completed") await Record.updateOne({ student: f.student._id, course: courses[2]._id }, { $set: { status } });
+                assert.equal((await api("advisor", "POST", path, body(0))).status, 409);
+                assert.equal(await Removal.countDocuments({}), 0);
+            }
+        });
+        await t.test("approval recounts the entire pool after a third failure appears", async () => {
+            const { courses, path, body } = await makeupFixture();
+            const created = await api("advisor", "POST", path, body(0));
+            assert.equal(created.status, 201);
+            await Record.updateOne({ student: f.student._id, course: courses[2]._id }, { $set: { status: "failed" } });
+            const response = await api("coordinator", "PATCH", decisionPath(created.body.request), { status: "Approved", responseNote: "Recheck pool" });
+            assert.equal(response.status, 409);
+            assert.match(response.body.message, /more than two courses/);
+            assert.equal((await Removal.findById(created.body.request._id)).status, "Pending");
+        });
+        await t.test("simultaneous Second Makeup submissions cannot reserve more than two subjects", async () => {
+            const { path, body } = await makeupFixture();
+            const attempts = await Promise.all([0, 1, 2, 3].map(i => api("advisor", "POST", path, body(i))));
+            assert.deepEqual(attempts.map(r => r.status).sort(), [201, 201, 409, 409], JSON.stringify(attempts));
+            assert.equal(await Removal.countDocuments({ student: f.student._id, removalCase: "second_makeup", status: "Pending" }), 2);
+        });
+        await t.test("First Makeup HTTP permits four subjects and does not consume Second Makeup slots", async () => {
+            const { path, body } = await makeupFixture("Regular", 4);
+            for (const i of [0, 1, 2, 3]) assert.equal((await api("advisor", "POST", path, body(i))).status, 201);
+            const response = await api("advisor", "GET", draftPath());
+            assert.equal(response.body.secondMakeupSelection.count, 0);
+            assert.equal(await Removal.countDocuments({ removalCase: "first_makeup", status: "Pending" }), 4);
+        });
+        await t.test("Second Makeup approval rejects stale First Makeup results without changing request or schedule", async () => {
+            const { courses, path, body } = await makeupFixture();
+            const created = await api("advisor", "POST", path, body(0));
+            assert.equal(created.status, 201);
+            await Record.updateOne({ student: f.student._id, course: courses[0]._id, assessmentPeriod: "First Makeup" }, { $set: { status: "completed" } });
+            const response = await api("coordinator", "PATCH", decisionPath(created.body.request), { status: "Approved", responseNote: "Try outdated eligibility" });
+            assert.equal(response.status, 409);
+            assert.equal((await Removal.findById(created.body.request._id)).status, "Pending");
+            assert.equal((await Schedule.findById(f.schedule._id)).courses.length, 1);
+        });
+        await t.test("HTTP second-makeup eligibility is independent of total failures and the strict 157-hour deferral boundary", async () => {
             await fixture(); const path = `/workflow-requests/mandatory-removals/${f.student._id}`;
             await Record.create({ student: f.student._id, course: f.m._id, term: f.otherTerm._id, status: "failed", assessmentPeriod: "First Makeup" });
             assert.equal((await api("advisor", "POST", path, { ...submit(), removalCase: "second_makeup" })).status, 201);
             await Removal.deleteMany({});
             const third = await Course.create({ code: "TEST103", name: "Third", creditHours: 3, courseType: "core", majors: ["CSEN"], offeringSeasons: ["Winter"] });
             for (const course of [f.n, third]) await Record.create({ student: f.student._id, course: course._id, term: f.otherTerm._id, status: "failed" });
-            assert.equal((await api("advisor", "POST", path, { ...submit(), removalCase: "second_makeup" })).status, 409);
+            assert.equal((await api("advisor", "POST", path, { ...submit(), removalCase: "second_makeup" })).status, 201);
+            await Removal.deleteMany({});
             await Student.updateOne({ _id: f.student._id }, { $set: { completedCreditHours: 157 } });
             assert.equal((await api("advisor", "POST", path, { ...submit(), removalCase: "deferral_hours" })).status, 409);
             await Student.updateOne({ _id: f.student._id }, { $set: { completedCreditHours: 158 } });

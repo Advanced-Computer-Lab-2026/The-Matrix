@@ -1,0 +1,102 @@
+
+PAGE 1
+ACL  /  ADVANCED COMPUTER LAB UI / UX      DESIGN WITH AI DESIGN THE EXPERIENCE. NOT JUST THE SCREEN. A visual workshop in professional interface decisions 40-minute discussion  /  25-minute design rescue Find an experience Choose your visit Friday, 30 October Check availability Instructor edition    October 2026
+
+PAGE 2
+ACL  /  UIUX WORKSHOP THE WORKSHOP THE SIX CONCEPTS What we will learn today. 02 01 THINK LIKE A USER 05 MIN User goal, context, the next step. 02 VISUAL HIERARCHY 06 MIN What deserves attention first? 03 DESIGN SYSTEMS 07 MIN One coherent visual language. 04 USABILITY 08 MIN Make the common task feel easy. 05 REAL-WORLD BEHAVIOR 06 MIN Errors, devices, and accessibility. 06 GUIDING AI 08 MIN Ask for options; choose, then verify. HOW WE LEARN     Spot the problem    Diagnose    Learn the principle    Apply it
+
+PAGE 3
+ACL  /  UIUX WORKSHOP 1  THINK LIKE A USER SPOT THE PROBLEM Can you book this tour? REFERENCE    Fictional travel demo based on ACL 2024 project themes 03 wanderly.app / experiences / rome-walk WANDERLY Explore Saved My trips M Unlock the magic of Rome Experience unforgettable memories with our curated adventures. Explore more FEATURED EXPERIENCE Rome's best-kept secrets Guided walk  2.5 hours  Maximum 12 DURATION 2.5 hours GROUP SIZE Maximum 12
+
+PAGE 4
+ACL  /  UIUX WORKSHOP 1  THINK LIKE A USER REVEAL What makes booking difficult? REFERENCE    Fictional travel demo based on ACL 2024 project themes 04 wanderly.app / experiences / rome-walk WANDERLY Explore Saved My trips M Unlock the magic of Rome Experience unforgettable memories with our curated adventures. Explore more FEATURED EXPERIENCE Rome's best-kept secrets Guided walk  2.5 hours  Maximum 12 DURATION 2.5 hours GROUP SIZE Maximum 12 1 2 3
+
+PAGE 5
+ACL  /  UIUX WORKSHOP 1  THINK LIKE A USER THE PRINCIPLE A user journey is more than a list of screens. 05 First answer: Who is the user? What is the goal? What must they know at each step? 1 Find Relevant tours 2 Evaluate Price + details 3 Choose Date + time 4 Confirm Result + next step REQUIREMENTS SAY WHAT.  UX DETERMINES HOW. The same booking features can be arranged around a users decision, or scattered across the page.
+
+PAGE 6
+ACL  /  UIUX WORKSHOP 1  THINK LIKE A USER APPLY One possible booking redesign. REFERENCE    Real patterns illustrated using fictional teaching interfaces 06 wanderly.app / experiences / rome-walk WANDERLY Explore Saved My trips M Rome in a morning Small-group walking tour    4.8 / 5    2.5 hours About this experience Explore historic lanes, local landmarks and the Colosseum with a licensed guide. From 39 / person Choose your visit Fri, 30 October 2026 v 10:30 AM v Check availability Free cancellation up to 24 hours before
+
+PAGE 7
+ACL  /  UIUX WORKSHOP 2  VISUAL HIERARCHY SPOT THE PROBLEM Do we need all these cards? REFERENCE    Fictional event demo inspired by ACL 2025 projects 07 pulse.events / events/overview PULSE EVENTS Events Saved My tickets M Community Arts Evening Event information NAME Community Arts Evening CATEGORY Arts and Culture ORGANIZER Cultural Society Quick actions View more information Manage participants Share with friends
+
+PAGE 8
+ACL  /  UIUX WORKSHOP 2  VISUAL HIERARCHY REVEAL Where do the cards get in the way? REFERENCE    Fictional event demo inspired by ACL 2025 projects 08 pulse.events / events/overview PULSE EVENTS Events Saved My tickets M Community Arts Evening Event information NAME Community Arts Evening CATEGORY Arts and Culture ORGANIZER Cultural Society Quick actions View more information Manage participants Share with friends 1 2 3
+
+PAGE 9
+ACL  /  UIUX WORKSHOP 2  VISUAL HIERARCHY PROFESSIONAL GUIDELINE Use cards for independent items, not decoration. REFERENCE    U.S. Web Design System  Cards 09 THE RULE A card is a self-contained subject or summary. Use it for independent items people may compare, select, or open. For related details on a single page, spacing, section headings, and dividers often work better than extra containers. DON'T  Every detail gets another box Profile overview Full name Maya Hassan Role Member Status Active DO  One card per experience Harbour walk 4.8    2 hours From 36 Old town food tour 4.8    2 hours From 36 Museum highlights 4.8    2 hours From 36
+
+PAGE 10
+ACL  /  UIUX WORKSHOP 2  VISUAL HIERARCHY APPLY Group information without extra cards. REFERENCE    Fictional event demo inspired by ACL 2025 projects 10 pulse.events / events/overview PULSE EVENTS Events Saved My tickets M Community Arts Evening Cultural Society    Fri, 30 October    6:30 PM About An evening of art, music and workshops led by local creators. Join us in the main hall. What you need to know LOCATION Main Hall, Building C AVAILABILITY 68 seats left ADMISSION Free Join this event Register to save your place and receive the event details. Register for event
+
+PAGE 11
+ACL  /  UIUX WORKSHOP 2  VISUAL HIERARCHY IT DEPENDS When is whitespace useful? REFERENCE    Real patterns illustrated using fictional teaching interfaces 11 A  Blank state B  Useful empty state MY TRIPS Upcoming bookings MY TRIPS Upcoming bookings No bookings Showing 0 of 0 bookings No upcoming trips You have no bookings yet. Find a trip and your itinerary will appear here. Explore experiences Whitespace is useful when the page still explains the situation and offers a next step.
+
+PAGE 12
+ACL  /  UIUX WORKSHOP 3  DESIGN SYSTEMS SPOT THE PROBLEM Do these pages feel like one app? 12 WANDERLY Explore Saved My trips Explore Rome Discover tours and experiences Search destinations City walks Food tours Find experiences WANDERLY Explore Saved My trips My trips Your upcoming experiences Rome city walk Fri 30 Oct    10:30 Food tour Sat 31 Oct    18:00 View my trips WANDERLY Explore Saved My trips Account Personal information Full name Maya Hassan Email maya@example.com Save changes
+
+PAGE 13
+ACL  /  UIUX WORKSHOP 3  DESIGN SYSTEMS REVEAL Where does consistency break? 13 WANDERLY Explore Saved My trips Explore Rome Discover tours and experiences Search destinations City walks Food tours Find experiences WANDERLY Explore Saved My trips My trips Your upcoming experiences Rome city walk Fri 30 Oct    10:30 Food tour Sat 31 Oct    18:00 View my trips WANDERLY Explore Saved My trips Account Personal information Full name Maya Hassan Email maya@example.com Save changes 1 2 3
+
+PAGE 14
+ACL  /  UIUX WORKSHOP 3  DESIGN SYSTEMS ATLASSIAN FOUNDATIONS Real systems specify tokens, not vibes. REFERENCE    Atlassian Design  Radius + spacing foundations 14 CORNER RADIUS 6px Controls / inputs 8px Cards / containers 12px Large dialogs / tables Actual Atlassian examples; not universal values. SPACING SCALE Atlassian uses an 8px base unit. 4px 8px 12px 16px 24px 32px Related elements closer together. Unrelated sections farther apart. Reference: atlassian.design/foundations/spacing
+
+PAGE 15
+ACL  /  UIUX WORKSHOP 3  DESIGN SYSTEMS ATLASSIAN BUTTON RULE Use one clear primary action in each area. REFERENCE    Atlassian Design  Button usage 15 THE GUIDELINE Primary buttons identify the most important action. If every action is equally prominent, users must work harder to choose. This is an Atlassian-specific usage guideline, but its principle applies broadly. DON'T Profile settings Save Cancel Delete DO Profile settings Delete Cancel Save changes
+
+PAGE 16
+ACL  /  UIUX WORKSHOP 3  DESIGN SYSTEMS MATERIAL THEME BUILDER One source color. A whole set of UI roles. REFERENCE    Google Material Theme Builder  Color roles and typography 16 1  INPUT #2556AE Your source color 2  TONAL PALETTES 10 25 40 60 80 95 Available tones, not six separate brands 3  NAMED ROLES Primary Container Confirm your booking Continue TYPOGRAPHY Display / headings Body / controls Export roles, then map them into your app.
+
+PAGE 17
+ACL  /  UIUX WORKSHOP 3  DESIGN SYSTEMS APPLY One product. One visual language. 17 WANDERLY Explore Saved My trips Explore Rome Discover tours and experiences Search destinations City walks Food tours Find experiences WANDERLY Explore Saved My trips My trips Your upcoming experiences Rome city walk Fri 30 Oct    10:30 Food tour Sat 31 Oct    18:00 View my trips WANDERLY Explore Saved My trips Account Personal information Full name Maya Hassan Email maya@example.com Save changes
+
+PAGE 18
+ACL  /  UIUX WORKSHOP 4  USABILITY SPOT THE PROBLEM Find a Rome food tour under 60. 18 wanderly.app / experiences WANDERLY Explore Saved My trips M Experiences Browse hundreds of incredible experiences, adventures and magical discoveries around the world. City Country Category Price min Price max Duration Rating Language Group size Date Availability Sort Showing 142 experiences. Discover curated adventures for every mood and occasion. Sunset harbour walk 4.8    2 hours From 36 Old town food tour 4.8    2 hours From 36 Museum highlights 4.8    2 hours From 36
+
+PAGE 19
+ACL  /  UIUX WORKSHOP 4  USABILITY REVEAL Which filters slow users down? 19 wanderly.app / experiences WANDERLY Explore Saved My trips M Experiences Browse hundreds of incredible experiences, adventures and magical discoveries around the world. City Country Category Price min Price max Duration Rating Language Group size Date Availability Sort Showing 142 experiences. Discover curated adventures for every mood and occasion. Sunset harbour walk 4.8    2 hours From 36 Old town food tour 4.8    2 hours From 36 Museum highlights 4.8    2 hours From 36 1 2 3
+
+PAGE 20
+ACL  /  UIUX WORKSHOP 4  USABILITY PROGRESSIVE DISCLOSURE Show frequent filters first. REFERENCE    Real patterns illustrated using fictional teaching interfaces 20 THE PRINCIPLE Show the controls people use most. Make the rest easy to find. Hide complexity, not capability. Filter choices should reflect context and screen size. DON'T  Every option competes for space City Country Category Price Rating Language Group size Dates Sort DO  Same capabilities, adapted to screen space DESKTOP Search city or tour Date Price Filters MOBILE Search trips Filters (5)   The filter choices move into a drawer on small screens.
+
+PAGE 21
+ACL  /  UIUX WORKSHOP 4  USABILITY APPLY Fewer controls. Same choices. REFERENCE    Real patterns illustrated using fictional teaching interfaces 21 wanderly.app / experiences WANDERLY Explore Saved My trips M Find an experience Search city or activity   Enter Date Category Price All filters ACTIVE FILTERS Rome  Under 60  Clear all 32 experiences Sunset harbour walk 4.8    2 hours From 36 Old town food tour 4.8    2 hours From 36 Museum highlights 4.8    2 hours From 36
+
+PAGE 22
+ACL  /  UIUX WORKSHOP 4  USABILITY FILTER PANEL Where are the other filters? REFERENCE    Real patterns illustrated using fictional teaching interfaces 22 wanderly.app / experiences WANDERLY Explore Saved My trips M Find an experience Search city or activity Press Enter Date Category Price All filters ACTIVE FILTERS Rome  Under 60  Clear all 32 experiences Sunset harbour walk 4.8    2 hours From 36 Old town food tour 4.8    2 hours From 36 Museum highlights 4.8    2 hours From 36 All filters 12 options  City Rome Country Italy Category Experiences Price minimum 0 Price maximum 60 Duration Any Rating Any Language English Group size Up to 12 Date 30 Oct Availability Available only Sort Recommended Clear all Show 32 results
+
+PAGE 23
+ACL  /  UIUX WORKSHOP 4  USABILITY IT DEPENDS When is horizontal scrolling useful? 22 A    Orders table Goal: compare orders and use row actions B    Workflow board Goal: track stages from left to right Order history Order Customer Email Status #1003 Maya Hassan maya@sample.io Paid #1013 Omar Adel omar@sample.io Paid #1023 Hana Saleh hana@sample.io Pending Edit / refund actions are beyond the visible columns. Order fulfilment SCROLL   New Order #105 2 products Order #106 1 product Packing Order #107 3 products Order #108 2 products Shipped Order #109 1 product Order #110 4 products Done Order #111 2 products Hard to reach important actions Scrolling follows meaningful stages
+
+PAGE 24
+ACL  /  UIUX WORKSHOP 4  USABILITY IT DEPENDS Modal or full page? It depends. REFERENCE    Atlassian Design System  Modal usage 23 A    Long form in a small dialog B    Short confirmation New partner application  Company name Registration number Contact name ... 11 more questions below Cancel this booking? Your reserved place will be released. This cannot be undone. Keep booking Cancel booking Overlay emphasis supports focus; the task still determines whether a modal is appropriate.
+
+PAGE 25
+ACL  /  UIUX WORKSHOP 4  USABILITY APPLY Give complex forms room. REFERENCE    Atlassian Design System  Modal usage 24 WHY A FULL PAGE? Give complex work room for groups, guidance, errors and review. A guided form is one option. A well-organized single page can also work. New partner application Step 2 of 3    Business details Company details Registered company name e.g., Atlas Travel Services Registration number e.g., 01234567 Primary contact Work email address name@company.com Contact person e.g., Lina Hassan Save draft Continue
+
+PAGE 26
+ACL  /  UIUX WORKSHOP 4  USABILITY DO / DONT Group fields. Give useful examples. REFERENCE    Atlassian Design System  Form field guidance 25 DON'T    Field after field DO    Meaningful groups and hints Partner details Enter company... Enter registration... Enter email... Enter full address... Enter contact... Enter additional information... Company Registered business name e.g., Atlas Travel Services Registration number e.g., 01234567 Contact Work email name@company.com Contact person e.g., Lina Hassan
+
+PAGE 27
+ACL  /  UIUX WORKSHOP 4  USABILITY DO / DONT Make row actions easy to find. REFERENCE    Real patterns illustrated using fictional teaching interfaces 27 A  Hidden until hover B  Discoverable row actions Name Created State Actions Workshop Oct 22 Active Museum ticket Oct 22 Active Walking tour Oct 22 Active  Travel guide Oct 22 Active Name Created State Actions Workshop Oct 22 Active Edit Museum ticket Oct 22 Active Edit Walking tour Oct 22 Active Edit Travel guide Oct 22 Active Edit When using a touchscreen or keyboard, important actions must remain discoverable.
+
+PAGE 28
+ACL  /  UIUX WORKSHOP 5  REAL-WORLD BEHAVIOR STATES, FEEDBACK, RECOVERY A perfect screenshot is not the finished interface. 27 BOOKING FLOW DEFAULT Ready to book Choose a date and time. LOADING Booking in progress Please do not submit again. SUCCESS   Booking confirmed It is now in My bookings. CONFLICT ! Time unavailable Choose another time slot. The interface must explain what happened and what the user can do next.
+
+PAGE 29
+ACL  /  UIUX WORKSHOP 5  REAL-WORLD BEHAVIOR RESPONSIVE + TIME-BASED DATA Same information. Different screen and task. 28 Your Rome itinerary 09:00 Walk to Piazza Navona 11:00 Colosseum guided tour 13:00 Lunch at Trastevere 15:00 Vatican Museum 18:00 Sunset viewpoint Your Rome itinerary FRIDAY    TIMELINE 09:00 11:00 13:00 15:00 17:00 19:00 Piazza Navona Colosseum tour Lunch Vatican Museum Sunset viewpoint LIST    precise details TIME VIEW    see the sequence Which view helps someone check what happens next? Which helps compare timing?
+
+PAGE 30
+ACL  /  UIUX WORKSHOP 5  REAL-WORLD BEHAVIOR RESPONSIVE LAYOUT Adapt the layout, not just its width. REFERENCE    Real patterns illustrated using fictional teaching interfaces 30 DESKTOP  1200 PX MOBILE  375 PX Complete your booking Rome city walk    Fri 30 Oct    10:30 AM Contact email maya@example.com Date Fri 30 Oct 2026 Guests 2 adults Booking summary 2 guests    1 tour Total 78 Free cancellation up to 24h Confirm booking Complete booking Rome city walk 2 guests    78   Contact email maya@example.com Date Fri 30 Oct Guests 2 adults Confirm booking Desktop: summary beside the form. Mobile: summary moves above the fields; action spans the width.
+
+PAGE 31
+ACL  /  UIUX WORKSHOP 6  GUIDING AI COMPARE PROMPTS Requirements are not a design brief. 31 VAGUE AI REQUEST A DESIGN BRIEF "Make a beautiful, modern travel website." Requirement copied as-is: "A user should be able to filter trips by price, name, date, language and group size." USER + GOAL A traveler quickly finds a suitable tour. THE SAME REQUIREMENTS Filter by name, price, date, language and group size. DESIGN OPTIONS Suggest two layouts and compare trade-offs. CONSTRAINTS Keep every filter; support small screens and reset. VERIFY Explain choices, then test a real filtering flow. The requirements stay the same. The second prompt gives AI a user, trade-offs and success criteria.
+
+PAGE 32
+ACL  /  UIUX WORKSHOP 6  GUIDING AI COMPARE OPTIONS Choose the right filter layout. 32 A  Filter toolbar Fast, frequent choices Find a trip Search by name Date Price Filters City walk Food tour Best for a few frequent controls. B  Filter sidebar Dense desktop catalog Find a trip Name Price Date Language Group size Best for many recurring filters. C  Filter drawer Mobile-first browsing Find a trip Search tours Filters All filters Price Date Language Best when space is limited. All three can support the same requirements. Choose based on users, context and screen size.
+
+PAGE 33
+ACL  /  UIUX WORKSHOP 6  GUIDING AI THE WORKFLOW AI is your collaborator. You own the design decision. 32 01 UNDERSTAND Inspect current flow 02 PROPOSE Explain alternatives 03 DECIDE Justify selection 04 IMPLEMENT Reuse system 05 VERIFY Test real states A required student move: reject or modify at least one AI suggestion, and say why.
+
+PAGE 34
+ACL  /  UIUX LAB GOOD UI/UX IS NOT A COLLECTION OF RULES. IT IS A SERIES OF DECISIONS YOU CAN DEFEND. Make the users next step obvious. Make every exception intentional. Professional references: Atlassian  Material Design  USWDS 35

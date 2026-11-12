@@ -33,11 +33,12 @@ test("first makeup is available for failed or unattended courses; completed cour
     assert.deepEqual(removalCases(student, "m", [record({ status: "unattended" })]), ["first_makeup"]);
     assert.deepEqual(removalCases(student, "m", [record(), record({ status: "completed" })]), []);
 });
-test("second makeup requires one or two still-failed courses after first makeup", () => {
+test("second makeup counts First Makeup failures rather than unrelated regular failures", () => {
     const records = [record(), record({ assessmentPeriod: "First Makeup" })];
     assert.deepEqual(removalCases(student, "m", records), ["second_makeup"]);
     assert.deepEqual(removalCases(student, "m", [...records, record({ course: "other" })]), ["second_makeup"]);
-    assert.deepEqual(removalCases(student, "m", [...records, record({ course: "other" }), record({ course: "third" })]), []);
+    assert.deepEqual(removalCases(student, "m", [...records, record({ course: "other" }), record({ course: "third" })]), ["second_makeup"]);
+    assert.deepEqual(removalCases(student, "m", [...records, ...["other", "third"].map(course => record({ course, assessmentPeriod: "First Makeup" }))]), []);
     assert.deepEqual(removalCases(student, "m", [...records, record({ assessmentPeriod: "Second Makeup" })]), []);
 });
 test("deferral requires strictly more than 157 completed hours; no pair-based case is invented", () => {

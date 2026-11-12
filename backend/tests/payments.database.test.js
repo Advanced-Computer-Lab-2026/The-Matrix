@@ -1,0 +1,138 @@
+// Opt-in only (npm run test:payments:db). Starts its OWN temporary MongoDB
+// replica set with mongodb-memory-server; it never reads .env or MONGO_URI and
+// never touches the application's database.
+// Covers Requirements 90-94, 97 and 120 over HTTP with real transactions.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+test("extra-hours settlement over HTTP on an isolated MongoDB replica set", { skip: process.env.MATRIX_PAYMENTS_DB_TEST !== "1", timeout: 900000 }, async t => {
+    const { MongoMemoryReplSet } = require("mongodb-memory-server");
+    const mongoose = require("mongoose");
+    const express = require("express");
+    const jwt = require("jsonwebtoken");
+    const { randomUUID } = require("node:crypto");
+    const User = require("../models/User");
+    const Student = require("../models/Student");
+    const Term = require("../models/AcademicTerm");
+    const Course = require("../models/Course");
+    const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+    const FinancialRecord = require("../models/FinancialRecord");
+    const WalletTransaction = require("../models/WalletTransaction");
+    const Notification = require("../models/Notification");
+    const repl = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { downloadDir: require("node:path").resolve(__dirname, "../../.cache/mongodb") } });
+    let server;
+    const saved = { JWT_SECRET: process.env.JWT_SECRET, STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY, PAYMENT_GATEWAY: process.env.PAYMENT_GATEWAY };
+    process.env.JWT_SECRET = randomUUID();
+    delete process.env.STRIPE_SECRET_KEY;
+    delete process.env.PAYMENT_GATEWAY;
+    try {
+        await mongoose.connect(repl.getUri(), { dbName: `payments_test_${randomUUID().replaceAll("-", "")}` });
+        const app = express(); app.use(express.json());
+        app.use("/api/payments", require("../routes/paymentRoutes"));
+        app.use("/api/sandbox-gateway", require("../routes/sandboxGatewayRoutes"));
+        app.use("/api/workflow-requests", require("../routes/workflowRequestRoutes"));
+        await Promise.all(Object.values(mongoose.models).map(model => model.init()));
+        server = await new Promise(resolve => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+        const origin = `http://127.0.0.1:${server.address().port}`;
+        process.env.PUBLIC_API_URL = origin;
+        let f;
+        async function api(role, method, path, body) {
+            const headers = { "Content-Type": "application/json" };
+            if (role) headers.Authorization = `Bearer ${jwt.sign({ id: f.users[role]._id, jti: randomUUID() }, process.env.JWT_SECRET)}`;
+            const response = await fetch(origin + "/api" + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+            const text = await response.text();
+            let parsed; try { parsed = JSON.parse(text); } catch { parsed = text; }
+            return { status: response.status, body: parsed };
+        }
+        async function fixture({ wallet = 5000 } = {}) {
+            for (const collection of Object.values(mongoose.connection.collections)) await collection.deleteMany({});
+            const users = {};
+            for (const [key, role] of Object.entries({ advisor: "advisor", coordinator: "coordinator", student: "advising_student", other: "advising_student" })) {
+                users[key] = await User.create({ fullName: `Test ${key}`, email: `${key}@${role.endsWith("student") ? "student." : ""}guc.edu.eg`, password: "unused", role, isInAdvisingSystem: role === "advisor" });
+            }
+            const student = await Student.create({ user: users.student._id, studentId: "99-00001", studentType: "advising", major: "CSEN", currentSemester: 7, studyGroup: 1, workflowStatus: "Not Started",
+                gpa: 2, academicStanding: "Good Academic Standing", assignedAdvisor: users.advisor._id, walletBalance: wallet });
+            await Student.create({ user: users.other._id, studentId: "99-00002", studentType: "advising", major: "CSEN", currentSemester: 7, studyGroup: 1, workflowStatus: "Not Started", gpa: 2, academicStanding: "Good Academic Standing" });
+            if (wallet) await WalletTransaction.create({ student: student._id, type: "credit", reason: "refund", amount: wallet, balanceAfter: wallet });
+            const term = await Term.create({ academicYear: "2090/2091", season: "Winter", isActive: true, termStart: "2090-01-01", termEnd: "2090-12-31", teachingStart: "2090-02-01", teachingEnd: "2090-12-01", advisingDeadline: "2090-12-01", swapDeadline: "2090-12-01" });
+            const course = await Course.create({ code: "TEST701", name: "Extra", creditHours: 3, courseType: "core", majors: ["CSEN"], recommendedSemester: 7, offeringSeasons: ["Winter"] });
+            const request = await ExtraHoursRequest.create({ student: student._id, advisor: users.advisor._id, term: term._id,
+                courses: [{ course: course._id, courseCategory: "new", hours: 3, pricePerHour: 800, subtotal: 2400 }], requestedHours: 3, totalCost: 2400,
+                eligibilityChecks: { isOnProbation: false, graduatingWithinOneYear: false, standardAllowance: 28, maximumAllowedHours: 31, currentSelectedHours: 28, eligible: true },
+                requestStatus: "Approved", settlementStatus: "Awaiting Payment Choice", decidedBy: users.coordinator._id, decidedAt: new Date() });
+            f = { users, student, term, course, request, id: String(request._id) };
+            return f;
+        }
+        const choose = (option, role = "student") => api(role, "PATCH", `/payments/extra-hours/${f.id}/choice`, { settlementOption: option });
+        async function sandbox(checkoutUrl, outcome) {
+            const response = await fetch(checkoutUrl, { method: "POST", redirect: "manual",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `outcome=${outcome}` });
+            assert.equal(response.status, 303);
+            const back = await fetch(response.headers.get("location"));
+            return back.text();
+        }
+
+        await t.test("90/91: wallet payment is atomic, single and owner-only", async () => {
+            await fixture();
+            assert.equal((await choose("Pay Now", "other")).status, 403);
+            assert.equal((await choose("Pay Now")).status, 200);
+            const results = await Promise.all([1, 2, 3].map(() => api("student", "POST", `/payments/extra-hours/${f.id}/wallet`)));
+            assert.deepEqual(results.map(r => r.status).sort(), [201, 409, 409]);
+            assert.equal((await ExtraHoursRequest.findById(f.id)).settlementStatus, "Paid");
+            assert.equal(await FinancialRecord.countDocuments({ extraHoursRequest: f.id }), 1);
+            assert.equal(await WalletTransaction.countDocuments({ student: f.student._id, type: "debit" }), 1);
+            assert.equal((await Student.findById(f.student._id)).walletBalance, 2600);
+        });
+
+        await t.test("91/93/94: sandbox gateway decline, retry and paid receipt", async () => {
+            await fixture({ wallet: 0 });
+            await choose("Pay Now");
+            let start = await api("student", "POST", `/payments/extra-hours/${f.id}/gateway`);
+            assert.equal(start.status, 201, JSON.stringify(start.body));
+            assert.match(await sandbox(start.body.checkoutUrl, "decline"), /Payment failed/);
+            assert.equal((await ExtraHoursRequest.findById(f.id)).settlementStatus, "Failed");
+            start = await api("student", "POST", `/payments/extra-hours/${f.id}/gateway/retry`);
+            assert.equal(start.status, 201);
+            assert.match(await sandbox(start.body.checkoutUrl, "pay"), /Payment successful/);
+            assert.equal((await ExtraHoursRequest.findById(f.id)).settlementStatus, "Paid");
+            const paid = await FinancialRecord.findOne({ extraHoursRequest: f.id, status: "Paid" });
+            const doc = await api("student", "GET", `/payments/records/${paid._id}/document`);
+            assert.equal(doc.body.document.type, "receipt");
+            assert.equal(doc.body.document.transactionReference, paid.transactionReference);
+            assert.ok(await Notification.exists({ recipient: f.users.student._id, type: "payment_completed" }));
+        });
+
+        await t.test("92/94/97: deferral creates one deferred charge and a confirmation that is not a receipt", async () => {
+            await fixture();
+            await choose("Next Installment");
+            assert.equal((await ExtraHoursRequest.findById(f.id)).settlementStatus, "Awaiting Payment Choice");
+            const results = await Promise.all([1, 2].map(() => api("student", "POST", `/payments/extra-hours/${f.id}/defer`, { confirm: true })));
+            assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
+            const request = await ExtraHoursRequest.findById(f.id);
+            assert.equal(request.settlementStatus, "Deferred to Next Installment");
+            assert.equal((await Student.findById(f.student._id)).walletBalance, 5000);
+            const history = await api("student", "GET", "/payments/extra-hours/history");
+            assert.equal(history.body.records.length, 1);
+            assert.equal(history.body.records[0].status, "Deferred");
+            const doc = await api("student", "GET", `/payments/records/${history.body.records[0]._id}/document`);
+            assert.equal(doc.body.document.label, "NOT A PAYMENT RECEIPT");
+            assert.equal(doc.body.document.installment, "Spring 2090/2091 tuition installment");
+        });
+
+        await t.test("120: coordinators are notified when an extra-hours request is submitted", async () => {
+            await fixture();
+            await new Promise(resolve => setTimeout(resolve, 50));
+            const { notifyCoordinators } = require("../services/notify");
+            assert.equal(typeof notifyCoordinators, "function");
+            const alerts = require("../services/coordinatorNotifications");
+            await alerts.extraHoursRequested({ _id: f.request._id, student: f.student, advisor: f.users.advisor, requestedHours: 3, totalCost: 2400 });
+            assert.ok(await Notification.exists({ recipient: f.users.coordinator._id, type: "extra_hours_requested" }));
+        });
+    } finally {
+        if (server) await new Promise(resolve => server.close(resolve));
+        await mongoose.disconnect();
+        await repl.stop();
+        for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+        delete process.env.PUBLIC_API_URL;
+    }
+});

@@ -26,6 +26,7 @@ import { SwapCenter } from "./swaps.jsx";
 import { SlotChangeRequests } from "./slotChanges.jsx";
 import { GraduationPlans, MyGraduationPlan } from "./graduationPlans.jsx";
 import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
+import { PaymentHistory } from "./payments.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -68,6 +69,7 @@ const navigation = {
     ["preferences", "Preferences", "≡"],
     ["history", "Academic history", "▤"],
     ["wallet", "Wallet", "◉"],
+    ["payments", "Payments", "▣"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -310,7 +312,7 @@ const portalGroups = [
   ["academics", "Academics", ["history", "graduation-plan", "graduation-plans", "terms", "courses", "offerings"]],
   ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals"]],
   ["people", "People", ["students", "advisors"]],
-  ["account", "Account", ["profile", "wallet", "notifications"]],
+  ["account", "Account", ["profile", "wallet", "payments", "notifications"]],
 ];
 
 function portalMenus(currentNav) {
@@ -616,6 +618,12 @@ export default function App() {
     ) : (
       <MissingStudent resource={studentsResource} />
     );
+  else if (page === "payments") content = (
+    <>
+      <PageTitle title="Payments" description="Your extra-hours payments, deferred charges, receipts and confirmations." />
+      <PaymentHistory ctx={ctx} />
+    </>
+  );
   else if (page === "checklist") content = <Checklist go={go} role={role} />;
   return (
     <div className="app portal-app">

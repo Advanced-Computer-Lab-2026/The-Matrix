@@ -29,6 +29,7 @@ import { SlotChangeRequests } from "./slotChanges.jsx";
 import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 import { TEACHING_DAYS, teachingPeriodFor } from "./scheduleDays.js";
 import { ScheduleGrid } from "./ScheduleGrid.jsx";
+import { CalendarSync } from "./calendarSync.jsx";
 export const DAYS = TEACHING_DAYS;
 export function termsFrom(offerings) {
   return [
@@ -1054,6 +1055,9 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
             />
 
           </Panel>
+          {!alternatives && !coursesOnly && ["normal_student", "advising_student"].includes(ctx.role) && (
+            <CalendarSync ctx={ctx} scheduleStatus={data?.status} />
+          )}
           {!alternatives && !ctx.demo && student.studentType === "advising" && ctx.role === "advising_student" && (
             <SlotChangeRequests student={student} ctx={ctx} embedded onScheduleUpdated={resource.reload} />
           )}

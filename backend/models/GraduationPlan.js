@@ -103,7 +103,10 @@ const graduationPlanSchema = new mongoose.Schema(
     }
 );
 
+// Requirement 120: notify coordinators whenever this needs their action.
+require("../services/coordinatorNotifications").attachGraduationPlanHooks(graduationPlanSchema);
+
 module.exports = mongoose.model(
     "GraduationPlan",
     graduationPlanSchema
-);
+);

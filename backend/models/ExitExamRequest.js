@@ -62,7 +62,10 @@ const exitExamRequestSchema = new mongoose.Schema(
     }
 );
 
+// Requirement 120: notify coordinators whenever this needs their action.
+require("../services/coordinatorNotifications").attachExitExamHooks(exitExamRequestSchema);
+
 module.exports = mongoose.model(
     "ExitExamRequest",
     exitExamRequestSchema
-);
+);

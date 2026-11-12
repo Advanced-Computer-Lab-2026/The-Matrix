@@ -11,6 +11,7 @@ const { removalCases, secondMakeupSelection, secondMakeupEligibility } = require
 const { idOf, loadDraftContext } = require("../services/advisingDraft");
 const { refreshDraftSeats } = require("../services/draftSeats");
 const { restrictedPairCourses } = require("../services/restrictedCoursePairs");
+const coordinatorAlerts = require("../services/coordinatorNotifications");
 
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 function handleError(res, error) {
@@ -87,6 +88,14 @@ async function createMandatoryRemovalRequest(req, res) {
                 });
             } finally { await session.endSession(); }
         } else request = await MandatoryRemovalRequest.create(values);
+        // Notify once after persistence/transaction commit, never from a retryable
+        // transaction callback. Notification failure must not turn a saved request
+        // into an error response that encourages the caller to submit it again.
+        try {
+            await coordinatorAlerts.mandatoryRemovalRequested({ _id: request._id, student, advisor: req.user, course });
+        } catch (error) {
+            console.error("Mandatory removal coordinator notification failed:", error.message);
+        }
         return res.status(201).json({ message: "Removal request submitted", request });
     } catch (error) { return handleError(res, error); }
 }

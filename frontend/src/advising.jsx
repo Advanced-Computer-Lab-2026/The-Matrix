@@ -5,8 +5,9 @@ import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Moda
 
 const caseOptions = [
   { value: "first_makeup", label: "First makeup eligibility" },
-  { value: "second_makeup", label: "Second makeup eligibility (one or two failed courses)" },
+  { value: "second_makeup", label: "Second makeup: exactly 1 or 2 First Makeup failures" },
   { value: "deferral_hours", label: "Deferral: more than 157 completed hours" },
+  { value: "restricted_pair", label: "Deferral: restricted course pair in this term" },
 ];
 const termOptions = terms => terms.map(t => ({ value: t._id, label: `${t.season} ${t.academicYear}` }));
 
@@ -71,20 +72,41 @@ export function CourseRemovalButton({ course, onRequest, pending = false, disabl
     onClick={() => onRequest(course)}>{pending ? "Removal requested" : "Request removal"}</Button>;
 }
 
-export function MandatoryRemovalForm({ course, onSubmit, busy, error, onCancel }) {
+export function MandatoryRemovalForm({ course, onSubmit, busy, error, onCancel, secondMakeupCount = 0 }) {
   const [removalCase, setRemovalCase] = useState("");
   const [reason, setReason] = useState("");
-  return <form onSubmit={e => { e.preventDefault(); onSubmit({ course: course._id, removalCase, reason: reason.trim() }); }}>
+  const [pairedCourse, setPairedCourse] = useState(course.restrictedPairs?.[0]?._id || "");
+  const eligibilityAvailable = Array.isArray(course.removalCases);
+  const restrictedPairs = Array.isArray(course.restrictedPairs) ? course.restrictedPairs.filter(pair => pair?._id && pair.code) : [];
+  const availableCases = caseOptions.filter(option => eligibilityAvailable && course.removalCases.includes(option.value) &&
+    (option.value !== "second_makeup" || secondMakeupCount < 2) &&
+    (option.value !== "restricted_pair" || restrictedPairs.length > 0));
+  const validCase = availableCases.some(option => option.value === removalCase);
+  const validPair = restrictedPairs.some(pair => pair._id === pairedCourse);
+  return <form onSubmit={e => { e.preventDefault(); if (!validCase || busy || !reason.trim() || (removalCase === "restricted_pair" && !validPair)) return; onSubmit({ course: course._id, removalCase, reason: reason.trim(), ...(removalCase === "restricted_pair" ? { pairedCourse } : {}) }); }}>
     <p className="draft-removal-course"><strong>{course.code}</strong><span>{course.name}</span></p>
     <p>The Coordinator must approve this request before the course is removed. Your current selections stay in place.</p>
-    <Select required label="Reason category" value={removalCase} onChange={setRemovalCase} options={caseOptions} disabled={busy} />
+    <p>Only reasons supported by the saved academic records and selected term are listed.</p>
+    <p>First Makeup has no subject-count limit. Second Makeup is available only if you failed exactly 1 or 2 courses across all courses taken in the relevant First Makeup attempt.</p>
+    {course.secondMakeupEligibility?.eligible === false && <Notice>{course.secondMakeupEligibility.message}</Notice>}
+    <p role="status">Second Makeup: {secondMakeupCount}/2 subjects pending or approved.{secondMakeupCount >= 2 ? " The limit is reached; another Second Makeup subject cannot be requested." : " You do not have to choose exactly two."}</p>
+    {!eligibilityAvailable && <Notice kind="error">Removal eligibility is unavailable. Close this form and reload the draft. If you recently updated the app, restart the backend first.</Notice>}
+    {eligibilityAvailable && !availableCases.length && <Notice>No removal reason currently applies. Check the academic records and completed hours. For a restricted pair, both courses must be mandatory with published offerings in this term, or present in the saved draft. Save any draft changes and reload.</Notice>}
+    {eligibilityAvailable && !restrictedPairs.length && <p>No restricted partner was found for this course in the selected term. Sharing an ELCT code prefix is not enough: Digital Logic Design (ELCT201) and Electric Circuits I (ELCT301) are different subjects. Electric Circuits I/II (ELCT301/ELCT401) form a sequence.</p>}
+    <Select required label="Reason category" value={validCase ? removalCase : ""} onChange={setRemovalCase} options={availableCases} disabled={busy || !availableCases.length} />
+    {restrictedPairs.length > 0 && <p>Restricted with: {restrictedPairs.map(pair => `${pair.code} (${pair.name})`).join(", ")}. You can request postponing this course instead of taking the pair together.</p>}
+    {validCase && removalCase === "restricted_pair" && <>
+      <Select required label="Other course in the pair" value={pairedCourse} onChange={setPairedCourse}
+        options={restrictedPairs.map(pair => ({ value: pair._id, label: `${pair.code} — ${pair.name}` }))} disabled={busy} />
+      <p>This reason does not require more than 157 completed hours. Physics III theory and practical are allowed together.</p>
+    </>}
     <Field label="Explain the request" hint="Include the academic reason the Coordinator should consider.">
       <textarea required rows={4} maxLength={5000} value={reason} onChange={e => setReason(e.target.value)} disabled={busy} />
     </Field>
     <ErrorBox error={error} />
     <div className="form-actions">
       <Button type="button" disabled={busy} onClick={onCancel}>Cancel</Button>
-      <Button variant="contained" type="submit" disabled={busy || !reason.trim() || !removalCase}>{busy ? "Submitting…" : "Submit removal request"}</Button>
+      <Button variant="contained" type="submit" disabled={busy || !reason.trim() || !validCase || (removalCase === "restricted_pair" && !validPair)}>{busy ? "Submitting…" : "Submit removal request"}</Button>
     </div>
   </form>;
 }
@@ -214,6 +236,7 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
   const [removalCourse, setRemovalCourse] = useState(null);
   const [removalError, setRemovalError] = useState(null);
   const [requestedRemovals, setRequestedRemovals] = useState(new Set());
+  const [requestedSecondMakeups, setRequestedSecondMakeups] = useState(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const removedSelections = useRef(new Map());
@@ -234,6 +257,7 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
     // Loading, failures and stale student/term responses are not empty drafts.
     if (restored === null) return;
     setCourses(restored);
+    setRequestedSecondMakeups(new Set());
     removedSelections.current.clear();
     setError(null);
   }, [draft.data, student.studentId, term]);
@@ -249,6 +273,8 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
   const editable = !data?.schedule || data.schedule.status === "Draft";
   const budget = data ? draftCreditBudget(selected, data.allowance, Boolean(project)) : null;
   const pendingRemovals = new Set((data?.mandatoryCourses || []).filter(c => requestedRemovals.has(`${student.studentId}:${term}:${c._id}`)).map(c => c._id));
+  const secondMakeupCount = new Set([...(data?.secondMakeupSelection?.courseIds || []),
+    ...(data?.mandatoryCourses || []).filter(c => requestedSecondMakeups.has(`${student.studentId}:${term}:${c._id}`)).map(c => c._id)]).size;
   const dirty = data && JSON.stringify(courses) !== JSON.stringify(restoredDraftSelections(data, student.studentId, term));
   function addCourse(offering) {
     if (!editable || busy || draft.loading) return;
@@ -271,6 +297,7 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
     try {
       await ctx.api(`/workflow-requests/mandatory-removals/${encodeURIComponent(student.studentId)}`, { method: "POST", body: { term, ...body } });
       setRequestedRemovals(previous => new Set([...previous, `${student.studentId}:${term}:${body.course}`]));
+      if (body.removalCase === "second_makeup") setRequestedSecondMakeups(previous => new Set([...previous, `${student.studentId}:${term}:${body.course}`]));
       setRemovalCourse(null); ctx.notify("Removal request submitted. The Coordinator will review it before the mandatory requirement changes.");
     } catch (failure) { setRemovalError(failure); } finally { setBusy(false); }
   }
@@ -335,7 +362,7 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
       </div>
     </section>
     {data && removalCourse && <Modal title="Request course removal" onClose={() => !busy && setRemovalCourse(null)}>
-      <MandatoryRemovalForm key={term + ":" + removalCourse._id} course={removalCourse} busy={busy} error={removalError}
+      <MandatoryRemovalForm key={term + ":" + removalCourse._id} course={removalCourse} busy={busy} error={removalError} secondMakeupCount={secondMakeupCount}
         onSubmit={requestRemoval} onCancel={() => setRemovalCourse(null)} />
     </Modal>}
   </>;
@@ -393,6 +420,7 @@ export function MandatoryRemovalRequests({ ctx }) {
         <p>Advisor: {request.advisor?.fullName} · {request.advisor?.email}</p>
         <p>Term: {request.term ? `${request.term.season} ${request.term.academicYear}` : "Legacy request: term must be selected"}</p>
         <p>Case: {caseOptions.find(c => c.value === request.removalCase)?.label || "Legacy request"}</p>
+        {request.pairedCourse && <p>Other course in the pair: {request.pairedCourse.code} — {request.pairedCourse.name}</p>}
         <p>Reason: {request.reason}</p><p>Submitted: {date(request.submittedAt)} · <Badge>{request.status}</Badge></p>
         {request.status === "Pending" ? <>
           {!request.term && <Select required label="Applicable term" value={legacyTerm} onChange={setLegacyTerm} options={termOptions(terms.data?.terms || [])} />}

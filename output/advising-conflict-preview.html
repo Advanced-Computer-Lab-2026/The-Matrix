@@ -1,0 +1,38 @@
+<style>
+#advising-preview .preview-stage{padding:18px 10px;min-height:690px;box-sizing:border-box}
+#advising-preview .product{font:14px/1.55 system-ui,sans-serif;background:light-dark(#fff,#19212d);color:light-dark(#182338,#edf2fa);border:1px solid light-dark(#dce2eb,#39485b);border-radius:14px;padding:24px;max-width:650px;margin:auto}
+#advising-preview h2{font-size:21px;margin:0 0 20px}#advising-preview h3{font-size:16px;margin:0}#advising-preview h4{font-size:14px;margin:16px 0 6px}
+#advising-preview .facts{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:20px}#advising-preview dt{font-size:12px;color:light-dark(#546278,#bac6d9)}#advising-preview dd{margin:4px 0 0;font-weight:600}
+#advising-preview summary{padding:12px 0;font-weight:600}#advising-preview .badge{display:inline-block;font-size:12px;font-weight:600;border-radius:20px;padding:4px 10px;background:light-dark(#fff0d7,#4c3a20);color:light-dark(#744400,#ffda9d)}
+#advising-preview .heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:20px}#advising-preview .rule{border-top:1px solid light-dark(#e0e5ed,#39485b);margin-top:12px}#advising-preview p{margin:12px 0}#advising-preview ul{padding-left:22px}
+#advising-preview table{border-collapse:collapse;width:100%;font-size:13px}#advising-preview td,#advising-preview th{text-align:left;padding:10px 6px;border-bottom:1px solid light-dark(#e0e5ed,#39485b);overflow-wrap:anywhere}#advising-preview small{display:block;color:light-dark(#546278,#bac6d9)}
+@media(max-width:480px){#advising-preview .product{padding:16px}#advising-preview .preview-stage{min-height:860px}#advising-preview .facts{gap:12px}}
+</style>
+<div id="advising-preview" class="viz-carousel viz-dotted-background" aria-label="Conflict resolution previews">
+<section data-variant="Current · sprint-2-member-4">
+<div class="preview-stage"><article class="product" aria-label="Current version sample">
+<h2>Advising summary</h2>
+<dl class="facts"><div><dt>Credit-hour allowance</dt><dd>18 hours</dd></div><div><dt>Schedule status (automatic)</dt><dd>Pending</dd></div><div><dt>Advising reason</dt><dd>No advising reason recorded</dd></div></dl>
+<details><summary class="cursor-interaction">Credit allowance details</summary><p>Standard allowance: 18 hours<br>Probation adjustment: None<br>Credit-hour increase: Not permitted</p></details>
+<div class="heading rule"><strong>Bachelor project</strong><span class="badge">Cannot determine eligibility</span></div>
+<details open><summary class="cursor-interaction">Eligibility requirements <small>1 courses to review</small></summary>
+<ul><li>Complete all English courses, including RPW: RPW</li></ul>
+<details open><summary class="cursor-interaction">Missing information (1)</summary><ul><li>Academic results are missing for: MATH 201</li></ul></details>
+<h4>Missing academic results <span>1</span></h4><ul><li>MATH 201 (missing academic result)</li></ul>
+</details></article></div>
+</section>
+<section data-variant="Incoming · main (closing tag fixed)" hidden>
+<div class="preview-stage"><article class="product" aria-label="Incoming version sample with closing tag corrected">
+<h2>Advising summary</h2>
+<dl class="facts"><div><dt>Credit-hour allowance</dt><dd>18 hours</dd></div><div><dt>Schedule status (automatic)</dt><dd>Pending</dd></div><div><dt>Advising reason</dt><dd>No advising reason recorded</dd></div></dl>
+<details><summary class="cursor-interaction">Credit allowance details</summary><p>Standard allowance: 18 hours<br>Probation adjustment: None<br>Credit-hour increase: Not permitted</p></details>
+<div class="heading rule"><h3>Bachelor-project eligibility</h3><span class="badge">Cannot determine eligibility</span></div>
+<p>Some academic information is missing. Review the course results below before deciding eligibility.</p>
+<details open><summary class="cursor-interaction">View eligibility details · 2 course results to review</summary>
+<p>Eligibility checks semesters 1–6 and all English courses, including RPW. A missing result means the academic record needs confirmation; it does not mean the student failed.</p>
+<p>English requirements, including RPW, need completion or confirmed results. These courses are marked below.</p>
+<p>1 result missing · 1 in progress</p>
+<table aria-label="Bachelor-project academic results"><thead><tr><th>Course</th><th>Requirement</th><th>Recorded result</th></tr></thead><tbody><tr><td><strong>MATH 201</strong><small>Mathematics II</small></td><td>Semesters 1–6</td><td>Result missing</td></tr><tr><td><strong>RPW</strong><small>Research Paper Writing</small></td><td>English course</td><td>In progress</td></tr></tbody></table>
+</details></article></div>
+</section>
+</div>

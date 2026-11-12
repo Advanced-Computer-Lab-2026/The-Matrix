@@ -9,7 +9,8 @@ const mandatoryRemovalRequestSchema = new mongoose.Schema(
         },
 
         term: { type: mongoose.Schema.Types.ObjectId, ref: "AcademicTerm", default: null },
-        removalCase: { type: String, enum: ["first_makeup", "second_makeup", "deferral_hours"], default: undefined },
+        removalCase: { type: String, enum: ["first_makeup", "second_makeup", "deferral_hours", "restricted_pair"], default: undefined },
+        pairedCourse: { type: mongoose.Schema.Types.ObjectId, ref: "Course", default: null },
 
         course: {
             type: mongoose.Schema.Types.ObjectId,

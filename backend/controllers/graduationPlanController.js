@@ -1,120 +1,231 @@
+// Requirements 103-107: an Advisor builds a graduation plan, keeps it as a
+// private draft, updates or deletes the draft, and submits it.
+//
+// Reviewing submitted plans (110-114) lives in graduationPlanReviewController.js.
+// The rules themselves live in services/graduationPlanPolicy.js.
 const mongoose = require("mongoose");
 const Student = require("../models/Student");
-const AcademicTerm = require("../models/AcademicTerm");
-const CourseOffering = require("../models/CourseOffering");
 const GraduationPlan = require("../models/GraduationPlan");
+const ExitExamRequest = require("../models/ExitExamRequest");
+const { assertCanAdvise } = require("../services/advisingAccess");
+const policy = require("../services/graduationPlanPolicy");
 
-function fail(status, message) {
-    throw Object.assign(new Error(message), { status });
+const { fail, idOf } = policy;
+
+function sendError(res, error, fallback) {
+    if (!error.status) console.error(fallback, error);
+    return res.status(error.status || 500).json({
+        message: error.status ? error.message : fallback,
+        ...(error.errors ? { errors: error.errors } : {})
+    });
 }
 
-async function validatePlannedTerms(plannedTerms) {
-    if (!Array.isArray(plannedTerms) || plannedTerms.length === 0) {
-        fail(400, "At least one planned term is required");
-    }
-
-    const seen = new Set();
-    for (const plannedTerm of plannedTerms) {
-        const { season, academicYear, courses } = plannedTerm || {};
-        if (!season || !academicYear || !Array.isArray(courses) || courses.length === 0) {
-            fail(400, "Each planned term requires a season, academic year, and courses");
-        }
-        if (!["Winter", "Spring", "Summer"].includes(season)) {
-            fail(400, "Invalid planned-term season");
-        }
-        const termKey = `${academicYear}:${season}`;
-        if (seen.has(termKey)) fail(400, "A graduation plan cannot repeat a planned term");
-        seen.add(termKey);
-
-        const courseIds = [...new Set(courses.map(String))];
-        if (courseIds.length !== courses.length || courseIds.some(id => !mongoose.isValidObjectId(id))) {
-            fail(400, "Each planned term must contain unique valid course IDs");
-        }
-
-        const term = await AcademicTerm.findOne({ academicYear, season });
-        if (!term) fail(404, `Academic term ${academicYear} ${season} was not found`);
-
-        const offerings = await CourseOffering.find({
-            term: term._id,
-            course: { $in: courseIds },
-            isPublished: true
-        }).select("course");
-        const publishedCourses = new Set(offerings.map(offering => String(offering.course)));
-        if (courseIds.some(courseId => !publishedCourses.has(courseId))) {
-            fail(409, "Graduation plans may contain only courses with published offerings in the planned term");
-        }
-    }
+function requireAdvisor(req) {
+    if (req.user?.role !== "advisor") fail(403, "Only advisors can manage graduation plans");
 }
 
-async function validateStudent(studentId) {
-    if (!mongoose.isValidObjectId(studentId)) fail(400, "Invalid student ID");
-    const student = await Student.findById(studentId);
+// Accepts the university ID ("64-10001") or the MongoDB _id.
+async function findAdvisingStudent(value) {
+    let student = null;
+    if (/^\d{2}-\d{5}$/.test(String(value))) student = await Student.findOne({ studentId: String(value) });
+    else if (mongoose.isValidObjectId(value)) student = await Student.findById(value);
+    else fail(400, "A valid student is required");
     if (!student) fail(404, "Student not found");
     if (student.studentType !== "advising") fail(400, "Graduation plans are only available to advising students");
     return student;
 }
 
-async function createGraduationPlan(req, res) {
-    try {
-        if (!["advisor", "coordinator", "administrator"].includes(req.user?.role)) {
-            return res.status(403).json({ message: "Staff access is required" });
-        }
-        const { student, plannedTerms, exitExamRequest = null } = req.body || {};
-        await validateStudent(student);
-        await validatePlannedTerms(plannedTerms);
-
-        const plan = await GraduationPlan.create({
-            student,
-            advisor: req.user._id,
-            plannedTerms,
-            exitExamRequest,
-            status: "Draft"
-        });
-
-        return res.status(201).json({
-            message: "Graduation plan created successfully",
-            graduationPlan: plan
-        });
-    } catch (error) {
-        return res.status(error.status || 500).json({
-            message: error.status ? error.message : "Failed to create graduation plan"
-        });
+// Runs the shared rules and turns every broken rule into one 409 response.
+function assertValid(context, plannedTerms, options) {
+    const issues = policy.validatePlan(context, plannedTerms, options);
+    if (issues.length) {
+        fail(409, "The graduation plan breaks the advising rules", issues.map(issue => issue.message));
     }
 }
 
+// The plan may reference the student's own exit-exam request (Req 108/109).
+async function resolveExitExam(student, value) {
+    if (!value) return null;
+    if (!mongoose.isValidObjectId(value)) fail(400, "Invalid exit-exam request ID");
+    const request = await ExitExamRequest.findById(value);
+    if (!request || idOf(request.student) !== idOf(student)) fail(404, "Exit-exam request not found for this student");
+    if (request.status === "Rejected") fail(409, "A rejected exit-exam request cannot be used in a graduation plan");
+    return request;
+}
+
+// Drafts are private: a plan that is not yours is reported as missing (404).
+async function findOwnPlan(req) {
+    if (!mongoose.isValidObjectId(req.params.id)) fail(400, "Invalid graduation plan ID");
+    const plan = await GraduationPlan.findById(req.params.id);
+    if (!plan || idOf(plan.advisor) !== idOf(req.user)) fail(404, "Graduation plan not found");
+    return plan;
+}
+
+// POST /api/graduation-plans  (Advisor) - Req 103, 106
+// Creates the plan as a private draft. Completeness is enforced on submit (107),
+// so an unfinished plan can be saved and finished later.
+async function createGraduationPlan(req, res) {
+    try {
+        requireAdvisor(req);
+        const student = await findAdvisingStudent(req.body?.student);
+        assertCanAdvise(req.user, student);
+
+        const plannedTerms = policy.parsePlannedTerms(req.body?.plannedTerms);
+        if (!plannedTerms.length) fail(400, "Assign at least one course to a term");
+
+        if (await GraduationPlan.exists({ student: student._id, status: { $in: ["Submitted", "Accepted"] } })) {
+            fail(409, "This student already has a submitted or accepted graduation plan");
+        }
+        if (await GraduationPlan.exists({ student: student._id, advisor: req.user._id, status: "Draft" })) {
+            fail(409, "You already have a draft for this student. Edit or delete it instead");
+        }
+
+        const exitExam = await resolveExitExam(student, req.body?.exitExamRequest);
+        assertValid(await policy.loadPlanningContext(student), plannedTerms);
+
+        const plan = await GraduationPlan.create({
+            student: student._id,
+            advisor: req.user._id,
+            plannedTerms,
+            exitExamRequest: exitExam?._id ?? null,
+            status: "Draft"
+        });
+        return res.status(201).json({ message: "Graduation plan saved as a private draft", graduationPlan: plan });
+    } catch (error) {
+        return sendError(res, error, "Failed to create graduation plan");
+    }
+}
+
+// PUT /api/graduation-plans/:id  (Advisor) - Req 104
 async function updateGraduationPlan(req, res) {
     try {
-        if (!["advisor", "coordinator", "administrator"].includes(req.user?.role)) {
-            return res.status(403).json({ message: "Staff access is required" });
-        }
-        if (!mongoose.isValidObjectId(req.params.id)) fail(400, "Invalid graduation plan ID");
-        const plan = await GraduationPlan.findById(req.params.id);
-        if (!plan) fail(404, "Graduation plan not found");
-        // Drafts are private to their creator; submitted and accepted plans are read-only.
-        if (String(plan.advisor) !== String(req.user._id)) fail(404, "Graduation plan not found");
+        requireAdvisor(req);
+        const plan = await findOwnPlan(req);
         if (plan.status !== "Draft") fail(409, "Only draft graduation plans can be updated");
 
-        const plannedTerms = req.body?.plannedTerms ?? plan.plannedTerms;
-        await validatePlannedTerms(plannedTerms);
-        plan.plannedTerms = plannedTerms;
-        if (req.body?.exitExamRequest !== undefined) {
-            plan.exitExamRequest = req.body.exitExamRequest || null;
-        }
-        await plan.save();
+        const student = await Student.findById(plan.student);
+        if (!student) fail(404, "Student not found");
+        assertCanAdvise(req.user, student);
 
-        return res.status(200).json({
-            message: "Graduation plan updated successfully",
-            graduationPlan: plan
+        const plannedTerms = req.body?.plannedTerms !== undefined
+            ? policy.parsePlannedTerms(req.body.plannedTerms)
+            : policy.normalizeSavedTerms(plan.plannedTerms);
+        if (!plannedTerms.length) fail(400, "Assign at least one course to a term");
+
+        const exitExam = req.body?.exitExamRequest !== undefined
+            ? await resolveExitExam(student, req.body.exitExamRequest)
+            : null;
+        assertValid(await policy.loadPlanningContext(student), plannedTerms);
+
+        plan.plannedTerms = plannedTerms;
+        if (req.body?.exitExamRequest !== undefined) plan.exitExamRequest = exitExam?._id ?? null;
+        await plan.save();
+        return res.json({ message: "Graduation plan updated", graduationPlan: plan });
+    } catch (error) {
+        return sendError(res, error, "Failed to update graduation plan");
+    }
+}
+
+// DELETE /api/graduation-plans/:id  (Advisor) - Req 105
+async function deleteGraduationPlan(req, res) {
+    try {
+        requireAdvisor(req);
+        const plan = await findOwnPlan(req);
+        if (plan.status !== "Draft") fail(409, "Only draft graduation plans can be deleted");
+
+        // Matching on the status makes a delete racing a submit safe.
+        const result = await GraduationPlan.deleteOne({ _id: plan._id, advisor: req.user._id, status: "Draft" });
+        if (!result.deletedCount) fail(409, "This graduation plan was submitted before it could be deleted");
+        return res.json({ message: "Graduation plan deleted" });
+    } catch (error) {
+        return sendError(res, error, "Failed to delete graduation plan");
+    }
+}
+
+// PATCH /api/graduation-plans/:id/submit  (Advisor) - Req 107
+async function submitGraduationPlan(req, res) {
+    try {
+        requireAdvisor(req);
+        const plan = await findOwnPlan(req);
+        if (plan.status !== "Draft") fail(409, "This graduation plan has already been submitted");
+
+        const student = await Student.findById(plan.student);
+        if (!student) fail(404, "Student not found");
+        assertCanAdvise(req.user, student);
+
+        const exitExam = plan.exitExamRequest ? await ExitExamRequest.findById(plan.exitExamRequest) : null;
+        assertValid(
+            await policy.loadPlanningContext(student),
+            policy.normalizeSavedTerms(plan.plannedTerms),
+            { requireComplete: true, exitExam }
+        );
+
+        // Only a Draft can become Submitted, and only once. The model hook
+        // notifies the coordinators (Req 120) when the status changes.
+        const submitted = await GraduationPlan.findOneAndUpdate(
+            { _id: plan._id, advisor: req.user._id, status: "Draft" },
+            { $set: { status: "Submitted", submittedAt: new Date() } },
+            { returnDocument: "after" }
+        );
+        if (!submitted) fail(409, "This graduation plan was changed by someone else. Reload and try again");
+        return res.json({ message: "Graduation plan submitted to the coordinator", graduationPlan: submitted });
+    } catch (error) {
+        return sendError(res, error, "Failed to submit graduation plan");
+    }
+}
+
+// GET /api/graduation-plans/drafts  (Advisor) - Req 106
+// Only the creating advisor ever sees a draft. Includes drafts the Coordinator
+// rejected (returned to draft), with the coordinator's note.
+async function listMyDrafts(req, res) {
+    try {
+        requireAdvisor(req);
+        const drafts = await GraduationPlan.find({ advisor: req.user._id, status: "Draft" })
+            .sort({ updatedAt: -1 })
+            .populate({ path: "student", select: "studentId user", populate: { path: "user", select: "fullName email" } })
+            .populate("plannedTerms.courses", "code name creditHours")
+            .populate({ path: "exitExamRequest", select: "status course", populate: { path: "course", select: "code" } })
+            .lean();
+        return res.json({
+            drafts: drafts.map(draft => {
+                const last = draft.decisionHistory?.[draft.decisionHistory.length - 1];
+                return {
+                    ...draft,
+                    returnedByCoordinator: last?.decision === "Rejected",
+                    returnNote: last?.decision === "Rejected" ? last.responseNote : ""
+                };
+            })
         });
     } catch (error) {
-        return res.status(error.status || 500).json({
-            message: error.status ? error.message : "Failed to update graduation plan"
+        return sendError(res, error, "Failed to load your drafts");
+    }
+}
+
+// GET /api/graduation-plans/context/:studentId  (Advisor) - feeds the builder screen
+// Remaining courses, the upcoming terms with their credit limits, and exit-exam eligibility.
+async function getPlanningContext(req, res) {
+    try {
+        requireAdvisor(req);
+        assertCanAdvise(req.user, req.student);
+        const context = await policy.loadPlanningContext(req.student);
+        const exam = await ExitExamRequest.findOne({ student: req.student._id }).sort({ submittedAt: -1 })
+            .select("status course reason responseNote").lean();
+        const described = policy.describeContext(context);
+        return res.json({
+            student: { _id: req.student._id, studentId: req.student.studentId, major: req.student.major, currentSemester: req.student.currentSemester },
+            ...described,
+            exitExam: { ...described.exitExam, request: exam }
         });
+    } catch (error) {
+        return sendError(res, error, "Failed to load the planning data");
     }
 }
 
 module.exports = {
     createGraduationPlan,
     updateGraduationPlan,
-    validatePlannedTerms
+    deleteGraduationPlan,
+    submitGraduationPlan,
+    listMyDrafts,
+    getPlanningContext
 };

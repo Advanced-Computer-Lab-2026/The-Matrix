@@ -356,6 +356,7 @@ module.exports = {
     getGraduationPlan,
     getMyGraduationPlan,
     decideGraduationPlan,
+    termIndex,
     fitsWithinOneYear,
     displayStatus
 };

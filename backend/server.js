@@ -33,6 +33,7 @@ app.use("/api/student-schedules", studentScheduleRoutes);
 app.use("/api/swaps", require("./routes/swapRoutes"));
 app.use("/api/slot-change-requests", require("./routes/slotChangeRoutes"));
 app.use("/api/graduation-plans", require("./routes/graduationPlanRoutes"));
+app.use("/api/exit-exams", require("./routes/exitExamRoutes"));
 app.use("/api/schedule-activities", require("./routes/scheduleActivityRoutes"));
 app.use("/api/workflow-requests", require("./routes/workflowRequestRoutes"));
 app.use("/api/course-offerings", courseOfferingRoutes);
@@ -64,7 +65,7 @@ app.get("/", function (req, res) {
 
 app.use("/api/students", studentRoutes);
 app.use("/api/students", schedulingPreferenceRoutes);
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 
 
 app.listen(PORT, function () {

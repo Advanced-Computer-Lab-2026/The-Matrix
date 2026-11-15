@@ -1,9 +1,3 @@
-// Requirements 103-107: an Advisor builds a graduation plan, saves it as a
-// private draft, updates or deletes the draft, and submits it.
-//
-// Two screens in one file:
-//   GraduationPlanBuilder  - "My private drafts" list (106) with New / Edit / Delete (104, 105)
-//   PlanEditor             - assign every remaining course to a term, save (103, 106) or submit (107)
 import { Button } from "@mui/material";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -16,7 +10,7 @@ const termLabel = (term) => `${term.season} ${term.academicYear}`;
 const REASONS = { failed: "Failed", unattended: "Unattended", not_taken: "Not taken yet" };
 
 export function GraduationPlanBuilder({ ctx }) {
-  // null = show the list; {} = new plan; a draft = edit that draft
+  // null shows the list; an empty object opens a new plan.
   const [editor, setEditor] = useState(null);
   const [removing, setRemoving] = useState(null);
   const drafts = useResource(
@@ -34,10 +28,9 @@ export function GraduationPlanBuilder({ ctx }) {
     <Panel title="My private drafts"
       action={<Button variant="contained" disabled={ctx.demo} onClick={() => setEditor({})}>New graduation plan</Button>}>
       <p className="muted">
-        A draft is visible only to you. The coordinator and the student see a plan once you submit it.
-        Plans the coordinator rejected return here so you can correct and resubmit them.
+        Only you can view drafts.
       </p>
-      {ctx.demo && <Notice>Sign in to build live graduation plans.</Notice>}
+      {ctx.demo && <Notice>Sign in to create a graduation plan.</Notice>}
       <ErrorBox error={drafts.error} retry={drafts.reload} />
       {drafts.loading ? <Loading /> : <Table label="My graduation plan drafts"
         rows={drafts.data?.drafts || []}
@@ -77,11 +70,11 @@ function PlanEditor({ ctx, draft, onClose }) {
   );
   const [studentId, setStudentId] = useState(draft?.student?.studentId || "");
   const [planId, setPlanId] = useState(draft?._id || "");
-  const [assignments, setAssignments] = useState({}); // courseId -> term id ("" = not assigned)
+  const [assignments, setAssignments] = useState({}); // Course ID to term ID; "" means unassigned.
   const [useExitExam, setUseExitExam] = useState(Boolean(draft?.exitExamRequest));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [confirm, setConfirm] = useState(""); // "submit" | "delete" | ""
+  const [confirm, setConfirm] = useState("");
 
   const context = useResource(
     (signal) => studentId && !ctx.demo
@@ -91,7 +84,7 @@ function PlanEditor({ ctx, draft, onClose }) {
   );
   const data = context.data;
 
-  // Editing: place each saved course in its term once the term ids are known.
+  // Saved plans identify terms by season and year; the editor uses term IDs.
   useEffect(() => {
     if (!data || !draft) return;
     const termIds = new Map(data.upcomingTerms.map((t) => [`${t.academicYear}:${t.season}`, t._id]));
@@ -125,7 +118,6 @@ function PlanEditor({ ctx, draft, onClose }) {
 
   const assign = (courseId, termId) => setAssignments((current) => ({ ...current, [courseId]: termId }));
 
-  // The same rules run on the server; its messages are shown if a rule is broken.
   const body = () => ({
     plannedTerms: data.upcomingTerms
       .map((t) => ({
@@ -142,7 +134,7 @@ function PlanEditor({ ctx, draft, onClose }) {
       return planId;
     }
     const created = await ctx.api(root, { method: "POST", body: { ...body(), student: studentId } });
-    setPlanId(created.graduationPlan._id); // later saves update this draft
+    setPlanId(created.graduationPlan._id);
     return created.graduationPlan._id;
   }
   async function saveDraft() {
@@ -150,7 +142,7 @@ function PlanEditor({ ctx, draft, onClose }) {
     setError(null);
     try {
       await save();
-      ctx.notify("Draft saved. Only you can see it until you submit it.");
+      ctx.notify("Draft saved.");
     } catch (failure) {
       setError(failure);
     } finally {
@@ -209,15 +201,13 @@ function PlanEditor({ ctx, draft, onClose }) {
 
         <Panel title="Remaining courses">
           <p className="muted">
-            Assign every remaining course to the next Winter, Spring or Summer term. A course appears only in
-            terms where it is offered, and a course must come after its prerequisites.
+            Assign courses to a term after their prerequisites. Only available terms are listed.
           </p>
           <Table label="Remaining courses" rows={courses} columns={courseColumns}
             empty="This student has no remaining courses." />
         </Panel>
 
         {data.electiveSlots > 0 && <Panel title={`Electives (${data.electiveSlots} slot${data.electiveSlots === 1 ? "" : "s"} remaining)`}>
-          <p className="muted">Choose elective courses to fill the remaining slots.</p>
           <Table label="Elective courses" rows={electives} columns={courseColumns} empty="No elective courses are available." />
         </Panel>}
 

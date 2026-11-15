@@ -11,7 +11,7 @@ const caseOptions = [
 ];
 const termOptions = terms => terms.map(t => ({ value: t._id, label: `${t.season} ${t.academicYear}` }));
 
-// Display arithmetic only. Eligibility and settled approvals come from the draft API.
+// Eligibility and approved extra hours come from the draft API.
 export function draftCreditBudget(selected, allowance, project = false) {
   if (selected.some(o => o.course?.creditHours == null || !Number.isFinite(Number(o.course.creditHours)) || Number(o.course.creditHours) < 0)) {
     return { selectedHours: null, allowedHours: null, extraHours: null, approvedExtraHours: null,
@@ -45,7 +45,7 @@ export function restoredDraftSelections(data, studentId, term) {
 }
 
 export function DraftSaveHelp() {
-  return <Notice>You can save an incomplete draft and continue editing it later. Saved courses and teaching-group selections are restored when you return to this student and academic term. Complete outstanding items before sending the schedule for student review.</Notice>;
+  return <Notice>Save your draft to continue later. Resolve outstanding items before sending it for student review.</Notice>;
 }
 
 export function DraftCreditHours({ budget, allowance, project }) {
@@ -86,13 +86,12 @@ export function MandatoryRemovalForm({ course, onSubmit, busy, error, onCancel, 
   return <form onSubmit={e => { e.preventDefault(); if (!validCase || busy || !reason.trim() || (removalCase === "restricted_pair" && !validPair)) return; onSubmit({ course: course._id, removalCase, reason: reason.trim(), ...(removalCase === "restricted_pair" ? { pairedCourse } : {}) }); }}>
     <p className="draft-removal-course"><strong>{course.code}</strong><span>{course.name}</span></p>
     <p>The Coordinator must approve this request before the course is removed. Your current selections stay in place.</p>
-    <p>Only reasons supported by the saved academic records and selected term are listed.</p>
     <p>First Makeup has no subject-count limit. Second Makeup is available only if you failed exactly 1 or 2 courses across all courses taken in the relevant First Makeup attempt.</p>
     {course.secondMakeupEligibility?.eligible === false && <Notice>{course.secondMakeupEligibility.message}</Notice>}
     <p role="status">Second Makeup: {secondMakeupCount}/2 subjects pending or approved.{secondMakeupCount >= 2 ? " The limit is reached; another Second Makeup subject cannot be requested." : " You do not have to choose exactly two."}</p>
-    {!eligibilityAvailable && <Notice kind="error">Removal eligibility is unavailable. Close this form and reload the draft. If you recently updated the app, restart the backend first.</Notice>}
+    {!eligibilityAvailable && <Notice kind="error">Removal eligibility is unavailable. Close this form and reload the draft.</Notice>}
     {eligibilityAvailable && !availableCases.length && <Notice>No removal reason currently applies. Check the academic records and completed hours. For a restricted pair, both courses must be mandatory with published offerings in this term, or present in the saved draft. Save any draft changes and reload.</Notice>}
-    {eligibilityAvailable && !restrictedPairs.length && <p>No restricted partner was found for this course in the selected term. Sharing an ELCT code prefix is not enough: Digital Logic Design (ELCT201) and Electric Circuits I (ELCT301) are different subjects. Electric Circuits I/II (ELCT301/ELCT401) form a sequence.</p>}
+    {eligibilityAvailable && !restrictedPairs.length && <p>No restricted course pair applies in this term.</p>}
     <Select required label="Reason category" value={validCase ? removalCase : ""} onChange={setRemovalCase} options={availableCases} disabled={busy || !availableCases.length} />
     {restrictedPairs.length > 0 && <p>Restricted with: {restrictedPairs.map(pair => `${pair.code} (${pair.name})`).join(", ")}. You can request postponing this course instead of taking the pair together.</p>}
     {validCase && removalCase === "restricted_pair" && <>
@@ -126,7 +125,6 @@ export function MandatoryDraftCourses({ courses, selected, onRequestRemoval, pen
   </Panel>;
 }
 
-// The server owns academic eligibility. These helpers only apply draft editing rules.
 export function eligibleDraftOfferings(offerings, courses) {
   return offerings.filter(o => !o.eligibilityIssues?.length && !courses.some(c => idOf(c.offering) === idOf(o)))
     .sort((a, b) => Number(b.mandatory) - Number(a.mandatory) || a.course.code.localeCompare(b.course.code));
@@ -154,7 +152,6 @@ export function EligibleCoursesInfo({ offerings, summary, missingMandatory }) {
       <summary>Course eligibility review</summary>
       <p>{summary.catalogueCourses} courses in the catalogue; {summary.publishedOfferings} published offerings in this term; {summary.eligibleOfferings} academically eligible offerings before draft selections.</p>
       <ul>{summary.exclusionReasons.map(({ reason, count }) => <li key={reason}>{reason}: {count}</li>)}</ul>
-      <p>A course may have more than one exclusion reason. Course availability is based on the selected term, curriculum and recorded results.</p>
     </details>}
   </>;
 }
@@ -254,7 +251,7 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
   }, [path, term]);
   useEffect(() => {
     const restored = restoredDraftSelections(draft.data, student.studentId, term);
-    // Loading, failures and stale student/term responses are not empty drafts.
+    // A null result must not overwrite edits with an empty or stale draft.
     if (restored === null) return;
     setCourses(restored);
     setRequestedSecondMakeups(new Set());
@@ -349,7 +346,7 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
               {(data.mandatoryCourses || []).filter(course => course.eligibilityIssues?.length).map(course => <p key={course._id}><strong>{course.code}</strong><br />{course.eligibilityIssues.join("; ")}</p>)}
             </details>}
           </div>}
-          {!data && !draft.loading && <p className="draft-course-list-empty">{ctx.demo ? "Sign in to use the live advising workflow." : "Select an academic term to load available courses."}</p>}
+          {!data && !draft.loading && <p className="draft-course-list-empty">{ctx.demo ? "Sign in to edit advising schedules." : "Select an academic term to load available courses."}</p>}
         </aside>
         <section className="draft-editor-main" aria-label="Schedule editor">
           <ErrorBox error={terms.error || draft.error || error} retry={draft.reload} />

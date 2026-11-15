@@ -65,8 +65,8 @@ test("Member 3 staff views render with existing shared components", async t => {
       }
       assert.deepEqual(restoredDraftSelections({ ...data, schedule: null }, "99-00001", "winter"), []);
       const html = renderToStaticMarkup(React.createElement(DraftSaveHelp));
-      assert.match(html, /save an incomplete draft and continue editing it later/);
-      assert.match(html, /Saved courses and teaching-group selections are restored/);
+      assert.match(html, /Save your draft to continue later/);
+      assert.match(html, /Resolve outstanding items before sending it for student review/);
     });
     await t.test("73: frontend live arithmetic agrees with the shared backend summary", () => {
       const { calculateCreditHours } = createRequire(import.meta.url)("../../backend/services/advisingDraft.js");
@@ -162,7 +162,7 @@ test("Member 3 staff views render with existing shared components", async t => {
       assert.equal(draftCreditBudget([mandatory, optional], allowance).canSave, false);
       assert.equal(draftCreditBudget([mandatory, { ...optional, approvedExtraHours: 4 }], allowance).canSave, true);
       assert.equal(draftCreditBudget([mandatory, { ...optional, approvedExtraHours: 4 }], { ...allowance, maximumApprovedTotal: 30 }).canSave, false);
-      assert.equal(draftCreditBudget([optional], allowance, true).canSave, true); // Existing unpaid project proposal flow.
+      assert.equal(draftCreditBudget([optional], allowance, true).canSave, true);
       assert.equal(draftCreditBudget([optional], { ...allowance, probation: true }, true).canSave, false);
     });
     await t.test("24: administrator offerings page renders the duplication action", () => {
@@ -198,7 +198,8 @@ test("Member 3 staff views render with existing shared components", async t => {
     });
     await t.test("59: old API payloads show a concrete missing-field error without inventing calculations", () => {
       const html = renderToStaticMarkup(React.createElement(AdvisingSummary, { student: { workflowStatus: "Draft", gpa: 2.35, currentSemester: 3 } }));
-      assert.match(html, /API response is missing advising calculations/); assert.match(html, /Not eligible/);
+      assert.match(html, /Advising information is unavailable/); assert.match(html, /Not eligible/);
+      assert.match(html, /Reload the student&#x27;s profile or contact an administrator/);
       assert.doesNotMatch(html, /34 hours|available when student details are loaded/);
     });
     await t.test("60: project tab is available to the assigned advisor and coordinator, with draft and approval navigation", () => {

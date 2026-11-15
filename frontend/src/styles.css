@@ -275,7 +275,7 @@ small {
   margin-bottom: 18px;
   min-width: 0;
 }
-/* Floating labels need their own vertical room outside the outlined input. */
+/* Reserve space above outlined inputs for floating labels. */
 .field-control.MuiFormControl-root {
   min-width: 0;
   margin-top: 10px;
@@ -497,6 +497,79 @@ main {
 }
 .staff-overview-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 23vw, 320px); gap: 24px; align-items: start; }
 .staff-overview-main { min-width: 0; }
+.staff-overview-grid.staff-overview-full { grid-template-columns: minmax(0, 1fr); }
+.overview-notifications { margin-top: 24px; }
+.coordinator-inbox { width: 100%; background: var(--paper); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.coordinator-inbox-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 0 24px; padding: 20px 0; border-bottom: 1px solid var(--border); }
+.coordinator-inbox-heading h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.05rem; }
+.coordinator-inbox-count { display: inline-grid; place-items: center; min-width: 24px; padding: 3px 7px; border-radius: 6px; background: #eeebf9; color: #51418d; font-size: .72rem; }
+.coordinator-inbox-actions { display: flex; align-items: center; gap: 16px; }
+.coordinator-inbox-actions .text-button, .coordinator-inbox-meta .text-button { color: #51418d; font-size: .75rem; }
+.coordinator-inbox-actions .text-button:disabled { color: var(--muted); opacity: .6; cursor: default; }
+.coordinator-inbox-actions .text-button span { margin-left: 5px; }
+.coordinator-inbox-expand { display: grid; place-items: center; width: 32px; height: 32px; padding: 6px; border: 0; border-radius: 6px; background: #f3f3f5; color: #293447; }
+.coordinator-inbox-expand:hover { background: #e8eaf0; }
+.coordinator-inbox-expand svg { width: 18px; height: 18px; }
+.coordinator-inbox-feed { padding: 0 24px 8px; }
+.coordinator-inbox-group h3 { margin: 0; padding: 20px 0 6px; color: var(--muted); font-size: .72rem; font-weight: 500; }
+.coordinator-inbox-group + .coordinator-inbox-group { border-top: 1px solid var(--border); }
+.coordinator-inbox-group ul { list-style: none; margin: 0; padding: 0; }
+.coordinator-inbox-entry { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 20px 0; }
+.coordinator-inbox-entry + .coordinator-inbox-entry { border-top: 1px solid var(--border); }
+.coordinator-inbox .notification-open { display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: transparent; text-align: left; color: inherit; font-weight: 400; }
+.notification-open:hover .notification-item-title { color: #344f75; text-decoration: underline; text-underline-offset: 3px; }
+.notification-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-left: 58px; }
+.coordinator-inbox .notification-row-actions .text-button { margin: 0; color: #344f75; font-size: .85rem; }
+.coordinator-inbox-marker { position: relative; flex: 0 0 44px; padding-top: 2px; }
+.notification-category-symbol { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: #edf0f4; color: #42516a; }
+.notification-category-symbol svg { width: 21px; height: 21px; }
+.coordinator-inbox-dot { position: absolute; top: -4px; left: -6px; width: 7px; height: 7px; border-radius: 50%; background: #d7453f; }
+.coordinator-inbox-message { flex: 1; min-width: 0; }
+.notification-item-title { display: block; margin: 0 0 8px; font-size: 1.1rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.coordinator-inbox-entry.is-unread .notification-item-title { font-weight: 750; }
+.notification-item-preview { display: block; margin: 0; font-size: 1rem; line-height: 1.65; overflow-wrap: anywhere; }
+.notification-message-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: .8rem; }
+.notification-message-heading > span:last-child { margin-left: auto; }
+.notification-message-dialog .MuiDialog-paper { width: min(620px, calc(100% - 32px)); max-width: 620px; min-width: 0; margin: 16px; overflow-x: hidden; }
+.notification-message-dialog .modal-title { position: static; margin: 0; padding: 18px 22px; gap: 12px; flex-shrink: 0; }
+.notification-message-dialog .modal-title h2 { flex: 1; min-width: 0; font-size: 1.05rem; line-height: 1.45; overflow-wrap: anywhere; }
+.notification-message-dialog .modal-title button { flex: 0 0 auto; }
+.notification-message-dialog .MuiDialogContent-root { min-width: 0; padding: 20px 22px; overflow-x: hidden; }
+.notification-full-message { margin: 18px 0; max-width: 100%; white-space: pre-wrap; word-break: normal; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.65; }
+.notification-related-details { border-top: 1px solid var(--border); padding-top: 16px; }
+.notification-related-details h3 { margin: 0 0 5px; font-size: .9rem; }
+.notification-details-caption { margin: 0 0 14px; color: var(--muted); font-size: .75rem; }
+.notification-related-details dl { margin: 0; display: grid; gap: 14px; }
+.notification-related-details dl > div { display: grid; grid-template-columns: minmax(0, 135px) minmax(0, 1fr); gap: 14px; }
+.notification-related-details dt { font-size: .8rem; color: var(--muted); }
+.notification-related-details dd { min-width: 0; margin: 0; font-size: .85rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .notification-message-dialog .modal-title { padding: 16px; }
+  .notification-message-dialog .MuiDialogContent-root { padding: 16px; }
+  .notification-related-details dl > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+.coordinator-inbox-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-top: 8px; }
+.coordinator-inbox-meta time { color: var(--muted); font-size: .8rem; }
+.coordinator-inbox :is(button):focus-visible { outline: 2px solid #6550b7; outline-offset: 3px; }
+.notification-feed-compact .coordinator-inbox-heading { padding-block: 14px; }
+.notification-feed-compact .coordinator-inbox-group h3 { padding-top: 12px; padding-bottom: 2px; }
+.notification-feed-compact .coordinator-inbox-entry { padding-block: 10px; gap: 2px; }
+.notification-feed-compact .notification-item-title { margin-bottom: 3px; font-size: 1rem; }
+.notification-feed-compact .notification-item-preview { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9rem; }
+.notification-feed-compact .coordinator-inbox-meta { margin-top: 4px; }
+.notification-feed-compact .notification-row-actions .text-button { padding-block: 3px; font-size: .75rem; }
+.notification-feed-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 24px; border-top: 1px solid var(--border); }
+.notification-feed-footer > span { color: var(--muted); font-size: .75rem; }
+.notification-feed-footer .text-button { font-size: .8rem; }
+@media (max-width: 600px) {
+  .coordinator-inbox-heading { margin-inline: 16px; padding-block: 16px; }
+  .coordinator-inbox-feed { padding-inline: 16px; }
+  .coordinator-inbox-actions { gap: 10px; }
+  .coordinator-inbox-entry { gap: 10px; }
+  .coordinator-inbox-entry { flex-wrap: wrap; }
+  .coordinator-inbox .notification-open { flex-basis: 100%; gap: 10px; }
+  .notification-row-actions { margin-left: 54px; }
+}
 @media (max-width: 1120px) {
   .staff-overview-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1920,7 +1993,6 @@ footer span {
   .semester-banner-image { min-height: 120px; }
 }
 
-/* Shared chrome and the sign-in screen use the semester banner's navy. */
 :root { --matrix-navy: #152641; }
 .sidebar, .topbar {
   background: var(--matrix-navy);
@@ -2188,6 +2260,7 @@ footer span {
   color: #edf0f5;
 }
 .portal-header .account-notifications:hover { background: #304663; }
+.portal-header .account-notifications[aria-current="page"] { background: #eee8d7; color: #1c263d; }
 .portal-header .account-profile:focus-visible,
 .portal-header .account-notifications:focus-visible,
 .portal-header .account-logout:focus-visible {
@@ -2229,10 +2302,6 @@ footer span {
 .top-navigation .MuiListItemButton-root {
   padding-inline: 12px;
   font-weight: 650;
-}
-.top-navigation .MuiListItemButton-root.portal-utility:not(.Mui-selected) {
-  color: #cad4e2;
-  font-weight: 500;
 }
 .top-navigation .portal-utility:first-of-type { margin-left: 0; }
 .top-navigation .MuiListItemButton-root:not(.portal-utility) + .portal-utility {
@@ -2279,11 +2348,16 @@ footer span {
   color: #f5f6f9;
 }
 .portal-subnav button:hover, .portal-subnav button:focus-visible { background: #304663; }
+.portal-subnav button[aria-current="page"] {
+  background: #eee8d7;
+  color: var(--matrix-navy);
+  font-weight: 700;
+  border-radius: 6px;
+}
 .portal-compact-menu { width: min(320px, calc(100vw - 24px)); max-height: min(640px, calc(100dvh - 88px)); overflow-y: auto; overscroll-behavior: contain; }
 .portal-menu-group + .portal-menu-group { border-top: 1px solid #34445d; margin-top: 6px; padding-top: 6px; }
 .portal-menu-group h2 { margin: 8px 11px 4px; color: #d5bd8c; font-size: .72rem; font-weight: 600; }
 .portal-compact-menu button { border-radius: 6px; white-space: normal; }
-.portal-compact-menu button[aria-current="page"] { background: #304663; color: #f0dbc0; }
 #main-content [tabindex="-1"] { scroll-margin-top: 120px; }
 
 .login-inner .forgot { margin-left: 0; margin-right: auto; }
@@ -2319,7 +2393,6 @@ footer span {
 .history-count { color: var(--muted); font-size: .8rem; font-weight: 500; }
 .history-disclosure-content { padding: 18px; border-top: 1px solid var(--border); }
 
-/* Shared navigation control across list/detail pages and sign-in recovery. */
 .back-button.MuiButton-root {
   min-height: 44px;
   max-width: 100%;
@@ -2382,7 +2455,7 @@ footer span {
   .advising-summary > .panel { padding: 18px; }
 }
 
-/* Advising draft: keep the primary work visible and explanations on demand. */
+/* Advising draft editor */
 .draft-workspace { display: grid; gap: 18px; min-width: 0; }
 .draft-workspace > .panel { margin: 0; padding: 24px; min-width: 0; }
 .draft-workspace .panel-heading { margin-bottom: 12px; }
@@ -2451,7 +2524,7 @@ footer span {
   .draft-workspace > .panel { padding: 18px; }
   .draft-disclosure > summary span { display: block; margin: 5px 0 0 16px; }
 }
-/* Requirements 110-114: graduation plan terms */
+/* Graduation plan terms */
 .draft-timetable-workspace { width: 100%; min-width: 0; }
 .draft-timetable-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 20px 0 16px; }
 .draft-timetable-toolbar h3 { font-size: 1rem; margin: 0 0 6px; }
@@ -2554,7 +2627,6 @@ footer span {
   color: var(--muted, #5f6b7a);
 }
 
-/* One six-day, five-slot layout for every schedule. */
 .schedule-grid { display: grid; grid-template-columns: 76px repeat(6, minmax(0, 1fr)); grid-template-rows: 50px repeat(5, minmax(0, 1fr)); width: 100%; height: 100%; min-width: 0; margin: 0; border-collapse: collapse; font-size: .8rem; }
 .schedule-grid-caption, .draft-course-search .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .schedule-grid > thead, .schedule-grid > tbody, .schedule-grid tr { display: contents; }
@@ -2720,7 +2792,7 @@ footer span {
   .draft-editor-header, .draft-editor-sidebar { display: none; }
   .draft-editor, .draft-editor-body { display: block; height: auto; overflow: visible; }
 }
-/* Extra-hours settlement (Requirements 90-94, 97) and calendar sync (116) */
+/* Payment settlement and calendar sync */
 .settlement-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -1,4 +1,3 @@
-// Whole-schedule swap center for normal students (Requirements 35-39).
 import React, { useState } from "react";
 import { Button } from "@mui/material";
 import {
@@ -79,7 +78,6 @@ export function SwapCenter({ student, ctx }) {
   );
 }
 
-// Requirements 36 and 37
 function OpenRequests({ base, ctx, revision, onDone }) {
   const resource = useResource((signal) => ctx.api(`${base}/swaps/open`, { signal }), [ctx.api, base, revision]);
   const [confirming, setConfirming] = useState(null);
@@ -142,7 +140,6 @@ function OpenRequests({ base, ctx, revision, onDone }) {
   );
 }
 
-// Requirements 38 and 39
 function MyRequests({ base, ctx, revision, onDone, goNew }) {
   const resource = useResource((signal) => ctx.api(`${base}/swaps`, { signal }), [ctx.api, base, revision]);
   const [withdrawing, setWithdrawing] = useState(null);
@@ -223,7 +220,6 @@ function MyRequests({ base, ctx, revision, onDone, goNew }) {
   );
 }
 
-// Requirement 35
 function NewRequest({ base, student, ctx, revision, onDone }) {
   const schedule = useResource((signal) => ctx.api(base, { signal }), [ctx.api, base, revision]);
   const groups = useResource((signal) => ctx.api(`${base}/alternatives`, { signal }), [ctx.api, base, revision]);
@@ -265,7 +261,7 @@ function NewRequest({ base, student, ctx, revision, onDone }) {
       <Panel title={`Your current schedule${currentGroup ? ` · ${currentGroup}` : ""}`}>
         <p className="muted">
           {currentGroup ? <>Current group: <b>{currentGroup}</b>. </> : null}
-          Filled in automatically from your processed schedule. It cannot be edited.
+          Your assigned schedule cannot be edited here.
         </p>
         <Calendar courses={schedule.data?.courses || []} />
       </Panel>

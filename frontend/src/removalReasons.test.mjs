@@ -25,7 +25,7 @@ test("removal form displays supported reasons and identifies the actual restrict
     assert.match(missing, /Removal eligibility is unavailable/);
     const inconsistent = render({ ...course, restrictedPairs: [] });
     assert.doesNotMatch(inconsistent, /option value="restricted_pair"/);
-    assert.match(inconsistent, /No restricted partner/);
+    assert.match(inconsistent, /No restricted course pair applies/);
     const makeupCourse = { _id: "m", code: "CSEN601", name: "Course", removalCases: ["first_makeup", "second_makeup"] };
     for (const count of [0, 1, 2]) {
       const view = renderToStaticMarkup(React.createElement(MandatoryRemovalForm, {

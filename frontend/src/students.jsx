@@ -144,7 +144,6 @@ export function Students({
     <>
       <PageTitle
         title={ctx.role === "advisor" ? "Advising students" : "Students"}
-        description="Search, filter, and open a student's academic workspace."
       />
       <ErrorBox
         error={resource.error || pendingResource.error}

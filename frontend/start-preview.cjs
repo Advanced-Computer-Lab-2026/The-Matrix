@@ -1,5 +1,3 @@
-// Serve the included production build and proxy the existing Express API.
-// No extra packages are needed. Run: node start-preview.cjs
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");

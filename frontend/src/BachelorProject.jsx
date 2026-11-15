@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Badge, ErrorBox, Loading, Notice, Panel, Select, Table, useResource } from "./components.jsx";
 
 export function BachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHours }) {
-  if (ctx.demo) return <Notice>Bachelor projects are available after signing in to the live backend.</Notice>;
+  if (ctx.demo) return <Notice>Sign in to manage bachelor projects.</Notice>;
   return <LiveBachelorProject student={student} ctx={ctx} terms={terms} onOpenDraft={onOpenDraft} onOpenExtraHours={onOpenExtraHours} />;
 }
 function LiveBachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHours }) {
@@ -18,7 +18,7 @@ function LiveBachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHour
   const data = resource.data?.term?._id === selectedTermId ? resource.data : null;
   return <>
     <Panel title="Bachelor project">
-      <p>Select Winter or Spring. Eligibility is checked from the student's academic record before the project is added.</p>
+      <p>Select a Winter or Spring term.</p>
       <ErrorBox error={terms.error || resource.error || error} retry={resource.reload} />
       <div className="form-grid">
         <Select label="Project season" value={season} disabled={busy} options={["Winter", "Spring"]}
@@ -32,7 +32,7 @@ function LiveBachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHour
           {data.bachelorProject ? "Project added for " + data.bachelorProject.season : "Project not added"}</p>
         {!!data.issues.length && <Notice kind="error"><ul>{data.issues.map((issue,index) => <li key={index}>{issue}</li>)}</ul></Notice>}
         <p>Companion courses: {data.companions.total}/4 · Core: {data.companions.core}/2 · Humanities: {data.companions.humanities}/2 · Extra hours: {data.companions.hours}</p>
-        <Notice>All accompanying courses are extra hours. They require Coordinator approval and successful payment or confirmed installment deferral through the existing extra-hours flow before the schedule is made usable.</Notice>
+        <Notice>Companion courses require extra-hours approval and payment or confirmed payment deferral before they can be scheduled.</Notice>
         <Table rows={data.settlements} rowKey="courseId" columns={[
           {label:"Course",render:c => <><b>{c.code}</b><small>{c.name}</small></>},
           {label:"Category",key:"category"}, {label:"Extra hours",key:"creditHours"},

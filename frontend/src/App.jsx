@@ -25,6 +25,8 @@ import { ExtraHoursRequests } from "./extraHours.jsx";
 import { SwapCenter } from "./swaps.jsx";
 import { SlotChangeRequests } from "./slotChanges.jsx";
 import { GraduationPlans, MyGraduationPlan } from "./graduationPlans.jsx";
+import { GraduationPlanBuilder } from "./graduationPlanBuilder.jsx";
+import { ExitExams, MyExitExams } from "./exitExams.jsx";
 import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 import { PaymentHistory } from "./payments.jsx";
 import requirements from "./requirements.json";
@@ -64,6 +66,7 @@ const navigation = {
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
     ["graduation-plan", "Graduation plan", "◎"],
+    ["exit-exam", "Exit exam", "✎"],
     ["home", "Overview", "◈"],
     ["schedule", "My schedule", "▦"],
     ["preferences", "Preferences", "≡"],
@@ -77,6 +80,8 @@ const navigation = {
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
     ["graduation-plans", "Graduation plans", "◎"],
+    ["graduation-builder", "Plan builder", "◎"],
+    ["exit-exams", "Exit exams", "✎"],
     ["home", "Overview", "◈"],
     ["students", "Advising students", "♙"],
     ["profile", "My profile", "○"],
@@ -86,6 +91,7 @@ const navigation = {
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
     ["graduation-plans", "Graduation plans", "◎"],
+    ["exit-exams", "Exit exams", "✎"],
     ["home", "Overview", "◈"],
     ["students", "Students", "♙"],
     ["mandatory-removals", "Removal requests", "≡"],
@@ -310,6 +316,7 @@ const portalSections = {
 const portalGroups = [
   ["scheduling", "Scheduling", ["schedule", "alternatives", "swaps", "preferences", "templates", "schedule-activity"]],
   ["academics", "Academics", ["history", "graduation-plan", "graduation-plans", "terms", "courses", "offerings"]],
+  ["academics", "Academics", ["history", "graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams", "terms", "courses", "offerings"]],
   ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals"]],
   ["people", "People", ["students", "advisors"]],
   ["account", "Account", ["profile", "wallet", "payments", "notifications"]],
@@ -569,6 +576,26 @@ export default function App() {
     <>
       <PageTitle title="My graduation plan" description="Your remaining courses by term, as accepted by the coordinator." />
       <MyGraduationPlan ctx={ctx} />
+    </>
+  );
+  else if (page === "graduation-builder") content = (
+    <>
+      <PageTitle title="Graduation plan builder" description="Plan every remaining course by term, keep it as a private draft, then submit it to the coordinator." />
+      <GraduationPlanBuilder ctx={ctx} />
+    </>
+  );
+  else if (page === "exit-exams") content = (
+    <>
+      <PageTitle title="Exit exams" description={role === "coordinator"
+        ? "Approve or reject exit-exam requests sent by advisors."
+        : "Request an exit exam for a student whose last failed course cannot be repeated."} />
+      <ExitExams ctx={ctx} />
+    </>
+  );
+  else if (page === "exit-exam") content = (
+    <>
+      <PageTitle title="Exit exam" description="The status of exit-exam requests made for you." />
+      <MyExitExams ctx={ctx} />
     </>
   );
   else if (page === "schedule-activity") content = (

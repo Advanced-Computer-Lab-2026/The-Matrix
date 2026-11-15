@@ -33,7 +33,7 @@ export function OfferingDuplication({ ctx, terms, onComplete, onReview, onClose 
         Existing target offerings are skipped and never overwritten.
       </Typography>
       {!terms.length && <OfferingNotice>No academic terms are available. Create the source and target terms first.</OfferingNotice>}
-      {ctx.demo && <OfferingNotice>Duplication is available after signing in to the live backend.</OfferingNotice>}
+      {ctx.demo && <OfferingNotice>Sign in to duplicate course offerings.</OfferingNotice>}
       <Box component="form" onSubmit={async (event) => {
         event.preventDefault();
         if (!previous || busy || ctx.demo) return;

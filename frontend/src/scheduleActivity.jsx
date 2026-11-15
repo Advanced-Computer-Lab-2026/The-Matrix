@@ -1,4 +1,3 @@
-// Requirements 123-126: history of advising schedule processing and reopening.
 import { Button } from "@mui/material";
 import React, { useState } from "react";
 import { saveBlob } from "./api.js";
@@ -7,8 +6,6 @@ import { Badge, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, pr
 const root = "/schedule-activities";
 const emptyFilters = { search: "", action: "", from: "", to: "" };
 
-// With `student`, shows only that student's history (student details tab);
-// without it, shows every advising student (global history page).
 export function ScheduleActivityHistory({ ctx, student }) {
   const [filters, setFilters] = useState(emptyFilters);
   const [page, setPage] = useState(1);
@@ -40,11 +37,7 @@ export function ScheduleActivityHistory({ ctx, student }) {
       action={<Button variant="outlined" disabled={exporting || list.loading || !total || ctx.demo} onClick={exportCsv}>
         {exporting ? "Exporting…" : `Export CSV (${total})`}
       </Button>}>
-      <p className="muted">
-        Recorded automatically whenever an advising schedule is processed or reopened.
-        The export contains every entry matching the current filters and search.
-      </p>
-      {ctx.demo && <Notice>Sign in to view the live activity history.</Notice>}
+      {ctx.demo && <Notice>Sign in to view schedule activity.</Notice>}
       <div className="form-grid">
         <Field label={student ? "Search staff name or GUC email" : "Search student ID, staff name or GUC email"}>
           <input value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} />

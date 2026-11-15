@@ -32,6 +32,6 @@ export function AdvisingSummary({ student }) {
     <div className="eligibility-overview">
       <div className="eligibility-overview-heading"><h3>Bachelor-project eligibility</h3><Badge>{eligibilityStatus}</Badge></div>
     </div>
-    {(!allowance || !eligibility) && <Notice kind="error">The student-details API response is missing advising calculations. Restart the backend with the current code, then reload student details.</Notice>}
+    {(!allowance || !eligibility) && <Notice kind="error">Advising information is unavailable. Reload the student's profile or contact an administrator.</Notice>}
   </Panel></div>;
 }

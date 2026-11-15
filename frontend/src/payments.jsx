@@ -5,17 +5,13 @@ import {
   date, pretty, useDetailSelection, useResource,
 } from "./components.jsx";
 
-// Requirements 90-94 and 97: settling coordinator-approved extra-hours requests.
 const root = "/payments";
 export const egp = (value) =>
   new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" }).format(value || 0);
 const gatewayName = (provider) => (provider === "stripe" ? "Stripe (test mode)" : "Sandbox gateway");
 const recordStatuses = ["Pending", "Paid", "Deferred", "Failed", "Cancelled", "Refunded"];
 
-/**
- * Opens the hosted payment page in a separate window so the portal session is kept.
- * The window is opened synchronously (before the API call) to avoid popup blockers.
- */
+// Open the payment window before awaiting the API to avoid popup blocking.
 function useGatewayWindow(onFinished) {
   const watcher = useRef(null);
   const finished = useRef(onFinished);
@@ -96,7 +92,7 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
       try {
         await ctx.api(`${root}/records/${pending._id}/verify`, { method: "POST" });
       } catch {
-        /* The reload below shows the latest status either way. */
+        // Verification may fail while the gateway is pending; reload its current status.
       }
     }
     refresh();
@@ -236,7 +232,7 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
             </div>
           )}
           {request.settlementStatus === "Awaiting Payment Choice" && !option && (
-            <p className="muted-text">This request stays “Awaiting Payment Choice” until you confirm one option.</p>
+            <p className="muted-text">Select and confirm a payment option to continue.</p>
           )}
         </>
       )}
@@ -262,7 +258,7 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
                 onChange={() => setMethod("gateway")} />
               <span>
                 <b>Payment gateway</b>
-                <small>{gatewayName(data.gatewayProvider)}. You enter your payment details on the gateway's secure page; this portal never sees or stores them.</small>
+                <small>Continue to {gatewayName(data.gatewayProvider)} to enter your payment details.</small>
               </span>
             </label>
           </fieldset>
@@ -350,7 +346,6 @@ function recordColumns(open) {
   ];
 }
 
-// Requirement 94: paid receipt or deferred-payment confirmation, viewable and downloadable.
 export function PaymentDocument({ ctx, recordId }) {
   const resource = useResource(
     (signal) => ctx.api(`${root}/records/${recordId}/document`, { signal }),
@@ -421,7 +416,6 @@ export function PaymentDocument({ ctx, recordId }) {
   );
 }
 
-// Requirement 97: the student's extra-hours payment and deferred-charge history.
 export function PaymentHistory({ ctx }) {
   const [status, setStatus] = useState("");
   const [option, setOption] = useState("");

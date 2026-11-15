@@ -27,7 +27,7 @@ import { DAYS, termsFrom, useTerms } from "./students.jsx";
 import { offeringPayload, slotPayload, remainingCapacity } from "./offeringForm.js";
 import { OfferingDuplication } from "./OfferingDuplication.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
-import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx"; // (if you created this one too)
+import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 function Choices({ label, options, value, onChange }) {
   return (
     <fieldset className="choices">
@@ -122,7 +122,6 @@ export function Courses({ ctx }) {
     <>
       <PageTitle
         title="Course catalogue"
-        description="Core, elective, and huma courses for CSEN and DMET."
         action={
           <Button variant="contained" type="submit"
             
@@ -250,8 +249,7 @@ export function Courses({ ctx }) {
           )}
           {ctx.demo && (
             <small>
-              CSV imports use the real backend; they are unavailable in sample
-              preview.
+              Sign in to import courses.
             </small>
           )}
           <Button variant="contained" type="submit" disabled={!csv || csvBusy || !!ctx.demo}>
@@ -485,10 +483,10 @@ function SlotFields({ slot, onChange }) {
           }
         />
       </OfferingField>
-      <OfferingField label="Assigned-student count" hint="Calculated by the system; new groups start at zero.">
+      <OfferingField label="Assigned-student count">
         <input type="number" readOnly value={slot.assignedStudentCount || 0} />
       </OfferingField>
-      <OfferingField label="Remaining capacity" hint="Maximum capacity minus assigned students.">
+      <OfferingField label="Remaining capacity">
         <input type="number" readOnly value={Math.max(0, Number(slot.maximumCapacity || 0) - Number(slot.assignedStudentCount || 0))} />
       </OfferingField>
     </div>
@@ -535,7 +533,6 @@ export function Offerings({ ctx }) {
       <div hidden={Boolean(editing)} ref={listHeading} tabIndex={-1} aria-label="Course offerings">
       <PageTitle
         title="Course offerings"
-        description="Teaching groups, rooms, capacity, and publication."
         action={
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
             {ctx.role === "administrator" && <Button
@@ -941,7 +938,7 @@ function OfferingEditor({ record, courses, terms, onClose, onSave, onEditSlot, o
       {!record._id && (
         <>
           <h3>Lecture, tutorial and lab groups</h3>
-          <p>Add the groups required for this course. Each slot below records one scheduled meeting; use the same type and group number for meetings belonging to the same group. Different groups of this course may overlap in different rooms. Slots in the same group, other courses for the same major and semester, and shared rooms must not overlap within this term.</p>
+          <p>Use the same type and group number for meetings in one group. Check for room and timetable conflicts before saving.</p>
           {o.slots.map((s, i) => (
             <div className="slot-editor" key={i}>
               <h4>{pretty(s.type)} group {s.groupNumber || "—"} · Slot {i + 1}</h4>
@@ -1040,7 +1037,6 @@ export function Terms({ ctx }) {
     <>
       <PageTitle
         title="Academic terms"
-        description="Registration, teaching, advising, and swap deadlines."
         action={
           <Button variant="contained" type="submit"
             
@@ -1188,10 +1184,6 @@ function TermEditor({ record, onClose, onSave }) {
         />
         Active academic term
       </label>
-      <Notice>
-        Registration and advising deadline enforcement must also run in the
-        backend.
-      </Notice>
     </Editor>
   );
 }
@@ -1221,7 +1213,6 @@ export function Templates({ ctx }) {
     <>
       <PageTitle
         title="Standard schedule groups"
-        description="Normal-student templates by term, major, semester, and study group."
         action={
           <Button variant="contained" type="submit"
             

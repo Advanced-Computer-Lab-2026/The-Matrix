@@ -105,7 +105,6 @@ export function CalendarSyncAction({ ctx, scheduleStatus }) {
   </>;
 }
 
-// Requirement 116: connect Google Calendar with OAuth and synchronize the processed schedule.
 export function CalendarSync({ ctx, scheduleStatus }) {
   const status = useResource(
     (signal) => (ctx.demo ? Promise.resolve(null) : ctx.api("/calendar/status", { signal })),
@@ -138,7 +137,7 @@ export function CalendarSync({ ctx, scheduleStatus }) {
   const processed = scheduleStatus === "Processed";
 
   async function connect() {
-    // Open the window first (inside the click) so the browser does not block it.
+    // Open before awaiting the API response to avoid popup blocking.
     const popup = window.open("", "matrix-calendar", "width=520,height=700");
     setBusy(true);
     setError(null);
@@ -187,7 +186,7 @@ export function CalendarSync({ ctx, scheduleStatus }) {
         <>
           {!data.configured ? (
             <Notice kind="warning">
-              Google Calendar is not set up on this server yet. An administrator must add the Google OAuth client to the backend configuration.
+              Google Calendar is not set up yet. Contact an administrator.
             </Notice>
           ) : data.connected ? (
             <>
@@ -210,9 +209,7 @@ export function CalendarSync({ ctx, scheduleStatus }) {
           ) : (
             <>
               <p className="muted-text">
-                Add every lecture, tutorial and lab to your Google Calendar as weekly events for the teaching period, with
-                course, type, time, room and instructor. You sign in on Google's own page; this portal never asks for your
-                Google password and only manages the separate “GUC schedule” calendar it creates.
+                Add your classes to a separate “GUC schedule” calendar. Sign in with Google to connect.
               </p>
               {!processed && <Notice>You can connect now; classes are added once your schedule is processed.</Notice>}
               {blockedUrl && (

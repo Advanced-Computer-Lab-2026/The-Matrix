@@ -28,6 +28,7 @@ import { GraduationPlans, MyGraduationPlan } from "./graduationPlans.jsx";
 import { GraduationPlanBuilder } from "./graduationPlanBuilder.jsx";
 import { ExitExams, MyExitExams } from "./exitExams.jsx";
 import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
+import { NotificationFeed } from "./NotificationFeed.jsx";
 import { PaymentHistory } from "./payments.jsx";
 import requirements from "./requirements.json";
 
@@ -317,7 +318,7 @@ const portalGroups = [
   ["scheduling", "Scheduling", ["schedule", "alternatives", "swaps", "preferences", "templates", "schedule-activity"]],
   ["academics", "Academics", ["history", "graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams", "terms", "courses", "offerings"]],
   ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals"]],
-  ["people", "People", ["students", "advisors"]],
+  ["people", "Users", ["students", "advisors"]],
   ["account", "Account", ["profile", "wallet", "payments", "notifications"]],
 ];
 
@@ -327,7 +328,6 @@ function portalMenus(currentNav) {
   for (const [key, label, pages] of portalGroups) {
     const links = currentNav.filter(([page]) => pages.includes(page));
     if (!links.length) continue;
-    // A single destination stays directly accessible.
     if (key !== "academics" && links.length === 1 && !portalSections[links[0][0]]) {
       menus.push({ key: links[0][0], label: links[0][1], pages: [links[0][0]] });
       continue;
@@ -598,7 +598,7 @@ export default function App() {
   else if (page === "profile") content = <Profile ctx={ctx} />;
   else if (page === "mandatory-removals") content = (
     <>
-      <PageTitle title="Removal requests" description="Find and review advisor requests to defer mandatory courses." />
+      <PageTitle title="Removal requests" />
       <MandatoryRemovalRequests ctx={ctx} />
     </>
   );
@@ -616,41 +616,37 @@ export default function App() {
       );
   else if (page === "graduation-plans") content = (
     <>
-      <PageTitle title="Graduation plans" description={role === "coordinator"
-        ? "Review submitted graduation plans, then accept or reject them with a response note."
-        : "Track the graduation plans you submitted and the coordinator's decisions."} />
+      <PageTitle title="Graduation plans" />
       <GraduationPlans ctx={ctx} />
     </>
   );
   else if (page === "graduation-plan") content = (
     <>
-      <PageTitle title="My graduation plan" description="Your remaining courses by term, as accepted by the coordinator." />
+      <PageTitle title="My graduation plan" />
       <MyGraduationPlan ctx={ctx} />
     </>
   );
   else if (page === "graduation-builder") content = (
     <>
-      <PageTitle title="Graduation plan builder" description="Plan every remaining course by term, keep it as a private draft, then submit it to the coordinator." />
+      <PageTitle title="Graduation plan builder" />
       <GraduationPlanBuilder ctx={ctx} />
     </>
   );
   else if (page === "exit-exams") content = (
     <>
-      <PageTitle title="Exit exams" description={role === "coordinator"
-        ? "Approve or reject exit-exam requests sent by advisors."
-        : "Request an exit exam for a student whose last failed course cannot be repeated."} />
+      <PageTitle title="Exit exams" />
       <ExitExams ctx={ctx} />
     </>
   );
   else if (page === "exit-exam") content = (
     <>
-      <PageTitle title="Exit exam" description="The status of exit-exam requests made for you." />
+      <PageTitle title="Exit exam" />
       <MyExitExams ctx={ctx} />
     </>
   );
   else if (page === "schedule-activity") content = (
     <>
-      <PageTitle title="Schedule activity history" description="Every advising schedule processing and reopening action, recorded automatically." />
+      <PageTitle title="Schedule activity history" description="Review who processed or reopened each schedule and when." />
       <ScheduleActivityHistory ctx={ctx} />
     </>
   );
@@ -697,7 +693,7 @@ export default function App() {
     );
   else if (page === "payments") content = (
     <>
-      <PageTitle title="Payments" description="Your extra-hours payments, deferred charges, receipts and confirmations." />
+      <PageTitle title="Payments" />
       <PaymentHistory ctx={ctx} />
     </>
   );
@@ -728,6 +724,7 @@ export default function App() {
               </span>
             </button>
             <button type="button" className="account-notifications" onClick={() => go("notifications")}
+              aria-current={page === "notifications" && !selected ? "page" : undefined}
               aria-label="Open notifications" title="Notifications">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -803,7 +800,7 @@ function MissingStudent({ resource }) {
       <ErrorBox error={resource.error} retry={resource.reload} />
       {!resource.error && (
         <Empty title="Student profile not found">
-          Your login account must be linked to a Student record in the backend.
+          Your account is not linked to a student profile. Contact an administrator.
         </Empty>
       )}
     </>
@@ -816,7 +813,6 @@ function Overview({ ctx, go, resource }) {
     ? ctx.students.filter((s) => s.studentType === "advising")
     : ctx.students;
   const overviewTitle = { advisor: "Advising overview", coordinator: "Coordination overview", administrator: "Administration overview" }[ctx.role];
-  const followUp = [...visible.filter(s => s.blockingStep), ...visible.filter(s => !s.blockingStep)];
   return (
     <>
       {!(studentRole && ctx.own) && (
@@ -824,7 +820,7 @@ function Overview({ ctx, go, resource }) {
           description={"Welcome, " + ctx.user.fullName.split(" ")[0] + "."} />
       )}
       {!studentRole && (
-        <div className="staff-overview-grid">
+        <div className="staff-overview-grid staff-overview-full">
           <div className="staff-overview-main">
           <ErrorBox error={resource.error} retry={resource.reload} />
           <dl className="staff-status-strip" aria-label="Schedule progress">
@@ -859,46 +855,18 @@ function Overview({ ctx, go, resource }) {
               </div>
             ))}
           </dl>
-        <Panel
-          title={advisor ? "Advising students" : "Student overview"}
-          action={
-            <button className="text-button" onClick={() => go("students")}>
-              View all students
-            </button>
-          }
-        >
-          <Table
-            label="Student overview, prioritizing blocking steps"
-            rows={followUp.slice(0, 5)}
-            columns={[
-              {
-                label: "Student",
-                render: (s) => (
-                  <div>
-                    <b>{s.user?.fullName}</b>
-                    <small>{s.studentId}</small>
-                  </div>
-                ),
-              },
-              { label: "Major", key: "major" },
-              {
-                label: "Workflow status",
-                render: (s) => <Badge>{s.workflowStatus}</Badge>,
-              },
-              {
-                label: "Blocking step",
-                render: (s) => s.blockingStep || "None",
-              },
-            ]}
-          />
-        </Panel>
+          {ctx.role === "coordinator" && <NotificationFeed ctx={ctx} onExpand={() => go("notifications")} />}
           </div>
-          <OverviewProfileCard ctx={ctx} />
         </div>
       )}
       {studentRole && <ErrorBox error={resource.error} retry={resource.reload} />}
       {studentRole && resource.loading && <Loading />}
       {studentRole && ctx.own && <StudentOverview ctx={ctx} go={go} />}
+      {ctx.role !== "coordinator" && (
+        <div className="overview-notifications">
+          <NotificationFeed ctx={ctx} onExpand={() => go("notifications")} />
+        </div>
+      )}
     </>
   );
 }
@@ -1063,7 +1031,7 @@ function Profile({ ctx }) {
               <div><strong>{s.assignedAdvisor?.fullName || "Not assigned yet"}</strong><p>{s.assignedAdvisor?.email || "Your advisor’s details will appear here once assigned."}</p></div>
             </div>
           </Panel>}
-          {ctx.role.endsWith("_student") && !s && <Notice>The backend has not returned a linked student profile.</Notice>}
+          {ctx.role.endsWith("_student") && !s && <Notice>No student profile is linked to your account. Contact an administrator.</Notice>}
       </div>}
     </div>
   );
@@ -1082,95 +1050,12 @@ export function PageTitle({ title, description, action }) {
 export function BackendGap({ children }) {
   return (
     <Notice>
-      This feature needs a backend connection. {children} No sample data is
-      displayed in live mode.
+      This feature is temporarily unavailable. {children}
     </Notice>
   );
 }
 function Notifications({ ctx }) {
-  const resource = useResource(
-    (signal) =>
-      ctx.demo
-        ? Promise.resolve({ notifications: ctx.demo.db.notifications || [] })
-        : ctx.api("/notifications", { signal }).then((notifications) => ({
-            notifications: Array.isArray(notifications) ? notifications : [],
-          })),
-    [ctx.api, ctx.demo],
-  );
-  const [items, setItems] = useState([]);
-  useEffect(() => {
-    if (resource.data?.notifications) setItems(resource.data.notifications);
-  }, [resource.data]);
-  return (
-    <>
-      <PageTitle
-        title="Notifications"
-        description={items.some((n) => !n.isRead) ? `${items.filter((n) => !n.isRead).length} unread` : undefined}
-        action={
-          items.some((n) => !n.isRead) ? (
-            <button
-              onClick={async () => {
-                try {
-                  if (ctx.demo) ctx.demo.db.notifications.forEach((n) => { n.isRead = true; });
-                  else await ctx.api("/notifications/read-all", { method: "PUT" });
-                  setItems(items.map((n) => ({ ...n, isRead: true })));
-                } catch (e) {
-                  ctx.notify(e.message);
-                }
-              }}
-            >
-              Mark all as read
-            </button>
-          ) : null
-        }
-      />
-      <ErrorBox error={resource.error} retry={resource.reload} />
-      {resource.loading ? (
-        <Loading />
-      ) : (
-        <Panel title="Your inbox">
-          {!items.length && <Empty>No notifications yet.</Empty>}
-          {items.map((n) => (
-            <div className={n.isRead ? "notification" : "notification unread"} key={n._id}>
-              <div>
-                <b>{n.title}</b>
-                <p>{n.message}</p>
-                <small>{date(n.createdAt)}</small>
-              </div>
-              <button
-                disabled={n.isRead}
-                onClick={async () => {
-                  try {
-                    if (ctx.demo) {
-                      const item = ctx.demo.db.notifications.find(
-                        (x) => x._id === n._id,
-                      );
-                      if (item) item.isRead = true;
-                    } else {
-                      await ctx.api(`/notifications/${n._id}/read`, {
-                        method: "PUT",
-                      });
-                    }
-                    setItems(
-                      items.map((x) =>
-                        x._id === n._id
-                          ? { ...x, isRead: true, readAt: new Date().toISOString() }
-                          : x,
-                      ),
-                    );
-                  } catch (e) {
-                    ctx.notify(e.message);
-                  }
-                }}
-              >
-                {n.isRead ? "Read" : "Mark as read"}
-              </button>
-            </div>
-          ))}
-        </Panel>
-      )}
-    </>
-  );
+  return <NotificationFeed ctx={ctx} />;
 }
 function Advisors({ ctx }) {
   const [email, setEmail] = useState("");
@@ -1209,7 +1094,6 @@ function Advisors({ ctx }) {
     <>
       <PageTitle
         title="Advisors"
-        description="Advising membership and student assignments."
       />
       <ErrorBox error={resource.error || error} retry={resource.reload} />
       <Panel title="Advisor membership">
@@ -1365,8 +1249,7 @@ function SampleAcademicHistory({ student, ctx }) {
               ]}
             />
             <Notice>
-              PDF downloads are available after signing in to the live backend.
-              This sample is not an official transcript.
+              Sign in to download your official transcript. This is a sample.
             </Notice>
             <button disabled>Download transcript PDF</button>
           </Panel>
@@ -1533,7 +1416,6 @@ export function Wallet({ student, ctx }) {
     <>
       <PageTitle
         title="Wallet"
-        description="Balance and transaction history."
       />
       {ctx.demo ? (
         <>

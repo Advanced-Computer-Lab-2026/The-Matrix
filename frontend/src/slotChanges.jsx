@@ -241,7 +241,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                 : "Advising-student slot-change requests"
           }
         >
-          {ctx.demo && <Notice>Sign in to submit or review live slot-change requests.</Notice>}
+          {ctx.demo && <Notice>Sign in to manage slot-change requests.</Notice>}
 
           {isStaff && (
             <>
@@ -731,9 +731,7 @@ function SlotChangeRequestForm({ ctx, studentId, activeSchedule, requests = [], 
       ) : (
         <>
           <Notice>
-            Request a change to one assigned lecture, tutorial, or lab slot in your completed
-            schedule while it is <b>Ready for Student Review</b> (Advising deadline:{" "}
-            {date(activeSchedule.term?.advisingDeadline)}).
+            Submit your request by {date(activeSchedule.term?.advisingDeadline)}.
           </Notice>
           <ErrorBox error={error} />
           <form

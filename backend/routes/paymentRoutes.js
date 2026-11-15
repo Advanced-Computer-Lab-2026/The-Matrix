@@ -11,8 +11,15 @@ const {
     verifyRecord,
     cancelRecord,
     getRecordDocument,
-    gatewayReturn
+    gatewayReturn,
+    // Coordinator / Administrator Management
+    listFinancialRecords,
+    getFinancialRecordDetails,
+    refundOrCancelFinancialRecord,
+    exportFinancialRecords
 } = require("../controllers/extraHoursPaymentController");
+
+const { getPendingWorkDashboard } = require("../controllers/pendingWorkController");
 
 const router = express.Router();
 
@@ -21,6 +28,7 @@ const router = express.Router();
 router.get("/gateway/return", gatewayReturn);
 
 const student = [protect, authorize("advising_student")];
+const coordinatorOrAdmin = [protect, authorize("coordinator", "administrator")];
 
 // Requirement 97: payment and deferred-charge history.
 router.get("/extra-hours/history", ...student, listMyPayments);
@@ -40,5 +48,18 @@ router.post("/records/:recordId/verify", ...student, verifyRecord);
 router.post("/records/:recordId/cancel", ...student, cancelRecord);
 // Requirement 94: receipt or deferred-payment confirmation (JSON, or ?format=pdf).
 router.get("/records/:recordId/document", ...student, getRecordDocument);
+
+// ---------- Coordinator / Administrator Financial Management (Req 98-102, 127) ----------
+// Requirements 98, 99, 100: View, search, and filter extra-hours financial records
+router.get("/financial-records", ...coordinatorOrAdmin, listFinancialRecords);
+// Requirement 127: Export filtered financial records
+router.get("/financial-records/export", ...coordinatorOrAdmin, exportFinancialRecords);
+// Requirement 101: View selected financial record details
+router.get("/financial-records/:recordId", ...coordinatorOrAdmin, getFinancialRecordDetails);
+// Requirement 102: Refund paid charge or cancel unpaid deferred charge
+router.post("/financial-records/:recordId/reverse", ...coordinatorOrAdmin, refundOrCancelFinancialRecord);
+
+// Requirement 122: Coordinator Pending-Work Dashboard
+router.get("/pending-work-dashboard", ...coordinatorOrAdmin, getPendingWorkDashboard);
 
 module.exports = router;

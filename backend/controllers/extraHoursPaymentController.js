@@ -6,6 +6,7 @@
 // Requirement 93  retry a failed or cancelled gateway payment
 // Requirement 94  view / download a paid receipt or a deferred-payment confirmation
 // Requirement 97  view the extra-hours payment and deferred-charge history
+// Requirement 98, 99, 100, 101, 102, 127  Coordinator/Administrator financial records management
 //
 // Approved hours and courses become usable only when the request's settlement
 // status is "Paid" or "Deferred to Next Installment" (enforced by the shared
@@ -206,7 +207,6 @@ async function getSettlement(req, res) {
 }
 
 // Requirement 90. PATCH /api/payments/extra-hours/:requestId/choice  { settlementOption }
-// (also served at the original PATCH /api/workflow-requests/extra-hours/request/:requestId/settlement)
 async function chooseExtraHoursSettlement(req, res) {
     try {
         studentOnly(req.user);
@@ -287,7 +287,6 @@ async function startGateway(req, res, { retry }) {
         const gateway = gateways.currentGateway();
         const token = crypto.randomBytes(24).toString("hex");
         const { record, request } = await transaction(async session => {
-            // No populate inside the transaction: MongoDB transactions do not allow parallel operations.
             const request = await ExtraHoursRequest.findById(req.params.requestId).session(session);
             if (!request) fail(404, "Extra-hours request not found");
             const student = await lockStudent(request.student, session);
@@ -476,7 +475,7 @@ p{color:#444;line-height:1.5}button{margin-top:16px;padding:10px 18px;border-rad
 <script>try{window.opener&&window.opener.postMessage({type:"matrix-payment",status:${JSON.stringify(status)}},"*")}catch(e){}setTimeout(function(){window.close()},2500)</script></body></html>`);
 }
 
-// GET /api/payments/gateway/return?record=&token=&outcome=success|cancel  (no session: the gateway redirects here)
+// GET /api/payments/gateway/return?record=&token=&outcome=success|cancel
 async function gatewayReturn(req, res) {
     try {
         const { record: recordId, token, outcome } = req.query || {};
@@ -504,6 +503,192 @@ async function gatewayReturn(req, res) {
     }
 }
 
+// ---------- Coordinator / Administrator Financial Management (Req 98-102, 127) ----------
+
+function coordinatorOrAdminOnly(user) {
+    if (!["coordinator", "administrator"].includes(user?.role)) {
+        fail(403, "Only coordinators or administrators can access financial records");
+    }
+}
+
+// Requirement 98, 99, 100: List, search, and filter extra-hours financial records
+async function listFinancialRecords(req, res) {
+    try {
+        coordinatorOrAdminOnly(req.user);
+        const { search, status, settlementOption, startDate, endDate, page = 1, limit = 50 } = req.query || {};
+        
+        const filter = {};
+        
+        if (status) filter.status = status;
+        if (settlementOption) filter.settlementOption = settlementOption;
+        
+        if (startDate || endDate) {
+            filter.createdAt = {};
+            if (startDate) filter.createdAt.$gte = new Date(startDate);
+            if (endDate) filter.createdAt.$lte = new Date(endDate);
+        }
+
+        if (search) {
+            const regex = new RegExp(search, "i");
+            const matchingStudents = await Student.find({
+                $or: [{ studentId: regex }, { _id: mongoose.isValidObjectId(search) ? search : null }]
+            }).select("_id");
+            const studentIds = matchingStudents.map(s => s._id);
+
+            filter.$or = [
+                { student: { $in: studentIds } },
+                { extraHoursRequest: mongoose.isValidObjectId(search) ? search : null },
+                { transactionReference: regex },
+                { deferredChargeReference: regex }
+            ].filter(cond => Object.values(cond)[0] !== null);
+        }
+
+        const skip = (Number(page) - 1) * Number(limit);
+        const [records, total] = await Promise.all([
+            FinancialRecord.find(filter)
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(Number(limit))
+                .populate({ path: "student", select: "studentId studentType user", populate: { path: "user", select: "fullName email" } })
+                .populate({ path: "extraHoursRequest", select: "requestedHours totalCost requestStatus term", populate: { path: "term", select: "season academicYear" } })
+                .lean(),
+            FinancialRecord.countDocuments(filter)
+        ]);
+
+        return res.json({
+            records: records.map(r => ({
+                id: r._id,
+                student: r.student,
+                request: r.extraHoursRequest,
+                amount: r.amount,
+                settlementOption: r.settlementOption,
+                status: r.status,
+                transactionRef: r.transactionReference,
+                deferredChargeRef: r.deferredChargeReference,
+                date: r.createdAt,
+                reversalHistory: r.reversalHistory
+            })),
+            total,
+            page: Number(page),
+            pages: Math.ceil(total / Number(limit))
+        });
+    } catch (error) { return handleError(res, error); }
+}
+
+// Requirement 101: View selected extra-hours financial record details
+async function getFinancialRecordDetails(req, res) {
+    try {
+        coordinatorOrAdminOnly(req.user);
+        validId(req.params.recordId, "financial record");
+        const record = await FinancialRecord.findById(req.params.recordId)
+            .populate({ path: "student", select: "studentId studentType user", populate: { path: "user", select: "fullName email" } })
+            .populate({ path: "extraHoursRequest", populate: [{ path: "term" }, { path: "courses.course" }] })
+            .lean();
+        if (!record) fail(404, "Financial record not found");
+        return res.json({ record });
+    } catch (error) { return handleError(res, error); }
+}
+
+// Requirement 102: Refund paid charge or cancel unpaid deferred charge
+async function refundOrCancelFinancialRecord(req, res) {
+    try {
+        coordinatorOrAdminOnly(req.user);
+        validId(req.params.recordId, "financial record");
+        const { reason = "Administrative reversal" } = req.body || {};
+
+        const result = await transaction(async session => {
+            const record = await FinancialRecord.findById(req.params.recordId).session(session);
+            if (!record) fail(404, "Financial record not found");
+            if (["Refunded", "Cancelled"].includes(record.status)) {
+                fail(400, "This financial record has already been refunded or cancelled");
+            }
+
+            const student = await Student.findById(record.student).session(session);
+            const request = await ExtraHoursRequest.findById(record.extraHoursRequest).session(session);
+
+            const now = new Date();
+            let actionType = "";
+
+            if (record.status === "Paid") {
+                actionType = "refund";
+                const balance = await currentWalletBalance(student, session);
+                const balanceAfter = policy.money(balance + record.amount);
+
+                await WalletTransaction.create([{
+                    student: student._id,
+                    type: "credit",
+                    reason: "refund",
+                    amount: record.amount,
+                    relatedExtraHoursRequest: request?._id,
+                    relatedFinancialRecord: record._id,
+                    balanceAfter
+                }], { session });
+
+                await Student.updateOne({ _id: student._id }, { $set: { walletBalance: balanceAfter } }, { session });
+                record.status = "Refunded";
+                record.refundedAt = now;
+            } else if (record.status === "Deferred") {
+                actionType = "deferred_cancellation";
+                record.status = "Cancelled";
+                record.cancelledAt = now;
+            } else {
+                fail(400, "Only Paid or Deferred records can be refunded or cancelled");
+            }
+
+            if (request) {
+                request.requestStatus = "Cancelled";
+                request.settlementStatus = "Cancelled";
+                request.statusHistory.push(history("Cancelled", req.user._id, `Record ${record.status.toLowerCase()}: ${reason}`));
+                await request.save({ session });
+            }
+
+            record.reversalHistory.push({
+                type: actionType,
+                amount: record.amount,
+                performedBy: req.user._id,
+                reference: record.transactionReference || record.deferredChargeReference,
+                reason,
+                createdAt: now
+            });
+
+            await record.save({ session });
+            return record;
+        });
+
+        return res.json({ message: "Financial record successfully reversed and related extra hours revoked.", record: result });
+    } catch (error) { return handleError(res, error); }
+}
+
+// Requirement 127: Export filtered extra-hours financial records
+async function exportFinancialRecords(req, res) {
+    try {
+        coordinatorOrAdminOnly(req.user);
+        const { search, status, settlementOption, startDate, endDate } = req.query || {};
+        const filter = {};
+        if (status) filter.status = status;
+        if (settlementOption) filter.settlementOption = settlementOption;
+        if (startDate || endDate) {
+            filter.createdAt = {};
+            if (startDate) filter.createdAt.$gte = new Date(startDate);
+            if (endDate) filter.createdAt.$lte = new Date(endDate);
+        }
+
+        const records = await FinancialRecord.find(filter)
+            .sort({ createdAt: -1 })
+            .populate({ path: "student", select: "studentId", populate: { path: "user", select: "fullName email" } })
+            .lean();
+
+        let csv = "Record ID,Student ID,Student Name,Amount,Settlement Option,Status,Reference,Date\n";
+        for (const r of records) {
+            csv += `"${r._id}","${r.student?.studentId || ""}","${r.student?.user?.fullName || ""}","${r.amount}","${r.settlementOption}","${r.status}","${r.transactionReference || r.deferredChargeReference || ""}","${r.createdAt}"\n`;
+        }
+
+        res.setHeader("Content-Type", "text/csv");
+        res.setHeader("Content-Disposition", 'attachment; filename="financial-records-export.csv"');
+        return res.send(csv);
+    } catch (error) { return handleError(res, error); }
+}
+
 module.exports = {
     getSettlement,
     chooseExtraHoursSettlement,
@@ -516,8 +701,12 @@ module.exports = {
     cancelRecord,
     getRecordDocument,
     gatewayReturn,
-    // exported for tests
     applyOutcome,
     syncAttempt,
-    resultPage
+    resultPage,
+    // Coordinator / Administrator Management
+    listFinancialRecords,
+    getFinancialRecordDetails,
+    refundOrCancelFinancialRecord,
+    exportFinancialRecords
 };

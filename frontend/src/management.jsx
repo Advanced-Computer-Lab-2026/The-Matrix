@@ -26,7 +26,8 @@ import { PageTitle } from "./App.jsx";
 import { DAYS, termsFrom, useTerms } from "./students.jsx";
 import { offeringPayload, slotPayload, remainingCapacity } from "./offeringForm.js";
 import { OfferingDuplication } from "./OfferingDuplication.jsx";
-
+import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
+import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx"; // (if you created this one too)
 function Choices({ label, options, value, onChange }) {
   return (
     <fieldset className="choices">

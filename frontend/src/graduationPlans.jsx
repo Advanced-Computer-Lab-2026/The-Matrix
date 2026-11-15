@@ -1,5 +1,3 @@
-// Requirements 110-114: submitted graduation plans (Advisor / Coordinator)
-// and the advising student's accepted graduation plan.
 import { Button } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
@@ -13,7 +11,6 @@ const termIndex = ({ academicYear, season }) => {
   const match = /^(\d{4})\/(\d{4})$/.exec(academicYear || "");
   return match && season in SEASONS ? Number(match[1]) * 3 + SEASONS[season] : null;
 };
-// Mirrors the server rule: every planned term is within the next Winter, Spring and Summer.
 const fitsWithinOneYear = terms => {
   const indexes = (terms || []).map(termIndex);
   return indexes.length > 0 && !indexes.includes(null) && Math.max(...indexes) - Math.min(...indexes) <= 2;
@@ -117,7 +114,6 @@ function DecisionForm({ ctx, plan, onDecided }) {
     !fitsWithinOneYear(plan.plannedTerms) && "The plan spans more than one year (the next Winter, Spring and Summer terms), so it cannot be accepted.",
     exam && exam.status !== "Approved" && `The exit-exam request for ${exam.course?.code || "this course"} is ${exam.status.toLowerCase()}, so the plan cannot be accepted yet.`,
   ].filter(Boolean);
-  // Errors are shown inside the confirmation dialog.
   async function decide(decision) {
     const result = await ctx.api(`${root}/${plan._id}/decision`, {
       method: "PATCH",
@@ -181,7 +177,7 @@ export function GraduationPlans({ ctx }) {
           <span>{list.loading ? "Loading plans…" : list.error ? "Submitted plans" : `${total} submitted ${total === 1 ? "plan" : "plans"}`}</span>
           <Button type="button" variant="outlined" size="small" disabled={list.loading} onClick={list.reload}>Refresh</Button>
         </div>
-        {ctx.demo && <Notice>Sign in to review live graduation plans.</Notice>}
+        {ctx.demo && <Notice>Sign in to view graduation plans.</Notice>}
         <div className="request-list-filters">
           <Field label="Search plans">
             <input type="search" placeholder="Student ID, advisor or GUC email" value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} />

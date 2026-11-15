@@ -25,7 +25,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
   const list = useResource(signal => ctx.demo ? Promise.resolve({ requests: [], total: 0, requesters: [] }) : ctx.api(`${root}?${query}`, { signal }), [ctx.api, ctx.demo, query]);
   const detail = useResource(signal => selected && !ctx.demo ? ctx.api(`${root}/request/${selected}`, { signal }) : Promise.resolve(null), [ctx.api, ctx.demo, selected]);
   const request = detail.data?.request?._id === selected ? detail.data.request : null;
-  // Keep the settlement panel mounted while the details reload (Requirements 90-94).
+  // Preserve settlement state while the request details reload.
   const [lastRequest, setLastRequest] = useState(null);
   useEffect(() => { if (request) setLastRequest(request); }, [request]);
   const settleTarget = ctx.role === "advising_student" && lastRequest?._id === selected && lastRequest.requestStatus === "Approved" ? lastRequest : null;
@@ -43,10 +43,10 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
   return <>
     <div hidden={Boolean(selected)}>
     {student && ctx.role === "advisor" && <ExtraHoursForm key={student._id} ctx={ctx} student={student} initialTerm={initialTerm} onCreated={request => { list.reload(); setSelected(request._id); }} />}
-    {student && ctx.role === "coordinator" && <Notice>The assigned Advisor submits companion-course extra-hours requests. Use the existing request list to review and decide them.</Notice>}
+    {student && ctx.role === "coordinator" && <Notice>The student's assigned advisor submits extra-hours requests.</Notice>}
     <Panel title="Extra-hours requests" className="request-list-panel" action={<button type="button" className="list-refresh" disabled={list.loading} onClick={list.reload}>Refresh</button>}>
       {ctx.demo && <Notice>Sign in to use extra-hours requests.</Notice>}
-      {!student && ctx.role === "advisor" && <Notice>To create a request, open an assigned advising student from the student directory and select the Extra-hours tab.</Notice>}
+      {!student && ctx.role === "advisor" && <Notice>To submit a request, open a student's profile and select Extra-hours.</Notice>}
       <div className="form-grid">
         {!student && ctx.role !== "advising_student" && <Field label="Search student ID"><input maxLength={100} value={filters.studentId} onChange={e => change("studentId", e.target.value)} /></Field>}
         {ctx.role === "coordinator" && <Select label="Requesting advisor" empty="All advisors" value={filters.requester} onChange={v => change("requester", v)} options={(list.data?.requesters || []).map(a => ({ value: a._id, label: `${a.fullName} · ${a.email}` }))} />}
@@ -83,7 +83,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
         <p>Standard allowance: {request.eligibilityChecks?.standardAllowance} · Maximum allowed: {request.eligibilityChecks?.maximumAllowedHours} · Selected hours at eligibility check: {request.eligibilityChecks?.currentSelectedHours} · Eligible: {request.eligibilityChecks?.eligible ? "Yes" : "No"}</p>
         <p>Coordinator: {request.decidedBy?.fullName || "Pending decision"} · Decided: {date(request.decidedAt)}</p>
         {request.responseNote && <p>Response: {request.responseNote}</p>}
-        {request.requestStatus === "Approved" && request.settlementStatus === "Awaiting Payment Choice" && <Notice>The coordinator has approved this request. It is awaiting {ctx.role === "advising_student" ? "your" : "the student's"} payment choice. Approval alone does not activate the hours or add courses to the usable schedule.</Notice>}
+        {request.requestStatus === "Approved" && request.settlementStatus === "Awaiting Payment Choice" && <Notice>Approved. {ctx.role === "advising_student" ? "Choose a payment option" : "The student must choose a payment option"} to activate the extra hours.</Notice>}
         {ctx.role === "advising_student" && request.requestStatus === "Approved" && <p><a href="#settlement">Go to settlement options ↓</a></p>}
         {ctx.role === "coordinator" && request.requestStatus === "Pending" && <>
           <Field label="Response note (required)"><textarea required maxLength={5000} value={note} onChange={e => setNote(e.target.value)} disabled={busy} /></Field>

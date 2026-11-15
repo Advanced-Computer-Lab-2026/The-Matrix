@@ -17,7 +17,7 @@ export const date = (value) =>
         timeStyle: "short",
       })
     : "—";
-// Keep list filters and paging mounted while displaying a separate detail screen.
+// Restore the list's scroll position and focus when returning from a detail view.
 export function useDetailSelection(initialValue = "") {
   const [selected, updateSelected] = useState(initialValue);
   const current = useRef(initialValue);

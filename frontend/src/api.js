@@ -36,7 +36,7 @@ export async function request(
       : {
           message:
             response.status === 404
-              ? "This feature is not available in the current backend."
+              ? "This feature is currently unavailable."
               : "The server returned an unexpected response.",
         };
     if (!response.ok) {
@@ -53,11 +53,11 @@ export async function request(
   } catch (error) {
     if (error.name === "AbortError")
       throw new Error(
-        "The request timed out. Check that the backend is running, then try again.",
+        "The request took too long. Please try again.",
       );
     if (error instanceof TypeError)
       throw new Error(
-        "Cannot connect to the backend. Start Express and check the frontend API proxy port.",
+        "Unable to connect. Check your connection and try again.",
       );
     throw error;
   } finally {

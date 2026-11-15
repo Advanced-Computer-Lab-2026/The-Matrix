@@ -1,7 +1,3 @@
-// Requirements 108, 109 and 115: exit-exam requests.
-//   ExitExams     - Advisor: request an exit exam (108) and follow own requests
-//                   Coordinator: review requests, approve or reject with a note (109)
-//   MyExitExams   - Advising student: status and coordinator response (115)
 import { Button } from "@mui/material";
 import React, { useState } from "react";
 import {
@@ -33,7 +29,6 @@ export function ExitExams({ ctx }) {
   return ctx.role === "coordinator" ? <CoordinatorView ctx={ctx} /> : <AdvisorView ctx={ctx} />;
 }
 
-// ---------------------------------------------------------------- Advisor (108)
 function AdvisorView({ ctx }) {
   const myId = idOf(ctx.user);
   const myStudents = ctx.students.filter(
@@ -48,7 +43,6 @@ function AdvisorView({ ctx }) {
     (signal) => ctx.demo ? Promise.resolve({ requests: [] }) : ctx.api(root, { signal }),
     [ctx.api, ctx.demo],
   );
-  // Same planning data as the plan builder: it says whether an exit exam applies.
   const context = useResource(
     (signal) => studentId && !ctx.demo
       ? ctx.api(`/graduation-plans/context/${encodeURIComponent(studentId)}`, { signal })
@@ -81,10 +75,9 @@ function AdvisorView({ ctx }) {
   return <>
     <Panel title="Request an exit exam">
       <p className="muted">
-        An exit exam is possible only when the student has exactly one remaining failed course that cannot be
-        repeated in the next Winter, Spring or Summer term. The coordinator approves or rejects the request.
+        Eligible students have one remaining failed course that cannot be repeated in the next three terms.
       </p>
-      {ctx.demo && <Notice>Sign in to send live exit-exam requests.</Notice>}
+      {ctx.demo && <Notice>Sign in to request an exit exam.</Notice>}
       <Select label="Advising student" empty="Select one of your students" value={studentId}
         onChange={(value) => { setStudentId(value); setError(null); }}
         options={myStudents.map((s) => ({ value: s.studentId, label: `${s.studentId} · ${s.user?.fullName || "Unnamed"}` }))} />
@@ -129,7 +122,6 @@ function AdvisorView({ ctx }) {
   </>;
 }
 
-// ------------------------------------------------------------- Coordinator (109)
 function DecisionForm({ ctx, request, onDecided }) {
   const [note, setNote] = useState("");
   const [pending, setPending] = useState("");
@@ -175,8 +167,7 @@ function CoordinatorView({ ctx }) {
   return <>
     <div hidden={Boolean(selected)}>
       <Panel title="Exit-exam requests">
-        <p className="muted">Requests sent by advisors for students with one remaining failed course.</p>
-        {ctx.demo && <Notice>Sign in to review live exit-exam requests.</Notice>}
+        {ctx.demo && <Notice>Sign in to review exit-exam requests.</Notice>}
         <div className="form-grid">
           <Field label="Search student ID">
             <input value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
@@ -211,7 +202,6 @@ function CoordinatorView({ ctx }) {
   </>;
 }
 
-// ------------------------------------------------------------------- Student (115)
 export function MyExitExams({ ctx }) {
   const resource = useResource(
     (signal) => ctx.demo ? Promise.resolve({ requests: [] }) : ctx.api(`${root}/my`, { signal }),

@@ -1,7 +1,7 @@
 // Test fixture for Requirements 110-114 (graduation plan review).
 // Run the base seed first (`npm run seed`), then: `npm run seed:graduation`.
 // It replaces ONLY the graduation plans and exit-exam requests of the seeded
-// advising students 64-10001 … 64-10005, so it is safe to run repeatedly.
+// advising students 61-10001 … 61-10005, so it is safe to run repeatedly.
 const path = require("path");
 const mongoose = require("mongoose");
 require("dotenv").config({ path: path.join(__dirname, "../.env"), quiet: true });
@@ -19,7 +19,7 @@ async function main() {
     if (!process.env.MONGO_URI) throw new Error("MONGO_URI is missing from backend/.env");
     await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
 
-    const studentIds = ["64-10001", "64-10002", "64-10003", "64-10004", "64-10005"];
+    const studentIds = ["61-10001", "61-10002", "61-10003", "61-10004", "61-10005"];
     const students = Object.fromEntries((await Student.find({ studentId: { $in: studentIds } }))
         .map(s => [s.studentId, s]));
     const missing = studentIds.filter(id => !students[id]);
@@ -36,11 +36,11 @@ async function main() {
     // fixture matches whatever advisor assignments the database already has.
     const advisorOf = {};
     for (const [studentId, fallbackEmail] of Object.entries({
-        "64-10001": "ahmed.hassan@guc.edu.eg",
-        "64-10002": "nour.mahmoud@guc.edu.eg",
-        "64-10003": "sara.mohamed@guc.edu.eg",
-        "64-10004": "karim.adel@guc.edu.eg",
-        "64-10005": "yasmine.khaled@guc.edu.eg"
+        "61-10001": "ahmed.hassan@guc.edu.eg",
+        "61-10002": "nour.mahmoud@guc.edu.eg",
+        "61-10003": "sara.mohamed@guc.edu.eg",
+        "61-10004": "karim.adel@guc.edu.eg",
+        "61-10005": "yasmine.khaled@guc.edu.eg"
     })) {
         const assigned = students[studentId].assignedAdvisor
             && await User.findOne({ _id: students[studentId].assignedAdvisor, role: "advisor" });
@@ -60,22 +60,22 @@ async function main() {
     console.log(`Removed ${removedPlans.deletedCount} old fixture plans and ${removedExams.deletedCount} exit-exam requests`);
 
     const approvedExam = await ExitExamRequest.create({
-        student: students["64-10002"]._id, advisor: advisorOf["64-10002"]._id, course: courses.CSEN403,
+        student: students["61-10002"]._id, advisor: advisorOf["61-10002"]._id, course: courses.CSEN403,
         reason: "CSEN403 is not offered in any of the next three terms.",
         status: "Approved", coordinator: coordinator._id,
         responseNote: "Approved: the course is not offered before graduation.",
         submittedAt: ago(6), decidedAt: ago(5)
     });
     const pendingExam = await ExitExamRequest.create({
-        student: students["64-10005"]._id, advisor: advisorOf["64-10005"]._id, course: courses.CSEN401,
+        student: students["61-10005"]._id, advisor: advisorOf["61-10005"]._id, course: courses.CSEN401,
         reason: "No valid placement remains for CSEN401 before graduation.",
         status: "Pending", submittedAt: ago(2)
     });
 
     const plans = [
         {
-            label: "A  64-10001 Submitted (ready to accept)",
-            student: students["64-10001"]._id, advisor: advisorOf["64-10001"]._id, status: "Submitted", submittedAt: ago(0),
+            label: "A  61-10001 Submitted (ready to accept)",
+            student: students["61-10001"]._id, advisor: advisorOf["61-10001"]._id, status: "Submitted", submittedAt: ago(0),
             plannedTerms: [
                 { season: "Winter", academicYear: year, courses: c("CSEN501", "CSEN503", "MATH501") },
                 { season: "Spring", academicYear: year, courses: c("CSEN601", "CSEN605") },
@@ -83,13 +83,13 @@ async function main() {
             ]
         },
         {
-            label: "B  64-10001 Draft (private, never visible to the coordinator)",
-            student: students["64-10001"]._id, advisor: advisorOf["64-10001"]._id, status: "Draft",
+            label: "B  61-10001 Draft (private, never visible to the coordinator)",
+            student: students["61-10001"]._id, advisor: advisorOf["61-10001"]._id, status: "Draft",
             plannedTerms: [{ season: "Winter", academicYear: year, courses: c("CSEN501") }]
         },
         {
-            label: "C  64-10002 Submitted with an approved exit exam",
-            student: students["64-10002"]._id, advisor: advisorOf["64-10002"]._id, status: "Submitted", submittedAt: ago(3),
+            label: "C  61-10002 Submitted with an approved exit exam",
+            student: students["61-10002"]._id, advisor: advisorOf["61-10002"]._id, status: "Submitted", submittedAt: ago(3),
             exitExamRequest: approvedExam._id,
             plannedTerms: [
                 { season: "Winter", academicYear: year, courses: c("DMET501", "CSEN502") },
@@ -97,8 +97,8 @@ async function main() {
             ]
         },
         {
-            label: "D  64-10003 Accepted (student can already view it)",
-            student: students["64-10003"]._id, advisor: advisorOf["64-10003"]._id, status: "Accepted",
+            label: "D  61-10003 Accepted (student can already view it)",
+            student: students["61-10003"]._id, advisor: advisorOf["61-10003"]._id, status: "Accepted",
             submittedAt: ago(10), acceptedAt: ago(7),
             plannedTerms: [
                 { season: "Winter", academicYear: year, courses: c("CSEN501", "CSEN502") },
@@ -110,8 +110,8 @@ async function main() {
             ]
         },
         {
-            label: "E  64-10004 Submitted but spans more than one year (acceptance blocked)",
-            student: students["64-10004"]._id, advisor: advisorOf["64-10004"]._id, status: "Submitted", submittedAt: ago(5),
+            label: "E  61-10004 Submitted but spans more than one year (acceptance blocked)",
+            student: students["61-10004"]._id, advisor: advisorOf["61-10004"]._id, status: "Submitted", submittedAt: ago(5),
             plannedTerms: [
                 { season: "Winter", academicYear: year, courses: c("CSEN501") },
                 { season: "Spring", academicYear: year, courses: c("CSEN601") },
@@ -120,8 +120,8 @@ async function main() {
             ]
         },
         {
-            label: "F  64-10005 Submitted with a pending exit exam (acceptance blocked)",
-            student: students["64-10005"]._id, advisor: advisorOf["64-10005"]._id, status: "Submitted", submittedAt: ago(1),
+            label: "F  61-10005 Submitted with a pending exit exam (acceptance blocked)",
+            student: students["61-10005"]._id, advisor: advisorOf["61-10005"]._id, status: "Submitted", submittedAt: ago(1),
             exitExamRequest: pendingExam._id,
             plannedTerms: [
                 { season: "Winter", academicYear: year, courses: c("CSEN503") },

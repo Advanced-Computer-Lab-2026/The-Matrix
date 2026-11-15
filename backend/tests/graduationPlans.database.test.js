@@ -58,9 +58,9 @@ test("Graduation plan review (110-114) on an isolated MongoDB", { skip: process.
                 workflowStatus: studentType === "advising" ? "Not Started" : "Schedule Assigned"
             });
             const students = {
-                fares: await studentDoc(users.fares, "64-10001", "advising", users.ahmed),
-                hana: await studentDoc(users.hana, "64-10002", "advising", users.nour),
-                normal: await studentDoc(users.normal, "64-10006", "normal")
+                fares: await studentDoc(users.fares, "61-10001", "advising", users.ahmed),
+                hana: await studentDoc(users.hana, "61-10002", "advising", users.nour),
+                normal: await studentDoc(users.normal, "61-10006", "normal")
             };
             const course = (code, creditHours) => Course.create({ code, name: `${code} name`, creditHours, courseType: "core", majors: ["CSEN"], recommendedSemester: 8, offeringSeasons: ["Winter", "Spring", "Summer"] });
             const c1 = await course("CSEN501", 4), c2 = await course("CSEN601", 6), c3 = await course("CSEN403", 4);
@@ -120,7 +120,7 @@ test("Graduation plan review (110-114) on an isolated MongoDB", { skip: process.
             assert.equal(detail.status, 200);
             const plan = detail.body.graduationPlan;
             assert.deepEqual(plan.plannedTerms.map(x => x.season), ["Winter", "Spring"], "terms are chronological");
-            assert.equal(plan.student.studentId, "64-10001");
+            assert.equal(plan.student.studentId, "61-10001");
             assert.equal(plan.advisor.email, "ahmed.hassan@guc.edu.eg");
             assert.equal(plan.plannedTerms[0].courses[0].code, "CSEN501");
             assert.equal(plan.totalCreditHours, 10);
@@ -146,17 +146,17 @@ test("Graduation plan review (110-114) on an isolated MongoDB", { skip: process.
             const p = f.plans;
             const nourPlans = sorted(p.hanaSubmitted, p.hanaAccepted);
             const faresPlans = sorted(p.submitted, p.tooLong, p.pendingExam);
-            for (const search of ["64-10002", "nour mahmoud", "NOUR", "nour.mahmoud@guc.edu.eg", "hana@student.guc.edu.eg"]) {
+            for (const search of ["61-10002", "nour mahmoud", "NOUR", "nour.mahmoud@guc.edu.eg", "hana@student.guc.edu.eg"]) {
                 assert.deepEqual(ids(await api("coordinator", "GET", `?search=${encodeURIComponent(search)}`)), nourPlans, search);
             }
-            for (const search of ["64-10001", "Ahmed Hassan", "ahmed.hassan@guc"]) {
+            for (const search of ["61-10001", "Ahmed Hassan", "ahmed.hassan@guc"]) {
                 assert.deepEqual(ids(await api("coordinator", "GET", `?search=${encodeURIComponent(search)}`)), faresPlans, search);
             }
             assert.equal((await api("coordinator", "GET", "?search=.*")).body.total, 0, "regex characters are literal");
             assert.equal((await api("coordinator", "GET", `?search=${"x".repeat(201)}`)).status, 400);
-            assert.deepEqual(ids(await api("coordinator", "GET", "?search=64-10002&status=Accepted")), sorted(p.hanaAccepted));
+            assert.deepEqual(ids(await api("coordinator", "GET", "?search=61-10002&status=Accepted")), sorted(p.hanaAccepted));
             // Advisors only ever search inside their own plans.
-            assert.equal((await api("ahmed", "GET", "?search=64-10002")).body.total, 0);
+            assert.equal((await api("ahmed", "GET", "?search=61-10002")).body.total, 0);
         });
 
         await t.test("113: coordinator accepts or rejects with a response note", async () => {

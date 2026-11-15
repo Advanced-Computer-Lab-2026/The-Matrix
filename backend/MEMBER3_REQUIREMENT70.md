@@ -12,7 +12,7 @@ Completed results are scoped to the selected academic term. Future completions c
 
 ## Read-only sample-data findings
 
-Winter 2026/2027 has 22 published offerings. The five existing sample advising students (64-10001 through 64-10005) had zero additional nonmandatory eligible offerings at the time of the read-only audit. Their eligible offerings were mandatory or already selected. Other offerings were excluded by completed results, prerequisites, curriculum progression, season and/or offering major/semester restrictions. Some mandatory courses also lack a published eligible offering. These data conditions are surfaced rather than bypassed; no sample or live academic data was changed to populate the list.
+Winter 2026/2027 has 22 published offerings. The five existing sample advising students (61-10001 through 61-10005) had zero additional nonmandatory eligible offerings at the time of the read-only audit. Their eligible offerings were mandatory or already selected. Other offerings were excluded by completed results, prerequisites, curriculum progression, season and/or offering major/semester restrictions. Some mandatory courses also lack a published eligible offering. These data conditions are surfaced rather than bypassed; no sample or live academic data was changed to populate the list.
 
 ## Verification
 

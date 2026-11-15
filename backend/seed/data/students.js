@@ -2,7 +2,7 @@
 const students = [
     {
         "userEmail": "fares.abdelgawad@student.guc.edu.eg",
-        "studentId": "64-10001",
+        "studentId": "61-10001",
         "studentType": "advising",
         "faculty": "MET",
         "major": "CSEN",
@@ -21,7 +21,7 @@ const students = [
     },
     {
         "userEmail": "hana.abdelhalim@student.guc.edu.eg",
-        "studentId": "64-10002",
+        "studentId": "61-10002",
         "studentType": "advising",
         "faculty": "MET",
         "major": "DMET",
@@ -40,7 +40,7 @@ const students = [
     },
     {
         "userEmail": "abdullah.reda@student.guc.edu.eg",
-        "studentId": "64-10003",
+        "studentId": "61-10003",
         "studentType": "advising",
         "faculty": "MET",
         "major": "CSEN",
@@ -59,7 +59,7 @@ const students = [
     },
     {
         "userEmail": "amr.obaia@student.guc.edu.eg",
-        "studentId": "64-10004",
+        "studentId": "61-10004",
         "studentType": "advising",
         "faculty": "MET",
         "major": "DMET",
@@ -78,7 +78,7 @@ const students = [
     },
     {
         "userEmail": "eman.abdelbary@student.guc.edu.eg",
-        "studentId": "64-10005",
+        "studentId": "61-10005",
         "studentType": "advising",
         "faculty": "MET",
         "major": "CSEN",
@@ -97,7 +97,7 @@ const students = [
     },
     {
         "userEmail": "merna.sabra@student.guc.edu.eg",
-        "studentId": "64-10006",
+        "studentId": "61-10006",
         "studentType": "normal",
         "faculty": "MET",
         "major": "CSEN",
@@ -114,7 +114,7 @@ const students = [
     },
     {
         "userEmail": "salma.anwarmohamed@student.guc.edu.eg",
-        "studentId": "64-10007",
+        "studentId": "61-10007",
         "studentType": "normal",
         "faculty": "MET",
         "major": "DMET",
@@ -131,7 +131,7 @@ const students = [
     },
     {
         "userEmail": "jana.alsayed@student.guc.edu.eg",
-        "studentId": "64-10008",
+        "studentId": "61-10008",
         "studentType": "normal",
         "faculty": "MET",
         "major": "CSEN",
@@ -148,7 +148,7 @@ const students = [
     },
     {
         "userEmail": "fatma.hammouda@student.guc.edu.eg",
-        "studentId": "64-10009",
+        "studentId": "61-10009",
         "studentType": "normal",
         "faculty": "MET",
         "major": "DMET",
@@ -165,7 +165,7 @@ const students = [
     },
     {
         "userEmail": "abdelrahman.aiad@student.guc.edu.eg",
-        "studentId": "64-10010",
+        "studentId": "61-10010",
         "studentType": "normal",
         "faculty": "MET",
         "major": "CSEN",

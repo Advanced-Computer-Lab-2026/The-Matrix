@@ -1,13 +1,13 @@
+import periods from '../../shared/teachingPeriods.json' with { type: 'json' };
+
 export const TEACHING_DAYS = Object.freeze([
   "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday",
 ]);
 
-export const TEACHING_PERIODS = Object.freeze([
-  { number: 1, start: "08:00", end: "09:30", breakAfter: 15 },
-  { number: 2, start: "09:45", end: "11:15", breakAfter: 15 },
-  { number: 3, start: "11:30", end: "13:00", breakAfter: 30 },
-  { number: 4, start: "13:30", end: "15:00", breakAfter: 30 },
-  { number: 5, start: "15:30", end: "17:00", breakAfter: 0 },
-].map(Object.freeze));
+export const TEACHING_PERIODS = Object.freeze(periods.map(period => Object.freeze({ ...period })));
 
-export const teachingPeriodFor = time => TEACHING_PERIODS.find(period => time >= period.start && time < period.end);
+// Keep saved sessions visible until the reviewed database migration is applied.
+// Session creation and updates still require exact fixed boundaries.
+export const teachingPeriodFor = time => TEACHING_PERIODS.find(period => time >= period.start && time < period.end)
+  || TEACHING_PERIODS[["08:00", "09:45", "11:30", "13:30", "15:30"].indexOf(time)];
+export const teachingPeriodForSlot = slot => TEACHING_PERIODS.find(period => slot?.startTime === period.start && slot?.endTime === period.end);

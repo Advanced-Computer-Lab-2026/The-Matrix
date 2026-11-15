@@ -18,6 +18,7 @@ function fixture({assigned = 0, used = false, template = false} = {}) {
   const module = {exports:{}};
   vm.runInNewContext(fs.readFileSync(path.join(root,'controllers/offeringManagementController.js'),'utf8'),{
     module,console,require(name) {
+      if (name.endsWith('/teachingPeriods')) return require('../services/teachingPeriods');
       if (name.endsWith('/offeringConflicts')) {
         const service = {exports:{}};
         vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../services/offeringConflicts.js'),'utf8'), {module:service,require:()=>models.CourseOffering});

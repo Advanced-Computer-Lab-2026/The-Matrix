@@ -6,7 +6,7 @@ async function login(email){const r=await request('/auth/login',null,{email,pass
 (async()=>{
  a.equal(process.env.MONGO_URI.match(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]+)(?:\?|$)/)?.[1],'matrix_member5_test');await m.connect(process.env.MONGO_URI,{serverSelectionTimeoutMS:10000});const db=m.connection;
  const users=db.collection('users'),students=db.collection('students'),courses=db.collection('courses'),offerings=db.collection('courseofferings'),schedules=db.collection('schedules'),terms=db.collection('academicterms');
- const term=await terms.findOne({isActive:true});const originalStudent=await students.findOne({studentId:'64-10001'});const originalSchedule=await schedules.findOne({student:originalStudent._id,term:term._id});
+ const term=await terms.findOne({isActive:true});const originalStudent=await students.findOne({studentId:'61-10001'});const originalSchedule=await schedules.findOne({student:originalStudent._id,term:term._id});
  const uid=new m.Types.ObjectId(),sid=new m.Types.ObjectId(),cid=new m.Types.ObjectId(),oid=new m.Types.ObjectId(),schid=new m.Types.ObjectId();const testId='99-99580';const testEmail='member5.requirement80@student.guc.edu.eg';
  a.equal(await users.countDocuments({email:testEmail}),0);a.equal(await students.countDocuments({studentId:testId}),0);
  const advisor=await login('ahmed.hassan@guc.edu.eg'),coord=await login('mariam.abdelrahman@guc.edu.eg'),admin=await login('omar.elsherif@guc.edu.eg');
@@ -15,7 +15,7 @@ async function login(email){const r=await request('/auth/login',null,{email,pass
  const statusPath='/student-schedules/'+testId+'/status';const mark=(token=advisor,id=testId)=>request('/student-schedules/'+id+'/status',token,{status:'Ready for Student Review'});
  try{
   await terms.updateOne({_id:term._id},{$set:{advisingDeadline:new Date(Date.now()+86400000)}});
-  const invalid=await mark(advisor,'64-10001');a.equal(invalid.status,409);a.ok(invalid.data.issues.length>=4);a.deepEqual(await schedules.findOne({_id:originalSchedule._id}),originalSchedule);pass('Existing academically invalid draft is blocked with its full issue list and no changes');
+  const invalid=await mark(advisor,'61-10001');a.equal(invalid.status,409);a.ok(invalid.data.issues.length>=4);a.deepEqual(await schedules.findOne({_id:originalSchedule._id}),originalSchedule);pass('Existing academically invalid draft is blocked with its full issue list and no changes');
   await users.insertOne({...sourceUser,_id:uid,email:testEmail,fullName:'Requirement 80 Test Student'});
   await students.insertOne({...originalStudent,_id:sid,user:uid,studentId:testId});
   await courses.insertOne({...sourceCourse,_id:cid,code:'M5TEST80',name:'Requirement 80 Test Course',creditHours:4,prerequisites:[]});

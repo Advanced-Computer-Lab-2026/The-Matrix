@@ -14,7 +14,7 @@ const coordinators = [
 M.User.seed({ fullName: "Inactive Coordinator", role: "coordinator", enrollmentStatus: "inactive" });
 const advisor = M.User.seed({ fullName: "Dr. Mona Advisor", role: "advisor", enrollmentStatus: "active" });
 const studentUser = M.User.seed({ fullName: "Student", role: "advising_student", enrollmentStatus: "active" });
-const student = M.Student.seed({ user: studentUser._id, studentId: "64-12345" });
+const student = M.Student.seed({ user: studentUser._id, studentId: "61-12345" });
 const course = M.Course.seed({ code: "MATH 401", name: "Probability" });
 
 const sent = type => M.Notification.rows.filter(n => n.type === type);
@@ -26,7 +26,7 @@ test("120: every active coordinator (and nobody else) is notified of a mandatory
     assert.equal(created, 2);
     assert.deepEqual(recipients("mandatory_removal_requested"), activeCoordinators);
     const [n] = sent("mandatory_removal_requested");
-    assert.match(n.message, /Dr\. Mona Advisor/); assert.match(n.message, /MATH 401/); assert.match(n.message, /64-12345/);
+    assert.match(n.message, /Dr\. Mona Advisor/); assert.match(n.message, /MATH 401/); assert.match(n.message, /61-12345/);
     assert.equal(n.relatedEntityType, "MandatoryRemovalRequest");
 });
 

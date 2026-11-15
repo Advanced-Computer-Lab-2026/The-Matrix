@@ -1,5 +1,5 @@
 // DEVELOPMENT ONLY: read-only check of a student's academic records in the database.
-// Usage: node scripts/checkRecords.js 64-10001
+// Usage: node scripts/checkRecords.js 61-10001
 const path = require("path");
 const mongoose = require("mongoose");
 require("dotenv").config({ path: path.join(__dirname, "../.env"), quiet: true });
@@ -9,7 +9,7 @@ const AcademicTerm = require("../models/AcademicTerm");
 const AcademicRecord = require("../models/AcademicRecord");
 
 async function main() {
-    const studentId = process.argv[2] || "64-10001";
+    const studentId = process.argv[2] || "61-10001";
     await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
     console.log("Database:", mongoose.connection.name);
 

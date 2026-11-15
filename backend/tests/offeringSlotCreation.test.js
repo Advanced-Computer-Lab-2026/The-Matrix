@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const valid = extra => ({type:'lecture',groupNumber:'2',day:'Monday',startTime:'10:00',endTime:'12:00',room:'C2',maximumCapacity:30,...extra});
+const valid = extra => ({type:'lecture',groupNumber:'2',day:'Monday',startTime:'10:00',endTime:'11:30',room:'C2',maximumCapacity:30,...extra});
 function fixture({occupied=false,existingOfferings=[]}={}) {
   let saves=0;
   const original={...valid({groupNumber:'1',day:'Sunday',room:'C1'}),_id:'original',assignedStudentCount:5};
@@ -14,6 +14,7 @@ function fixture({occupied=false,existingOfferings=[]}={}) {
   function load(file) {
     const module={exports:{}};
     vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{module,require(name){
+      if(name.endsWith('/teachingPeriods'))return require('../services/teachingPeriods');
       if(name.endsWith('/offeringConflicts'))return load('services/offeringConflicts.js');
       return models[name.split('/').pop()];
     }});

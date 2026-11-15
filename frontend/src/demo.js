@@ -1,5 +1,6 @@
 import fixtures from "./fixtures.json";
-import { TEACHING_DAYS } from "./scheduleDays.js";
+import { TEACHING_DAYS, TEACHING_PERIODS } from "./scheduleDays.js";
+import { roomsForSession } from './campusRooms.js';
 const copy = (x) => structuredClone(x);
 const term = {
   _id: "0000000000000000000000f1",
@@ -37,9 +38,9 @@ export function createDemo() {
         day: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"][
           (i + j) % 5
         ],
-        startTime: ["08:30", "10:30", "12:30"][j],
-        endTime: ["10:00", "12:00", "14:00"][j],
-        room: `${["C", "B", "D"][j]}${i + 1}.101`,
+        startTime: TEACHING_PERIODS[j].start,
+        endTime: TEACHING_PERIODS[j].end,
+        room: roomsForSession(type)[i % roomsForSession(type).length],
         maximumCapacity: 40,
         assignedStudentCount: 12 + i * 2,
       })),

@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { teachingPeriodForSlot } = require('../services/teachingPeriods');
 
 const slotSchema = new mongoose.Schema(
     {
@@ -32,7 +33,15 @@ const slotSchema = new mongoose.Schema(
 
         room: {
             type: String,
-            required: true
+            required: true,
+            set(value) {
+                return this.type === 'lecture' && typeof value === 'string'
+                    ? value.trim().toUpperCase().replace(/^H\s+(?=\d)/, 'H') : value;
+            },
+            validate: {
+                validator(value) { return this.type !== 'lecture' || /^H\d+$/.test(value); },
+                message: 'Lecture locations must be H halls, for example H16.'
+            }
         },
 
         maximumCapacity: {
@@ -140,6 +149,9 @@ courseOfferingSchema.pre("validate", function () {
     };
 
     for (const slot of this.slots || []) {
+        if (!teachingPeriodForSlot(slot)) {
+            this.invalidate('slots', 'Every session must use one of the five fixed teaching periods.');
+        }
         if (Number(slot.assignedStudentCount || 0) > Number(slot.maximumCapacity || 0)) {
             this.invalidate(
                 "slots",

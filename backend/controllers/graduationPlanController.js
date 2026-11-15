@@ -24,7 +24,7 @@ function requireAdvisor(req) {
     if (req.user?.role !== "advisor") fail(403, "Only advisors can manage graduation plans");
 }
 
-// Accepts the university ID ("64-10001") or the MongoDB _id.
+// Accepts the university ID ("61-10001") or the MongoDB _id.
 async function findAdvisingStudent(value) {
     let student = null;
     if (/^\d{2}-\d{5}$/.test(String(value))) student = await Student.findOne({ studentId: String(value) });

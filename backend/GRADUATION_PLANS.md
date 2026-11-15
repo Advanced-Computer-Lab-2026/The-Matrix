@@ -34,19 +34,19 @@
 
 ```bash
 npm run seed              # base users, students, courses, terms
-npm run seed:graduation   # graduation plans for 64-10001 … 64-10005 (safe to re-run)
+npm run seed:graduation   # graduation plans for 61-10001 … 61-10005 (safe to re-run)
 ```
 
-Each plan is created for the student's **currently assigned advisor**. The script prints which advisor that is. On the shared team database, that's Noha Hamid for 64-10001 and 64-10004, Sara Mohamed for 64-10002 and 64-10003, and Yasmine Khaled for 64-10005.
+Each plan is created for the student's **currently assigned advisor**. The script prints which advisor that is. On the shared team database, that's Noha Hamid for 61-10001 and 61-10004, Sara Mohamed for 61-10002 and 61-10003, and Yasmine Khaled for 61-10005.
 
 | Plan | Student | State | Use it to test |
 | --- | --- | --- | --- |
-| A | 64-10001 | Submitted today | Accepting a plan. Fares can then see it (114). |
-| B | 64-10001 | Private draft | Must never show up for the Coordinator or other Advisors. |
-| C | 64-10002 | Submitted 3 days ago, approved exit exam | Can be accepted. Good for testing a rejection. |
-| D | 64-10003 | Accepted | The student can see it immediately. Abdullah's account is inactive on the shared database, so he can't log in there. |
-| E | 64-10004 | Submitted, spans 4 terms | Acceptance blocked by the one-year rule. |
-| F | 64-10005 | Submitted, pending exit exam | Acceptance blocked by the exit exam. |
+| A | 61-10001 | Submitted today | Accepting a plan. Fares can then see it (114). |
+| B | 61-10001 | Private draft | Must never show up for the Coordinator or other Advisors. |
+| C | 61-10002 | Submitted 3 days ago, approved exit exam | Can be accepted. Good for testing a rejection. |
+| D | 61-10003 | Accepted | The student can see it immediately. Abdullah's account is inactive on the shared database, so he can't log in there. |
+| E | 61-10004 | Submitted, spans 4 terms | Acceptance blocked by the one-year rule. |
+| F | 61-10005 | Submitted, pending exit exam | Acceptance blocked by the exit exam. |
 
 All seeded passwords are `Password123!`.
 

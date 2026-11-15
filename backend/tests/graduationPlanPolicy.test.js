@@ -20,7 +20,7 @@ const terms = [
     { _id: oid(905), academicYear: "2027/2028", season: "Winter", isActive: false }
 ];
 const [pastWinter, winter, spring, summer, nextWinter] = terms;
-const student = { _id: oid(500), studentId: "64-10001", major: "CSEN", currentSemester: 7, gpa: 2.5 };
+const student = { _id: oid(500), studentId: "61-10001", major: "CSEN", currentSemester: 7, gpa: 2.5 };
 
 // Four electives are completed so no elective slot is left unless a test wants one.
 const electives = [1, 2, 3, 4].map(n => course(50 + n, `ELEC${n}`, { courseType: "elective" }));

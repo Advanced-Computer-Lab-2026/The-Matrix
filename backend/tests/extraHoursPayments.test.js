@@ -48,8 +48,8 @@ function fixture({ wallet = 5000, totalCost = 2400, settlementStatus = "Awaiting
     const other = M.User.seed({ fullName: `Other ${n}`, email: `o${n}@student.guc.edu.eg`, role: "advising_student", enrollmentStatus: "active" });
     const advisorUser = M.User.seed({ fullName: "Dr. Advisor", email: `adv${n}@guc.edu.eg`, role: "advisor", enrollmentStatus: "active" });
     M.User.seed({ fullName: "Coordinator", email: `coord${n}@guc.edu.eg`, role: "coordinator", enrollmentStatus: "active" });
-    const student = M.Student.seed({ user: owner._id, studentId: `64-${String(10000 + n)}`, studentType: "advising", walletBalance: wallet, advisingRevision: 0 });
-    M.Student.seed({ user: other._id, studentId: `64-${String(20000 + n)}`, studentType: "advising", walletBalance: 0, advisingRevision: 0 });
+    const student = M.Student.seed({ user: owner._id, studentId: `61-${String(10000 + n)}`, studentType: "advising", walletBalance: wallet, advisingRevision: 0 });
+    M.Student.seed({ user: other._id, studentId: `61-${String(20000 + n)}`, studentType: "advising", walletBalance: 0, advisingRevision: 0 });
     const term = M.AcademicTerm.seed({ season, academicYear: "2026/2027" });
     const course = M.Course.seed({ code: "CSEN 701", name: "Embedded System Architecture", creditHours: 3 });
     if (wallet > 0) M.WalletTransaction.seed({ student: student._id, type: "credit", reason: "refund", amount: wallet, balanceAfter: wallet });

@@ -85,7 +85,7 @@ const mockSchedule = {
 // Temporary mock endpoint
 app.get("/api/student-schedules/:studentId", (req, res) => {
 
-    if (req.params.studentId !== "64-10002") {
+    if (req.params.studentId !== "61-10002") {
         return res.status(404).json({
             message: "Mock student not found"
         });
@@ -97,7 +97,7 @@ app.get("/api/student-schedules/:studentId", (req, res) => {
 
     return res.status(200).json({
         message: "Schedule found",
-        studentId: "64-10002",
+        studentId: "61-10002",
         status: mockSchedule.status,
         courses: formattedCourses,
         weeklyTimetable: weeklyTimetable

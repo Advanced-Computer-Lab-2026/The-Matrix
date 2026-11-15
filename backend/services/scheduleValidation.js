@@ -1,3 +1,5 @@
+const { assertTeachingPeriod } = require('./teachingPeriods');
+
 function fail(status, message) {
     throw Object.assign(new Error(message), { status });
 }
@@ -22,6 +24,7 @@ function validateSlotTime(slot, status) {
     if (start == null || end == null || start >= end) {
         fail(status, "Every selected slot must have a valid time range");
     }
+    assertTeachingPeriod(slot, status);
 
     return { start, end };
 }

@@ -75,6 +75,9 @@ test("Draft timetable group selection and safeguards", async t => {
       for (const html of [timetable, calendar]) {
         assert.match(html, /class="schedule-grid"/);
         assert.equal((html.match(/scope="row"/g) || []).length, 5);
+        for (const [start, end] of [['08:15','09:45'], ['10:00','11:30'], ['11:45','13:15'], ['13:45','15:15'], ['15:45','17:15']]) {
+          assert.ok(html.includes(`<span>${start}</span><span>${end}</span>`), `Fixed row ${start}–${end}`);
+        }
         assert.doesNotMatch(html, /Friday|draft-week-break|calendar-break|Weekly teaching groups|Click a group to select it|Outlined groups are available|All courses/);
       }
     });

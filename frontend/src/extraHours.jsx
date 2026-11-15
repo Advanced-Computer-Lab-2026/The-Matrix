@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
+import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
 import { SettlementPanel } from "./payments.jsx";
 
 const root = "/workflow-requests/extra-hours";
@@ -44,7 +44,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
     <div hidden={Boolean(selected)}>
     {student && ctx.role === "advisor" && <ExtraHoursForm key={student._id} ctx={ctx} student={student} initialTerm={initialTerm} onCreated={request => { list.reload(); setSelected(request._id); }} />}
     {student && ctx.role === "coordinator" && <Notice>The assigned Advisor submits companion-course extra-hours requests. Use the existing request list to review and decide them.</Notice>}
-    <Panel title="Extra-hours requests">
+    <Panel title="Extra-hours requests" className="request-list-panel" action={<button type="button" className="list-refresh" disabled={list.loading} onClick={list.reload}>Refresh</button>}>
       {ctx.demo && <Notice>Sign in to use extra-hours requests.</Notice>}
       {!student && ctx.role === "advisor" && <Notice>To create a request, open an assigned advising student from the student directory and select the Extra-hours tab.</Notice>}
       <div className="form-grid">
@@ -55,7 +55,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
         <Select label="Settlement status" empty="All settlement statuses" value={filters.settlementStatus} onChange={v => change("settlementStatus", v)} options={settlementStatuses} />
       </div>
       <ErrorBox error={list.error} retry={list.reload} />
-      {list.loading ? <Loading /> : <Table rows={list.data?.requests || []} columns={[
+      {list.loading ? <Loading /> : !list.error && <Table rows={list.data?.requests || []} columns={[
         { label: "Student", render: r => <>{r.student?.studentId}<small>{r.student?.user?.fullName}</small></> },
         { label: "Advisor", render: r => r.advisor?.fullName || "Unavailable" },
         { label: "Requested hours", key: "requestedHours" },
@@ -65,7 +65,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
         { label: "Submitted", render: r => date(r.submittedAt) },
         { label: "Details", render: r => <button disabled={busy} onClick={() => setSelected(r._id)}>Open request</button> },
       ]} />}
-      <div className="form-actions"><button disabled={page === 1 || list.loading} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} · {list.data?.total || 0} requests</span><button disabled={list.loading || page * 50 >= (list.data?.total || 0)} onClick={() => setPage(page + 1)}>Next</button><button disabled={list.loading} onClick={list.reload}>Refresh</button></div>
+      {!list.error && <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 50} onPageChange={setPage} loading={list.loading} />}
     </Panel>
     </div>
     {selected && <DetailScreen title="Extra-hours request details" backLabel="Back to extra-hours requests"

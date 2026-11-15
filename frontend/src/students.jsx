@@ -9,6 +9,7 @@ import {
   ErrorBox,
   Field,
   Loading,
+  Modal,
   Notice,
   Panel,
   Select,
@@ -29,7 +30,7 @@ import { SlotChangeRequests } from "./slotChanges.jsx";
 import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 import { TEACHING_DAYS, teachingPeriodFor } from "./scheduleDays.js";
 import { ScheduleGrid } from "./ScheduleGrid.jsx";
-import { CalendarSync } from "./calendarSync.jsx";
+import { CalendarSyncAction } from "./calendarSync.jsx";
 export const DAYS = TEACHING_DAYS;
 export function termsFrom(offerings) {
   return [
@@ -643,7 +644,6 @@ export function Calendar({ courses = [], overview = false }) {
           <strong>{slot.courseCode}</strong>
           <span>{slot.room}</span>
           {!overview && <span>{pretty(slot.type)} · G{slot.groupNumber}</span>}
-          <small>{slot.startTime}–{slot.endTime}</small>
         </div>)} />
   </div>;
 }function AvailableCourseSlots({ student, courseCode, ctx, onAssigned }) {
@@ -741,7 +741,7 @@ export function Calendar({ courses = [], overview = false }) {
   );
 }
 
-function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onReopened }) {
+function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onReopened, onClose }) {
   const resource = useResource(
     signal => ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/validation`, { signal }),
     [ctx.api, student.studentId, revision],
@@ -749,12 +749,16 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [transitionError, setTransitionError] = useState(null);
+  const canMarkReady = resource.data?.valid === true && resource.data.issues.length === 0;
   return (
-    <Panel id="schedule-validation" title="Schedule validation" action={
-      <button className="validation-refresh" onClick={resource.reload} disabled={resource.loading || saving}>
+    <Modal title="Schedule validation" className="schedule-validation-dialog" onClose={onClose} busy={saving}>
+    <div id="schedule-validation" className="validation-content">
+      <div className="validation-toolbar">
+        <p>Review all required checks before sharing or processing this schedule.</p>
+      <button type="button" className="validation-refresh" onClick={resource.reload} disabled={resource.loading || saving}>
         {resource.loading ? "Checking…" : "Refresh validation"}
       </button>
-    }>
+      </div>
       <ErrorBox error={resource.error || transitionError} retry={resource.reload} />
       {resource.loading ? <Loading /> : resource.data && <>
         <div className={`validation-result ${resource.data.valid ? "is-valid" : "has-issues"}`} role="status">
@@ -776,7 +780,7 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
         </dl>
         {resource.data.status === "Draft" && <div className="validation-actions">
           <p>{resource.data.valid ? "The schedule can be shared with the student for review." : "Resolve all blocking issues to enable student review."}</p>
-          <button className="primary" disabled={saving || !resource.data.valid} onClick={async () => {
+          <button className="primary" disabled={saving || !canMarkReady} onClick={async () => {
             setSaving(true); setTransitionError(null);
             try {
               await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/status`, {
@@ -788,7 +792,7 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
           }}>{saving ? "Checking schedule…" : "Mark ready for student review"}</button>
         </div>}
         {["Ready for Student Review", "Ready to Process"].includes(resource.data.status) && <div className="validation-workflow">
-          <Notice>The student can view this completed schedule. Processing finalizes it and closes pre-processing slot-change requests.</Notice>
+          <p className="validation-help">The student can review this schedule. Processing finalizes it and closes slot-change requests.</p>
           {resource.data.processingIssues?.length > 0 && <Notice kind="error">
             <strong>Resolve before processing</strong>
             <ul>{resource.data.processingIssues.map(issue => <li key={issue.code}>{issue.message}</li>)}</ul>
@@ -805,7 +809,7 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
           }}>{saving ? "Processing…" : "Process schedule"}</button>
         </div>}
         {resource.data.status === "Processed" && <div className="validation-workflow">
-          <Notice kind="success">This schedule is finalized. The student can view and download it.</Notice>
+          <p className="validation-help">This schedule is finalized and available for the student to download.</p>
           <form onSubmit={async event => {
             event.preventDefault();
             setSaving(true); setTransitionError(null);
@@ -829,7 +833,8 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
           </form>
         </div>}
       </>}
-    </Panel>
+    </div>
+    </Modal>
   );
 }
 
@@ -850,12 +855,19 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
   const [validationRevision, setValidationRevision] = useState(0);
   const [assignmentMessage, setAssignmentMessage] = useState("");
   useEffect(() => setAssignmentMessage(""), [student.studentId, alternatives]);
+  const [scheduleAction, setScheduleAction] = useState(null);
+  useEffect(() => setScheduleAction(null), [student.studentId, alternatives, view]);
   const [selected, setSelected] = useDetailSelection(null);
   const [group, setGroup] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const data = resource.data;
   const coursesOnly = view === "courses";
+  const showTimetable = !coursesOnly;
+  const showRegisteredCourses = view !== "timetable";
+  const canSyncCalendar = !alternatives && !coursesOnly && ["normal_student", "advising_student"].includes(ctx.role);
+  const canRequestSlotChange = !alternatives && !coursesOnly && !ctx.demo && student.studentType === "advising" && ctx.role === "advising_student";
+  const canValidateSchedule = showTimetable && !alternatives && !ctx.demo && student.studentType === "advising" && ["advisor", "coordinator"].includes(ctx.role);
   const canDownload = ctx.role.endsWith("_student") || !!ctx.demo;
   const groups = data?.alternativeGroups || [];
   const active = alternatives
@@ -923,8 +935,23 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
               : "Your classes, times, rooms, and days off."
         }
         action={
-          !alternatives && !coursesOnly && canDownload && data?.status === "Processed" ? (
-            <div className="inline-actions">
+          <div className="schedule-page-actions">
+            {active && canValidateSchedule && (
+              <Button type="button" variant="contained" className="schedule-action-button schedule-action-primary"
+                aria-haspopup="dialog" onClick={() => setScheduleAction("validation")}
+                startIcon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3 4 6v6c0 4 8 9 8 9s8-5 8-9V6l-8-3Z" /><path d="m8 12 3 3 5-6" /></svg>}>
+                Validate schedule
+              </Button>
+            )}
+            {active && canSyncCalendar && <CalendarSyncAction ctx={ctx} scheduleStatus={data?.status} />}
+            {active && canRequestSlotChange && (
+              <Button variant="contained" className="schedule-action-button schedule-action-primary" type="button"
+                aria-haspopup="dialog" onClick={() => setScheduleAction("slot-change")}
+                startIcon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4" /></svg>}>
+                Request a slot change
+              </Button>
+            )}
+            {!alternatives && !coursesOnly && canDownload && data?.status === "Processed" && <>
               <button
                 disabled={busy}
                 onClick={async () => {
@@ -950,8 +977,8 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
                 Download PDF
               </button>
               <button onClick={() => window.print()}>Print</button>
-            </div>
-          ) : null
+            </>}
+          </div>
         }
       />
       {assignmentMessage && (
@@ -967,7 +994,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
         <Loading />
       ) : active ? (
         <>
-          <div className="schedule-summary">
+          {!coursesOnly && <div className="schedule-summary">
             <div>
               <strong>
                 {active.term?.season || data?.term?.season || "Schedule group"}{" "}
@@ -991,7 +1018,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
               <b>{courses.length}</b>
               <span>Registered courses</span>
             </div>
-          </div>
+          </div>}
           {alternatives && (
             <Select
               label="Destination group"
@@ -1000,31 +1027,9 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
               options={groups.map((g) => g.group)}
             />
           )}
-          {!alternatives && data.bachelorProject && <Notice>Bachelor project · {data.bachelorProject.season}</Notice>}
-          <Calendar courses={courses} />
-          {!alternatives && !ctx.demo && student.studentType === "advising" &&
-            ["advisor", "coordinator"].includes(ctx.role) && (
-              <ScheduleValidation student={student} ctx={ctx} revision={validationRevision}
-                onReopened={() => {
-                  setAssignmentMessage("Schedule reopened as a draft. It is hidden from the student until ready for review again.");
-                  setValidationRevision(value => value + 1);
-                  resource.reload();
-                  onUpdated?.();
-                }}
-                onProcessed={() => {
-                  setAssignmentMessage("Schedule processed successfully. The student can now download the final schedule.");
-                  setValidationRevision(value => value + 1);
-                  resource.reload();
-                  onUpdated?.();
-                }}
-                onReady={() => {
-                  setAssignmentMessage("Schedule marked Ready for Student Review. The student can now view it.");
-                  setValidationRevision(value => value + 1);
-                  resource.reload();
-                  onUpdated?.();
-                }} />
-            )}
-          <Panel title="Registered courses">
+          {!coursesOnly && !alternatives && data.bachelorProject && <Notice>Bachelor project · {data.bachelorProject.season}</Notice>}
+          {showTimetable && <Calendar courses={courses} />}
+          {showRegisteredCourses && <Panel title="Registered courses">
             <Table
               rows={courses}
               rowKey="courseCode"
@@ -1054,13 +1059,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
               ]}
             />
 
-          </Panel>
-          {!alternatives && !coursesOnly && ["normal_student", "advising_student"].includes(ctx.role) && (
-            <CalendarSync ctx={ctx} scheduleStatus={data?.status} />
-          )}
-          {!alternatives && !ctx.demo && student.studentType === "advising" && ctx.role === "advising_student" && (
-            <SlotChangeRequests student={student} ctx={ctx} embedded onScheduleUpdated={resource.reload} />
-          )}
+          </Panel>}
         </>
       ) : (
         !resource.error && (
@@ -1074,6 +1073,29 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
               : "A schedule must be available for the current term."}
           </Empty>
         )
+      )}
+      {scheduleAction === "validation" && canValidateSchedule && (
+        <ScheduleValidation student={student} ctx={ctx} revision={validationRevision} onClose={() => setScheduleAction(null)}
+          onReopened={() => {
+            setAssignmentMessage("Schedule reopened as a draft. It is hidden from the student until ready for review again.");
+            setValidationRevision(value => value + 1);
+            resource.reload(); onUpdated?.();
+          }}
+          onProcessed={() => {
+            setAssignmentMessage("Schedule processed successfully. The student can now download the final schedule.");
+            setValidationRevision(value => value + 1);
+            resource.reload(); onUpdated?.();
+          }}
+          onReady={() => {
+            setAssignmentMessage("Schedule marked Ready for Student Review. The student can now view it.");
+            setValidationRevision(value => value + 1);
+            resource.reload(); onUpdated?.();
+          }} />
+      )}
+      {scheduleAction === "slot-change" && canRequestSlotChange && (
+        <Modal title="Request a slot change" className="slot-change-dialog" onClose={() => setScheduleAction(null)}>
+          <SlotChangeRequests student={student} ctx={ctx} embedded onScheduleUpdated={resource.reload} />
+        </Modal>
       )}
     </>
   );

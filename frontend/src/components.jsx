@@ -186,22 +186,35 @@ export function Table({ columns, rows, rowKey = "_id", empty, label }) {
   );
 }
 
-export function Panel({ title, children, action, id }) {
+export function Pagination({ page, total, pageSize = 50, onPageChange, loading = false, noun = "requests" }) {
+  if (total <= pageSize && page === 1) return null;
   return (
-    <Paper component="section" variant="outlined" className="panel" id={id} tabIndex={id ? -1 : undefined}>
-      <div className="panel-heading"><h2>{title}</h2>{action}</div>
+    <nav className="list-pagination" aria-label="Results pagination">
+      <span>Page {page} · {total} {noun}</span>
+      <div>
+        <Button type="button" variant="outlined" size="small" disabled={loading || page === 1} onClick={() => onPageChange(page - 1)}>Previous</Button>
+        <Button type="button" variant="outlined" size="small" disabled={loading || page * pageSize >= total} onClick={() => onPageChange(page + 1)}>Next</Button>
+      </div>
+    </nav>
+  );
+}
+
+export function Panel({ title, children, action, id, className }) {
+  return (
+    <Paper component="section" variant="outlined" className={className ? `panel ${className}` : "panel"} id={id} tabIndex={id ? -1 : undefined}>
+      {(title || action) && <div className="panel-heading">{title && <h2>{title}</h2>}{action}</div>}
       {children}
     </Paper>
   );
 }
 
-export function Modal({ title, children, onClose, wide = false }) {
+export function Modal({ title, children, onClose, wide = false, className, busy = false }) {
   const titleId = useId();
   return (
-    <Dialog open fullWidth maxWidth={wide ? "lg" : "sm"} aria-labelledby={titleId} onClose={onClose}>
+    <Dialog open fullWidth maxWidth={wide ? "lg" : "sm"} className={className} aria-labelledby={titleId} onClose={() => !busy && onClose()}>
       <div className="modal-title">
         <DialogTitle id={titleId} component="h2" sx={{ p: 0 }}>{title}</DialogTitle>
-        <Button type="button" aria-label="Close dialog" onClick={onClose}>Close</Button>
+        <Button type="button" aria-label="Close dialog" disabled={busy} onClick={onClose}>Close</Button>
       </div>
       <DialogContent dividers>{children}</DialogContent>
     </Dialog>

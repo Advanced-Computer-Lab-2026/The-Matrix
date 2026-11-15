@@ -315,7 +315,6 @@ const portalSections = {
 
 const portalGroups = [
   ["scheduling", "Scheduling", ["schedule", "alternatives", "swaps", "preferences", "templates", "schedule-activity"]],
-  ["academics", "Academics", ["history", "graduation-plan", "graduation-plans", "terms", "courses", "offerings"]],
   ["academics", "Academics", ["history", "graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams", "terms", "courses", "offerings"]],
   ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals"]],
   ["people", "People", ["students", "advisors"]],
@@ -329,7 +328,7 @@ function portalMenus(currentNav) {
     const links = currentNav.filter(([page]) => pages.includes(page));
     if (!links.length) continue;
     // A single destination stays directly accessible.
-    if (links.length === 1 && !portalSections[links[0][0]]) {
+    if (key !== "academics" && links.length === 1 && !portalSections[links[0][0]]) {
       menus.push({ key: links[0][0], label: links[0][1], pages: [links[0][0]] });
       continue;
     }
@@ -345,10 +344,24 @@ function portalMenus(currentNav) {
 function PortalNavigation({ currentNav, page, selected, go }) {
   const navRef = useRef(null);
   const [open, setOpen] = useState(null);
+  const menus = portalMenus(currentNav);
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = event => {
+      if (!navRef.current?.contains(event.target)) setOpen(null);
+    };
+    const closeOnResize = () => setOpen(null);
+    document.addEventListener("pointerdown", closeOutside);
+    window.addEventListener("resize", closeOnResize);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      window.removeEventListener("resize", closeOnResize);
+    };
+  }, [open]);
   useLayoutEffect(() => {
     const nav = navRef.current;
     const place = () => {
-      const active = nav.querySelector('[aria-current="page"]');
+      const active = nav.querySelector('.portal-nav-item > [aria-current="page"]');
       nav.style.setProperty("--indicator-opacity", active ? "1" : "0");
       if (!active) return;
       const bounds = nav.getBoundingClientRect();
@@ -386,7 +399,44 @@ function PortalNavigation({ currentNav, page, selected, go }) {
   return (
         <nav ref={navRef} className="top-navigation" aria-label="Main navigation">
           <span className="top-navigation-indicator" aria-hidden="true" />
-          {portalMenus(currentNav).map(({key, label, pages, sections}) => {
+          <div className="portal-nav-item portal-nav-compact"
+            onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(null); }}
+            onKeyDown={event => {
+              if (event.key === "Escape") {
+                event.currentTarget.firstElementChild.focus();
+                setOpen(null);
+              }
+            }}>
+            <ListItemButton component="button" type="button" aria-label="Main menu"
+              aria-expanded={open === "compact"}
+              aria-controls={open === "compact" ? "portal-compact-menu" : undefined}
+              onKeyDown={event => {
+                if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  setOpen("compact");
+                  requestAnimationFrame(() => navRef.current?.querySelector("#portal-compact-menu button")?.focus());
+                }
+              }}
+              onClick={() => setOpen(open === "compact" ? null : "compact")}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+              <span className="portal-menu-label">Menu</span>
+            </ListItemButton>
+            {open === "compact" && <div className="portal-subnav portal-compact-menu" id="portal-compact-menu">
+              {menus.map(({ key, label, sections }) => (
+                <div className="portal-menu-group" key={key}>
+                  {sections && <h2>{label}</h2>}
+                  {(sections || [{ page: key, label }]).map(({ page: destination, section, label: title }) => (
+                    <button type="button" key={destination + (section || "")}
+                      aria-current={page === destination && !selected ? "page" : undefined}
+                      onClick={() => { setOpen(null); go(destination, section); }}>{title}</button>
+                  ))}
+                </div>
+              ))}
+            </div>}
+          </div>
+          {menus.map(({key, label, pages, sections}) => {
             const active = pages.includes(page) && !selected;
             const expanded = open === key && Boolean(sections);
             return (
@@ -658,27 +708,25 @@ export default function App() {
       <div className="workspace">
         <header className="topbar portal-header">
           <div className="portal-wordmark">
-            <b>German University in Cairo</b>
+            <b><span className="portal-university-name">German University in Cairo</span><abbr className="portal-university-short" title="German University in Cairo">GUC</abbr></b>
           </div>
           <PortalNavigation currentNav={currentNav} page={page} selected={selected} go={go} />
           <div className="topbar-right">
             {demo && <Badge>Sample preview</Badge>}
-            <div className="account">
-              <span className="avatar">
+            <button type="button" className="account account-profile" onClick={() => go("profile")}
+              aria-label={"Open profile for " + user.fullName}>
+              <span className="avatar" aria-hidden="true">
                 {user.fullName
                   ?.split(" ")
                   .slice(0, 2)
                   .map((w) => w[0])
                   .join("")}
               </span>
-              <div>
-                <button type="button" className="account-profile-link" onClick={() => go("profile")}
-                  aria-label={"Open profile for " + user.fullName}>
-                  <b>{user.fullName}</b>
-                </button>
+              <span className="account-details">
+                <b>{user.fullName}</b>
                 <small>{pretty(role)}</small>
-              </div>
-            </div>
+              </span>
+            </button>
             <button type="button" className="account-notifications" onClick={() => go("notifications")}
               aria-label="Open notifications" title="Notifications">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -688,7 +736,7 @@ export default function App() {
               </svg>
             </button>
             <button
-              className="text-button"
+              type="button" className="account-logout" aria-label="Log out" title="Log out"
               onClick={async () => {
                 try {
                   await api("/auth/logout", { method: "POST" });
@@ -701,7 +749,11 @@ export default function App() {
                 }
               }}
             >
-              Log out
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 8l4 4-4 4m-6-4h13" />
+              </svg>
+              <span>Log out</span>
             </button>
           </div>
         </header>
@@ -763,26 +815,31 @@ function Overview({ ctx, go, resource }) {
   const visible = advisor
     ? ctx.students.filter((s) => s.studentType === "advising")
     : ctx.students;
+  const overviewTitle = { advisor: "Advising overview", coordinator: "Coordination overview", administrator: "Administration overview" }[ctx.role];
+  const followUp = [...visible.filter(s => s.blockingStep), ...visible.filter(s => !s.blockingStep)];
   return (
     <>
       {!(studentRole && ctx.own) && (
-        <WorkspaceBanner role={ctx.role}
-          title={studentRole ? "Your semester" : "Academic workspace"}
-          description={"Welcome, " + ctx.user.fullName.split(" ")[0] + "."}/>
+        <WorkspaceBanner role={ctx.role} title={overviewTitle || "Your semester"}
+          description={"Welcome, " + ctx.user.fullName.split(" ")[0] + "."} />
       )}
       {!studentRole && (
-        <>
+        <div className="staff-overview-grid">
+          <div className="staff-overview-main">
           <ErrorBox error={resource.error} retry={resource.reload} />
-          <div className="metrics">
+          <dl className="staff-status-strip" aria-label="Schedule progress">
             {[
-              [visible.length, "Students in view"],
-              [
-                visible.filter((s) => s.studentType === "advising").length,
-                "Advising students",
-              ],
               [
                 visible.filter((s) => s.blockingStep).length,
-                "With a blocking step",
+                "Need attention",
+                "A blocking step needs resolving",
+                "attention",
+              ],
+              [
+                visible.filter((s) => s.workflowStatus === "Ready for Student Review").length,
+                "Ready for student review",
+                "Completed schedules shared with students",
+                "review",
               ],
               [
                 visible.filter(
@@ -790,23 +847,20 @@ function Overview({ ctx, go, resource }) {
                     s.workflowStatus === "Processed" ||
                     s.workflowStatus === "Schedule Assigned",
                 ).length,
-                "Schedules assigned / processed",
+                "Assigned or processed",
+                "Schedules with assignment or processing complete",
+                "complete",
               ],
-            ].map(([n, t]) => (
-              <div className="metric" key={t}>
-                <span>{t}</span>
-                <strong>{resource.loading ? "—" : n}</strong>
+            ].map(([n, label, hint, tone]) => (
+              <div className={"staff-status-item status-" + tone} key={label}>
+                <dt>{label}</dt>
+                <dd>{resource.loading || resource.error ? "—" : n}</dd>
+                <dd className="staff-status-hint">{hint}</dd>
               </div>
             ))}
-          </div>
-        </>
-      )}
-      {studentRole && <ErrorBox error={resource.error} retry={resource.reload} />}
-      {studentRole && resource.loading && <Loading />}
-      {studentRole && ctx.own && <StudentOverview ctx={ctx} go={go} />}
-      {!studentRole && (
+          </dl>
         <Panel
-          title={advisor ? "Advising students" : "Recent student activity"}
+          title={advisor ? "Advising students" : "Student overview"}
           action={
             <button className="text-button" onClick={() => go("students")}>
               View all students
@@ -814,7 +868,8 @@ function Overview({ ctx, go, resource }) {
           }
         >
           <Table
-            rows={visible.slice(0, 5)}
+            label="Student overview, prioritizing blocking steps"
+            rows={followUp.slice(0, 5)}
             columns={[
               {
                 label: "Student",
@@ -837,7 +892,13 @@ function Overview({ ctx, go, resource }) {
             ]}
           />
         </Panel>
+          </div>
+          <OverviewProfileCard ctx={ctx} />
+        </div>
       )}
+      {studentRole && <ErrorBox error={resource.error} retry={resource.reload} />}
+      {studentRole && resource.loading && <Loading />}
+      {studentRole && ctx.own && <StudentOverview ctx={ctx} go={go} />}
     </>
   );
 }
@@ -849,8 +910,51 @@ function WorkspaceBanner({ role, title, description }) {
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
-      <img src="/campus-courtyard.webp" alt="" />
+      <div className="semester-banner-image" aria-hidden="true" />
     </header>
+  );
+}
+
+export function OverviewProfileCard({ ctx, student, scheduleStatus }) {
+  const profile = ctx.profileResource?.data?.user || ctx.profileResource?.data;
+  const account = { ...ctx.user, ...(!ctx.demo && profile ? profile : {}) };
+  const fullName = student?.fullName || student?.user?.fullName || account.fullName;
+  const email = student?.email || student?.user?.email || account.email;
+  const headingId = React.useId();
+  const initials = fullName?.split(" ").filter(Boolean).slice(0, 2).map(name => name[0]).join("");
+  const profileRows = (student ? [
+    ["Full name", fullName],
+    ["Student ID", student.studentId],
+    ["GUC email", email],
+    ["Faculty", student.faculty === "MET" ? "Media Engineering & Technology" : student.faculty],
+    ["Major", student.major],
+    ["Study group", student.studyGroup],
+    ["Semester", student.currentSemester],
+    ["Academic standing", student.academicStanding],
+    ["Advisor", student.assignedAdvisor?.fullName],
+  ] : [
+    ["Full name", fullName],
+    ["GUC email", email],
+    ["Account status", account.enrollmentStatus && pretty(account.enrollmentStatus)],
+  ]).filter(([, value]) => value !== undefined && value !== null && value !== "");
+  return (
+    <aside className="academic-summary" aria-labelledby={headingId}>
+      <div className="academic-profile-header">
+        <span className="academic-profile-avatar" aria-hidden="true">{initials}</span>
+        <div>
+          <span className="academic-profile-kicker">{student ? "Student record" : "University account"}</span>
+          <h2 className="academic-profile-name" id={headingId}>{fullName}</h2>
+          <p>{pretty(ctx.role)}</p>
+        </div>
+      </div>
+      <dl>
+        {profileRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+      {student && <div className="summary-status">
+        <span>Schedule status</span>
+        <Badge>{scheduleStatus || student.workflowStatus || "Unavailable"}</Badge>
+      </div>}
+    </aside>
   );
 }
 
@@ -882,18 +986,7 @@ function StudentOverview({ ctx, go }) {
             <Empty title="No classes to display">Open your timetable to check the latest schedule status.</Empty>
           ))}
         </section>
-        <aside className="academic-summary" aria-labelledby="academic-summary-heading">
-          <div className="academic-summary-title">
-            <span className="agenda-kicker">Student record</span>
-            <h2 id="academic-summary-heading">Academic summary</h2>
-          </div>
-          <dl>
-            <div><dt>Student ID</dt><dd>{student.studentId}</dd></div>
-            <div><dt>Major</dt><dd>{student.major || "—"}</dd></div>
-            <div><dt>Semester</dt><dd>{student.currentSemester ?? "—"}</dd></div>
-            <div><dt>Schedule status</dt><dd><Badge>{schedule.data?.status || student.workflowStatus || "Unavailable"}</Badge></dd></div>
-          </dl>
-        </aside>
+        <OverviewProfileCard ctx={ctx} student={student} scheduleStatus={schedule.data?.status} />
       </div>
       {courses.length > 0 && (
         <section className="student-courses" aria-labelledby="dashboard-courses">
@@ -918,57 +1011,67 @@ function StudentOverview({ ctx, go }) {
 
 function Profile({ ctx }) {
   const s = ctx.own;
-  const account = ctx.demo ? ctx.user : (s || ctx.profileResource.data || ctx.user);
   if (ctx.profileResource.loading) return <Loading />;
   if (ctx.profileResource.error)
     return <ErrorBox error={ctx.profileResource.error} retry={ctx.profileResource.reload} />;
+  const profile = ctx.profileResource.data?.user || ctx.profileResource.data;
+  const account = { ...ctx.user, ...(ctx.demo ? ctx.user : profile), ...s };
+  const fullName = s?.fullName || s?.user?.fullName || account.fullName;
+  const email = s?.email || s?.user?.email || account.email;
+  const initials = fullName?.split(" ").filter(Boolean).slice(0, 2).map(name => name[0]).join("");
+  const enrollment = account.enrollmentStatus || s?.user?.enrollmentStatus;
+  const academicFields = s ? [
+    ["Faculty", s.faculty === "MET" ? "Media Engineering & Technology" : s.faculty],
+    ["Major", s.major],
+    ["Academic standing", s.academicStanding],
+  ] : [];
   return (
-    <>
-      <PageTitle
-        title="My profile"
-        description="Your account and academic information."
-      />
-      <Panel title={account.fullName}>
-        <div className="detail-grid">
-          {[
-            ["GUC email", account.email],
-            ["Role", pretty(ctx.role)],
-            ...(s
-              ? [
-                  ["Student ID", s.studentId],
-                  ["Student type", pretty(s.studentType)],
-                  ["Major", s.major],
-                  ["Semester", s.currentSemester],
-                  ["Academic standing", s.academicStanding],
-                  ["Schedule status", s.workflowStatus],
-                  [
-                    "Assigned advisor",
-                    s.assignedAdvisor?.fullName || "Not assigned",
-                  ],
-                  ["Advisor email", s.assignedAdvisor?.email || "—"],
-                ]
-              : []),
-          ].map(([label, value]) => (
-            <div key={label}>
-              <small>{label}</small>
-              <b>{value}</b>
+    <div className="profile-page">
+      <section className="profile-hero" aria-labelledby="profile-name">
+        <div className="profile-hero-copy">
+          <span className="profile-eyebrow">My profile</span>
+          <div className="profile-hero-person">
+            <span className="profile-avatar" aria-hidden="true">{initials}</span>
+            <div>
+              <h1 id="profile-name">{fullName}</h1>
+              <div className="profile-hero-tags">
+                <span>{pretty(ctx.role)}</span>
+                {s?.studentId && <span className="profile-student-id">{s.studentId}</span>}
+                {enrollment && <span className="profile-enrollment">{pretty(enrollment)}</span>}
+              </div>
             </div>
-          ))}
+          </div>
+          <div className="profile-contact"><span>GUC email</span><p>{email || "—"}</p></div>
         </div>
-        {ctx.role.endsWith("_student") && !s && (
-          <Notice>
-            The backend has not returned a linked student profile.
-          </Notice>
-        )}
-      </Panel>
-    </>
+        <div className="profile-hero-image" aria-hidden="true" />
+      </section>
+      {(s || ctx.role.endsWith("_student")) && <div className={s?.studentType === "advising" ? "profile-main profile-main-advising" : "profile-main"}>
+          {s && <section className="profile-metrics" aria-label="Academic overview">
+            {[["Current semester", s.currentSemester], ["Completed credits", s.completedCreditHours], ["Study group", s.studyGroup]].map(([label, value]) => (
+              <div key={label}><span>{label}</span><strong>{value ?? "—"}</strong></div>
+            ))}
+          </section>}
+          {s && <Panel title="Academic record" className="profile-details-panel">
+            <dl className="profile-fields">
+              {academicFields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>)}
+            </dl>
+            <div className="profile-schedule-status"><span>Schedule status</span><Badge>{s.workflowStatus || "Unavailable"}</Badge></div>
+          </Panel>}
+          {s?.studentType === "advising" && <Panel title="Your advisor" className="profile-details-panel">
+            <div className="profile-advisor">
+              <span className="profile-advisor-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></svg></span>
+              <div><strong>{s.assignedAdvisor?.fullName || "Not assigned yet"}</strong><p>{s.assignedAdvisor?.email || "Your advisor’s details will appear here once assigned."}</p></div>
+            </div>
+          </Panel>}
+          {ctx.role.endsWith("_student") && !s && <Notice>The backend has not returned a linked student profile.</Notice>}
+      </div>}
+    </div>
   );
 }
 export function PageTitle({ title, description, action }) {
   return (
     <div className="page-heading">
       <div>
-        <span className="eyebrow">ACADEMIC WORKSPACE</span>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>

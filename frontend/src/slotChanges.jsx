@@ -8,6 +8,7 @@ import {
   Field,
   Loading,
   Notice,
+  Pagination,
   Panel,
   Select,
   Table,
@@ -46,6 +47,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
   const [responseNote, setResponseNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [studentTab, setStudentTab] = useState("new");
 
   const query = new URLSearchParams(
     Object.entries({
@@ -157,6 +159,59 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
     }
   }
 
+  if (embedded && isStudent && !selected) {
+    const requests = list.data?.requests || [];
+    return (
+      <div className="slot-change-workspace">
+        <p className="slot-change-description">Choose an assigned session to change. Your advisor will review your request.</p>
+        <div className="slot-change-tabs" role="tablist" aria-label="Slot-change requests">
+          <button type="button" role="tab" id="slot-change-new-tab" aria-controls="slot-change-tab-panel"
+            aria-selected={studentTab === "new"} onClick={() => setStudentTab("new")}>New request</button>
+          <button type="button" role="tab" id="slot-change-history-tab" aria-controls="slot-change-tab-panel"
+            aria-selected={studentTab === "history"} onClick={() => setStudentTab("history")}>My requests <span>{list.data?.total || 0}</span></button>
+        </div>
+        <div id="slot-change-tab-panel" role="tabpanel" aria-labelledby={studentTab === "new" ? "slot-change-new-tab" : "slot-change-history-tab"}>
+          <ErrorBox error={list.error || error} retry={list.reload} />
+          {list.loading ? <Loading /> : !list.error && (studentTab === "new" ? (
+            <SlotChangeRequestForm compact ctx={ctx} studentId={targetStudentId}
+              activeSchedule={list.data?.activeSchedule} requests={requests} onCreated={() => {
+                list.reload();
+                ctx.reloadStudents?.();
+                onScheduleUpdated?.();
+                setStudentTab("history");
+              }} />
+          ) : (
+            <>
+              {requests.length ? <div className="slot-change-request-list">
+                {requests.map(request => <article key={request._id} className="slot-change-request-item">
+                  <div className="slot-change-request-heading"><strong>{request.course?.code || "Course"}</strong><Badge>{request.status}</Badge></div>
+                  <p>{request.course?.name}</p>
+                  <p className="slot-change-request-slot">{formatSlotSummary(request.currentSlotDetails, request.componentType)}</p>
+                  {request.responseNote && <p>{request.responseNote}</p>}
+                  <div className="slot-change-request-footer"><small>{date(request.submittedAt)}</small>
+                    <div className="inline-actions">
+                      <Button type="button" size="small" disabled={busy} onClick={() => setSelected(request._id)}>View details</Button>
+                      {request.status === "Pending" && <Button type="button" size="small" color="error" disabled={busy} onClick={() => withdrawRequest(request._id)}>Withdraw</Button>}
+                    </div>
+                  </div>
+                </article>)}
+              </div> : <div className="slot-change-empty"><h3>No requests yet</h3><p>Your slot-change requests and your advisor’s decisions will appear here.</p>
+                <Button type="button" variant="outlined" onClick={() => setStudentTab("new")}>Create a request</Button></div>}
+              <div className="slot-change-pagination">
+                {(list.data?.total || 0) > 50 && <>
+                  <Button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
+                  <span>Page {page}</span>
+                  <Button type="button" disabled={page * 50 >= list.data.total} onClick={() => setPage(page + 1)}>Next</Button>
+                </>}
+                <Button type="button" onClick={list.reload}>Refresh requests</Button>
+              </div>
+            </>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <div hidden={Boolean(selected)}>
@@ -176,6 +231,8 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
         )}
 
         <Panel
+          className="request-list-panel"
+          action={<Button type="button" variant="outlined" size="small" disabled={list.loading} onClick={list.reload}>Refresh</Button>}
           title={
             isStudent
               ? "My slot-change requests"
@@ -263,7 +320,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
 
           {list.loading ? (
             <Loading />
-          ) : (
+          ) : !list.error && (
             <Table
               rows={list.data?.requests || []}
               columns={[
@@ -356,28 +413,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
             />
           )}
 
-          <div className="form-actions">
-            <button
-              type="button"
-              disabled={page === 1 || list.loading}
-              onClick={() => setPage(page - 1)}
-            >
-              Previous
-            </button>
-            <span>
-              Page {page} · {list.data?.total || 0} requests
-            </span>
-            <button
-              type="button"
-              disabled={list.loading || page * 50 >= (list.data?.total || 0)}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </button>
-            <button type="button" disabled={list.loading} onClick={list.reload}>
-              Refresh
-            </button>
-          </div>
+          {!list.error && <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 50} onPageChange={setPage} loading={list.loading} />}
         </Panel>
       </div>
 
@@ -639,7 +675,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
   );
 }
 
-function SlotChangeRequestForm({ ctx, studentId, activeSchedule, requests = [], onCreated }) {
+function SlotChangeRequestForm({ ctx, studentId, activeSchedule, requests = [], onCreated, compact = false }) {
   const [offeringId, setOfferingId] = useState("");
   const [slotId, setSlotId] = useState("");
   const [preferenceNote, setPreferenceNote] = useState("");
@@ -673,8 +709,9 @@ function SlotChangeRequestForm({ ctx, studentId, activeSchedule, requests = [], 
       .map((r) => String(idOf(r.currentSlot))),
   );
 
+  const Container = compact ? "section" : Panel;
   return (
-    <Panel title="Request a slot change">
+    <Container {...(compact ? { className: "slot-change-form" } : { title: "Request a slot change" })}>
       {!activeSchedule ? (
         <Notice>
           You can submit a slot-change request once your advisor marks your completed schedule as{" "}
@@ -786,6 +823,6 @@ function SlotChangeRequestForm({ ctx, studentId, activeSchedule, requests = [], 
           </form>
         </>
       )}
-    </Panel>
+    </Container>
   );
 }

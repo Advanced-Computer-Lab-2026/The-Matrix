@@ -7,7 +7,8 @@ export const universityTheme = createTheme({
     background: { default: "#f6f3ed", paper: "#fffdfa" },
     text: { primary: "#26343e", secondary: "#53616a" },
     divider: "#dfded6",
-    success: { main: "#284366", light: "#e6edf7" },
+    info: { main: "#31516f", light: "#edf1f5", dark: "#233b52" },
+    success: { main: "#34604b", light: "#edf3ee", dark: "#244535" },
     warning: { main: "#775522", light: "#f3e8d2" },
     error: { main: "#9e3545", light: "#fae9eb", dark: "#762735" },
   },
@@ -29,7 +30,16 @@ export const universityTheme = createTheme({
       styleOverrides: { root: { backgroundColor: "#fffdfa" } },
     },
     MuiTableCell: {
-      styleOverrides: { head: { background: "#e8edf5", fontWeight: 750 }, body: { background: "transparent", textTransform: "none", letterSpacing: "normal", whiteSpace: "normal" } },
+      styleOverrides: {
+        head: { background: "#f2f0ea", color: "#53616a", fontWeight: 600, fontSize: ".75rem", textTransform: "none", letterSpacing: "normal" },
+        body: { paddingTop: 12, paddingBottom: 12, background: "transparent", textTransform: "none", letterSpacing: "normal", whiteSpace: "normal" },
+      },
+    },
+    MuiAlert: {
+      styleOverrides: { root: { borderRadius: 6, fontSize: ".875rem", alignItems: "center" } },
+    },
+    MuiChip: {
+      styleOverrides: { root: { borderRadius: 5 }, label: { fontSize: ".75rem" } },
     },
     MuiDialog: {
       styleOverrides: { paper: { borderRadius: 12 } },

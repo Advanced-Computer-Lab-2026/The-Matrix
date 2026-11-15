@@ -1,5 +1,109 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Button } from "@mui/material";
 import { Badge, ErrorBox, Loading, Modal, Notice, Panel, date, useResource } from "./components.jsx";
+
+export function CalendarSyncAction({ ctx, scheduleStatus }) {
+  const [busy, setBusy] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [authorizationUrl, setAuthorizationUrl] = useState("");
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const popup = useRef(null);
+  const watcher = useRef(null);
+
+  useEffect(() => {
+    const listener = (event) => {
+      if (event.source !== popup.current || event.data?.type !== "matrix-calendar") return;
+      if (["synced", "connected"].includes(event.data.outcome)) {
+        setConnected(true);
+        ctx.notify(event.data.outcome === "synced"
+          ? "Google Calendar connected and your schedule was synchronized."
+          : "Google Calendar connected. You can sync once your schedule is processed.");
+      } else {
+        ctx.notify(event.data.message || "Google Calendar could not be connected. Please try again.");
+      }
+    };
+    window.addEventListener("message", listener);
+    return () => {
+      window.removeEventListener("message", listener);
+      clearInterval(watcher.current);
+    };
+  }, [ctx.notify]);
+
+  function openGoogle(url) {
+    popup.current = window.open(url, "matrix-calendar", "width=520,height=700");
+    if (!popup.current) {
+      setAuthorizationUrl(url);
+      ctx.notify("Your browser blocked Google sign-in. Select Connect Google Calendar to continue.");
+      return;
+    }
+    setAuthorizationUrl("");
+    clearInterval(watcher.current);
+    watcher.current = setInterval(() => {
+      if (popup.current?.closed) {
+        clearInterval(watcher.current);
+        ctx.api("/calendar/status").then(data => setConnected(Boolean(data.connected))).catch(() => {});
+      }
+    }, 1000);
+  }
+
+  async function synchronize() {
+    if (ctx.demo) return ctx.notify("Sign in to connect your calendar.");
+    if (authorizationUrl) return openGoogle(authorizationUrl);
+    setBusy(true);
+    try {
+      const data = await ctx.api("/calendar/status");
+      setConnected(Boolean(data.connected));
+      if (!data.configured) {
+        ctx.notify("Google Calendar is not set up yet. Please contact your administrator.");
+      } else if (data.connected) {
+        if (scheduleStatus !== "Processed") {
+          ctx.notify("Your schedule must be processed before it can sync to Google Calendar.");
+        } else {
+          const result = await ctx.api("/calendar/sync", { method: "POST" });
+          ctx.notify(result.message || "Your schedule was synchronized with Google Calendar.");
+        }
+      } else {
+        const result = await ctx.api("/calendar/google/connect", { method: "POST" });
+        openGoogle(result.authorizationUrl);
+      }
+    } catch (failure) {
+      ctx.notify(failure.message || "Calendar sync is unavailable. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disconnect() {
+    if (!confirmDisconnect) {
+      setConfirmDisconnect(true);
+      ctx.notify("Disconnect Google Calendar? Existing calendar events will remain. Select Confirm disconnect to continue.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await ctx.api("/calendar", { method: "DELETE" });
+      setConnected(false);
+      ctx.notify(result.message || "Google Calendar disconnected.");
+    } catch (failure) {
+      ctx.notify(failure.message || "Google Calendar could not be disconnected.");
+    } finally {
+      setBusy(false);
+      setConfirmDisconnect(false);
+    }
+  }
+
+  return <>
+    <Button type="button" variant="outlined" className="schedule-action-button schedule-action-calendar"
+      disabled={busy} onClick={synchronize}
+      startIcon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 11h18m-13 5h3m3 0h2" /></svg>}>
+      {busy ? "Connecting…" : authorizationUrl ? "Connect Google Calendar" : connected ? "Sync Google Calendar" : "Calendar sync"}
+    </Button>
+    {connected && <Button type="button" disabled={busy} onClick={disconnect}>
+      {confirmDisconnect ? "Confirm disconnect" : "Disconnect calendar"}
+    </Button>}
+    {confirmDisconnect && <Button type="button" disabled={busy} onClick={() => setConfirmDisconnect(false)}>Cancel</Button>}
+  </>;
+}
 
 // Requirement 116: connect Google Calendar with OAuth and synchronize the processed schedule.
 export function CalendarSync({ ctx, scheduleStatus }) {

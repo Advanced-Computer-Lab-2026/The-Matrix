@@ -3,7 +3,7 @@
 import { Button } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
-  Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Notice, Panel, Select, Table,
+  Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table,
   date, useDetailSelection, useResource,
 } from "./components.jsx";
 
@@ -156,6 +156,7 @@ export function GraduationPlans({ ctx }) {
   const coordinator = ctx.role === "coordinator";
   const [filters, setFilters] = useState({ search: "", status: "", advisor: "", from: "", to: "" });
   const [page, setPage] = useState(1);
+  const [advancedFilters, setAdvancedFilters] = useState(false);
   const [selected, setSelected] = useDetailSelection("");
   const query = new URLSearchParams(Object.entries({ ...filters, page }).filter(([, v]) => v)).toString();
   const list = useResource(signal => ctx.demo
@@ -175,26 +176,31 @@ export function GraduationPlans({ ctx }) {
   const pageSize = list.data?.pageSize || 50;
   return <>
     <div hidden={Boolean(selected)}>
-      <Panel title={coordinator ? "Submitted graduation plans" : "My submitted graduation plans"}>
-        <p className="muted">{coordinator
-          ? "All plans submitted by advisors. Private drafts stay visible only to the advisor who created them."
-          : "Plans you submitted to the coordinator and their statuses. Rejected plans return to your private drafts."}</p>
+      <Panel className="request-list-panel graduation-plans-list">
+        <div className="request-list-toolbar">
+          <span>{list.loading ? "Loading plans…" : list.error ? "Submitted plans" : `${total} submitted ${total === 1 ? "plan" : "plans"}`}</span>
+          <Button type="button" variant="outlined" size="small" disabled={list.loading} onClick={list.reload}>Refresh</Button>
+        </div>
         {ctx.demo && <Notice>Sign in to review live graduation plans.</Notice>}
-        <div className="form-grid">
-          <Field label="Search student ID, advisor name or GUC email">
-            <input value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} />
+        <div className="request-list-filters">
+          <Field label="Search plans">
+            <input type="search" placeholder="Student ID, advisor or GUC email" value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} />
           </Field>
           <Select label="Status" empty="All statuses" value={filters.status} onChange={v => change("status", v)} options={statusOptions} />
+          <Button type="button" variant="outlined" aria-expanded={advancedFilters} aria-controls="graduation-plan-filters"
+            onClick={() => setAdvancedFilters(value => !value)}>{advancedFilters ? "Fewer filters" : "More filters"}</Button>
+        </div>
+        {advancedFilters && <div className="form-grid request-advanced-filters" id="graduation-plan-filters">
           {coordinator && <Select label="Advisor" empty="All advisors" value={filters.advisor} onChange={v => change("advisor", v)}
             options={(list.data?.advisors || []).map(a => ({ value: a._id, label: `${a.fullName} · ${a.email}` }))} />}
           <Field label="Submitted from (UTC)"><input type="date" value={filters.from} max={filters.to || undefined} onChange={e => change("from", e.target.value)} /></Field>
           <Field label="Submitted through (UTC)"><input type="date" value={filters.to} min={filters.from || undefined} onChange={e => change("to", e.target.value)} /></Field>
-        </div>
-        {Object.values(filters).some(Boolean) && <div className="form-actions">
+        </div>}
+        {Object.values(filters).some(Boolean) && <div className="request-clear-filters">
           <button type="button" onClick={() => { setFilters({ search: "", status: "", advisor: "", from: "", to: "" }); setPage(1); }}>Clear filters</button>
         </div>}
         <ErrorBox error={list.error} retry={list.reload} />
-        {list.loading ? <Loading /> : <Table label="Graduation plans" rows={list.data?.plans || []}
+        {list.loading ? <Loading /> : !list.error && (list.data?.plans?.length ? <Table label="Graduation plans" rows={list.data.plans}
           empty={Object.values(filters).some(Boolean) ? "No graduation plans match these filters." : "No submitted graduation plans yet."}
           columns={[
             { label: "Student", render: p => <>{p.student?.studentId || "Unavailable"}<small>{p.student?.user?.fullName}</small></> },
@@ -204,12 +210,10 @@ export function GraduationPlans({ ctx }) {
             { label: "Status", render: p => <Badge>{statusLabel(p.displayStatus)}</Badge> },
             { label: "Submitted", render: p => date(p.submittedAt) },
             { label: "Details", render: p => <button type="button" onClick={() => setSelected(p._id)}>Open plan</button> },
-          ]} />}
-        <div className="form-actions">
-          <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-          <span>Page {page} · {total} plan{total === 1 ? "" : "s"}</span>
-          <button type="button" disabled={page * pageSize >= total} onClick={() => setPage(page + 1)}>Next</button>
-        </div>
+          ]} /> : <Empty title={Object.values(filters).some(Boolean) ? "No matching plans" : "No submitted plans yet"}>
+            {Object.values(filters).some(Boolean) ? "Try a different search or clear your filters." : "Submitted graduation plans will appear here for review."}
+          </Empty>)}
+        {!list.error && <Pagination page={page} total={total} pageSize={pageSize} onPageChange={setPage} loading={list.loading} noun="plans" />}
       </Panel>
     </div>
     {selected && <DetailScreen title="Graduation plan" backLabel="Back to graduation plans" onBack={() => setSelected("")}>

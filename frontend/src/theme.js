@@ -22,8 +22,22 @@ export const universityTheme = createTheme({
   },
   components: {
     MuiButton: {
-      defaultProps: { disableElevation: true },
-      styleOverrides: { root: { minHeight: 40, borderRadius: 6 } },
+      defaultProps: { disableElevation: true, variant: "outlined" },
+      styleOverrides: {
+        root: {
+          minHeight: "var(--button-height)", borderRadius: "var(--button-radius)",
+          padding: "var(--button-padding)", fontSize: "var(--button-font-size)",
+          fontWeight: 700, lineHeight: 1.75,
+          "&.Mui-disabled": { opacity: 0.48 },
+          "&.Mui-focusVisible": { outline: "2px solid currentColor", outlineOffset: 3 },
+        },
+        sizeSmall: { minHeight: 36, padding: "5px 12px" },
+        sizeLarge: { minHeight: 44, padding: "9px 20px" },
+        outlined: {
+          borderColor: "color-mix(in srgb, currentColor 50%, transparent)",
+          "&.Mui-disabled": { color: "#53616a", borderColor: "#b7bdc4" },
+        },
+      },
     },
     MuiTextField: { defaultProps: { size: "small" } },
     MuiOutlinedInput: {

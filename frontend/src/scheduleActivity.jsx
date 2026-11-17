@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useState } from "react";
 import { saveBlob } from "./api.js";
-import { Badge, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, pretty, useResource } from "./components.jsx";
+import { Badge, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table, date, pretty, useResource } from "./components.jsx";
 
 const root = "/schedule-activities";
 const emptyFilters = { search: "", action: "", from: "", to: "" };
@@ -15,12 +15,12 @@ export function ScheduleActivityHistory({ ctx, student }) {
   const filterQuery = new URLSearchParams(params).toString();
   const listQuery = new URLSearchParams([...params, ["page", page]]).toString();
   const list = useResource(signal => ctx.demo
-    ? Promise.resolve({ activities: [], total: 0, pageSize: 50 })
+    ? Promise.resolve({ activities: [], total: 0, pageSize: 10 })
     : ctx.api(`${root}?${listQuery}`, { signal }), [ctx.api, ctx.demo, listQuery]);
   const change = (key, value) => { setFilters(current => ({ ...current, [key]: value })); setPage(1); setExportError(null); };
   const filtered = Object.values(filters).some(Boolean);
   const total = list.data?.total || 0;
-  const pageSize = list.data?.pageSize || 50;
+  const pageSize = list.data?.pageSize || 10;
 
   async function exportCsv() {
     setExporting(true); setExportError(null);
@@ -50,7 +50,7 @@ export function ScheduleActivityHistory({ ctx, student }) {
         <button type="button" onClick={() => { setFilters(emptyFilters); setPage(1); setExportError(null); }}>Clear filters</button>
       </div>}
       <ErrorBox error={list.error || exportError} retry={list.error ? list.reload : undefined} />
-      {list.loading ? <Loading /> : <Table label="Schedule activity history" rows={list.data?.activities || []}
+      {list.loading ? <Loading /> : <Table paginate={false} label="Schedule activity history" rows={list.data?.activities || []}
         empty={filtered ? "No history entries match these filters." : "No schedules have been processed or reopened yet."}
         columns={[
           { label: "Student ID", render: a => <>{a.studentId || "Unavailable"}<small>{a.studentName}</small></> },
@@ -61,11 +61,8 @@ export function ScheduleActivityHistory({ ctx, student }) {
           { label: "Date and time", render: a => date(a.performedAt) },
           { label: "Reopening reason", render: a => a.reopeningReason || "—" },
         ]} />}
-      <div className="form-actions">
-        <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-        <span>Page {page} · {total} {total === 1 ? "entry" : "entries"}</span>
-        <button type="button" disabled={page * pageSize >= total} onClick={() => setPage(page + 1)}>Next</button>
-      </div>
+      {!list.error && <Pagination page={page} total={total} pageSize={pageSize}
+        onPageChange={setPage} loading={list.loading} noun="entries" />}
     </Panel>
   );
 }

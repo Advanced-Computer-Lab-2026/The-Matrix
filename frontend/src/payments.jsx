@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { saveBlob } from "./api.js";
+import { paymentPlanLabel } from "./extraHoursPresentation.js";
 import {
   Badge, DetailScreen, Empty, ErrorBox, Loading, Modal, Notice, Panel, Select, Table,
   date, pretty, useDetailSelection, useResource,
@@ -159,11 +160,11 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
   ];
 
   return (
-    <Panel title="Settle this request" id="settlement">
+    <Panel title={actions.canChoose || pending ? "Payment options" : "Payment details"} id="settlement">
       <div className="settlement-summary">
         <div><small>Amount</small><b>{egp(request.totalCost)}</b></div>
         <div><small>Extra hours</small><b>{request.requestedHours}</b></div>
-        <div><small>Settlement status</small><b><Badge>{request.settlementStatus}</Badge></b></div>
+        <div><small>Payment status</small><b><Badge>{request.settlementStatus}</Badge></b></div>
         <div><small>Wallet balance</small><b>{egp(data.walletBalance)}</b></div>
       </div>
       <ErrorBox error={error} />
@@ -334,7 +335,7 @@ function ConfirmAction({ title, text, action, onClose }) {
 
 function recordColumns(open) {
   return [
-    { label: "Option", render: (r) => r.settlementOptionLabel },
+    { label: "Payment arrangement", render: (r) => paymentPlanLabel(r.settlementOptionLabel) },
     { label: "Method", render: (r) => r.method + (r.gatewayProvider ? ` · ${gatewayName(r.gatewayProvider)}` : "") },
     { label: "Amount", render: (r) => egp(r.amount) },
     { label: "Status", render: (r) => <><Badge>{r.status}</Badge>{r.failureReason && <small className="cell-note">{r.failureReason}</small>}</> },
@@ -441,7 +442,7 @@ export function PaymentHistory({ ctx }) {
           {resource.loading ? <Loading /> : (
             <Table rows={records} label="Payment history" empty={status || option ? "No records match these filters." : "You have no extra-hours payments or deferred charges yet."} columns={[
               { label: "Request", render: (r) => <>{r.request?.term ? `${r.request.term.season} ${r.request.term.academicYear}` : "—"}<small className="cell-note">{(r.request?.courses || []).map((c) => c.code).join(", ")}</small></> },
-              { label: "Settlement option", render: (r) => <>{r.settlementOptionLabel}<small className="cell-note">{r.method}</small></> },
+              { label: "Payment arrangement", render: (r) => <>{paymentPlanLabel(r.settlementOptionLabel)}<small className="cell-note">{r.method}</small></> },
               { label: "Amount", render: (r) => egp(r.amount) },
               { label: "Status", render: (r) => <Badge>{r.status}</Badge> },
               { label: "Reference", render: (r) => r.transactionReference || r.deferredChargeReference || "—", hideOnMobile: true },
@@ -461,7 +462,7 @@ export function PaymentHistory({ ctx }) {
             ) : (
               <Panel title="Payment attempt">
                 <div className="detail-grid">
-                  <div><small>Settlement option</small><b>{current.settlementOptionLabel}</b></div>
+                  <div><small>Payment arrangement</small><b>{paymentPlanLabel(current.settlementOptionLabel)}</b></div>
                   <div><small>Method</small><b>{current.method}{current.gatewayProvider ? ` · ${gatewayName(current.gatewayProvider)}` : ""}</b></div>
                   <div><small>Status</small><b><Badge>{current.status}</Badge></b></div>
                   <div><small>Amount</small><b>{egp(current.amount)}</b></div>

@@ -70,7 +70,7 @@ export function OfferingConfirm({ title, text, onConfirm, onClose }) {
       </DialogContent>
       <DialogActions>
         <Button autoFocus disabled={busy} onClick={onClose}>Cancel</Button>
-        <Button variant="contained" color="error" disabled={busy} onClick={confirm}>{busy ? "Deleting…" : "Delete"}</Button>
+        <Button variant="contained" color="error" disabled={busy} onClick={confirm}>{busy ? "Deleting…" : "Yes, delete"}</Button>
       </DialogActions>
     </Dialog>
   );

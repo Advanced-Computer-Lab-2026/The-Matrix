@@ -169,7 +169,7 @@ export function GraduationPlans({ ctx }) {
     ...(coordinator ? [] : [{ value: "Rejected", label: "Rejected · returned to draft" }]),
   ];
   const total = list.data?.total || 0;
-  const pageSize = list.data?.pageSize || 50;
+  const pageSize = list.data?.pageSize || 10;
   return <>
     <div hidden={Boolean(selected)}>
       <Panel className="request-list-panel graduation-plans-list">
@@ -196,7 +196,7 @@ export function GraduationPlans({ ctx }) {
           <button type="button" onClick={() => { setFilters({ search: "", status: "", advisor: "", from: "", to: "" }); setPage(1); }}>Clear filters</button>
         </div>}
         <ErrorBox error={list.error} retry={list.reload} />
-        {list.loading ? <Loading /> : !list.error && (list.data?.plans?.length ? <Table label="Graduation plans" rows={list.data.plans}
+        {list.loading ? <Loading /> : !list.error && (list.data?.plans?.length ? <Table paginate={false} label="Graduation plans" rows={list.data.plans}
           empty={Object.values(filters).some(Boolean) ? "No graduation plans match these filters." : "No submitted graduation plans yet."}
           columns={[
             { label: "Student", render: p => <>{p.student?.studentId || "Unavailable"}<small>{p.student?.user?.fullName}</small></> },

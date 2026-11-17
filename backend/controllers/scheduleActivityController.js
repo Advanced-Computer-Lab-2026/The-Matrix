@@ -6,7 +6,7 @@ const mongoose = require("mongoose");
 const Student = require("../models/Student");
 const ScheduleActivity = require("../models/ScheduleActivity");
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 const EXPORT_LIMIT = 10000;
 const ACTIONS = ["Processed", "Reopened"];
 

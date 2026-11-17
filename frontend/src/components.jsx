@@ -74,7 +74,7 @@ export function DetailScreen({ title, backLabel, onBack, busy = false, children 
 
 export function Badge({ children }) {
   const status = String(children ?? "");
-  const tone = /^(Processed|Published|Assigned|Schedule Assigned|Active|Connected|Approved|Accepted)$/i.test(status)
+  const tone = /^(Processed|Published|Assigned|Schedule Assigned|Active|Connected|Approved|Accepted|Paid)$/i.test(status)
     ? "success"
     : /^(Pending|Draft|Not Started|Preview|Missing)$/i.test(status)
       ? "warning"
@@ -162,8 +162,19 @@ export function Select({ label, value, onChange, options, empty = "Select…", .
   );
 }
 
-export function Table({ columns, rows, rowKey = "_id", empty, label }) {
+export function usePagination(items, { pageSize = 10, rowKey = "_id" } = {}) {
+  const [page, setPage] = useState(1);
+  const resultKey = JSON.stringify(items.map(item => item?.[rowKey] || item?.id || item?.courseCode || item));
+  useEffect(() => { setPage(1); }, [resultKey]);
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(items.length / pageSize)));
+  return { page: currentPage, setPage, pageSize, total: items.length,
+    visibleItems: items.slice((currentPage - 1) * pageSize, currentPage * pageSize) };
+}
+
+export function Table({ columns, rows, rowKey = "_id", empty, label, paginate = true }) {
+  const pagination = usePagination(rows, { rowKey });
   return (
+    <>
     <TableContainer className="table-wrap" component={Paper} variant="outlined" tabIndex={0}
       role="region" aria-label={label || "Results table"}>
       <MuiTable size="small" aria-label={label}>
@@ -173,7 +184,9 @@ export function Table({ columns, rows, rowKey = "_id", empty, label }) {
           </TableCell>
         ))}</TableRow></TableHead>
         <TableBody>{rows.map((row, i) => (
-          <TableRow key={row[rowKey] || i}>{columns.map((column, index) => (
+          <TableRow key={row[rowKey] || i}
+            className={paginate && (i < (pagination.page - 1) * pagination.pageSize || i >= pagination.page * pagination.pageSize) ? "table-page-hidden" : undefined}>
+            {columns.map((column, index) => (
             <TableCell key={index} component={index === 0 ? "th" : "td"} scope={index === 0 ? "row" : undefined}
               sx={column.hideOnMobile ? { display: { xs: "none", md: "table-cell" } } : undefined}>
               {column.render ? column.render(row) : (row[column.key] ?? "—")}
@@ -183,13 +196,16 @@ export function Table({ columns, rows, rowKey = "_id", empty, label }) {
       </MuiTable>
       {!rows.length && <Empty>{empty}</Empty>}
     </TableContainer>
+    {paginate && <Pagination page={pagination.page} total={pagination.total} pageSize={pagination.pageSize}
+      onPageChange={pagination.setPage} noun="records" label={label ? `${label} pagination` : "Results pagination"} />}
+    </>
   );
 }
 
-export function Pagination({ page, total, pageSize = 50, onPageChange, loading = false, noun = "requests" }) {
+export function Pagination({ page, total, pageSize = 10, onPageChange, loading = false, noun = "requests", label = "Results pagination" }) {
   if (total <= pageSize && page === 1) return null;
   return (
-    <nav className="list-pagination" aria-label="Results pagination">
+    <nav className="list-pagination" aria-label={label}>
       <span>Page {page} · {total} {noun}</span>
       <div>
         <Button type="button" variant="outlined" size="small" disabled={loading || page === 1} onClick={() => onPageChange(page - 1)}>Previous</Button>

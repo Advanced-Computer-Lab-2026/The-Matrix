@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Empty, ErrorBox, Loading, Modal, date, useResource } from "./components.jsx";
+import { Empty, ErrorBox, Loading, Modal, Pagination, date, usePagination, useResource } from "./components.jsx";
 import { NotificationSymbol } from "./NotificationSymbol.jsx";
 import { loadNotificationDetails, notificationSummary } from "./notificationDetails.js";
 
@@ -30,7 +30,8 @@ export function NotificationFeed({ ctx, onExpand }) {
   const details = useResource(signal => loadNotificationDetails(selected, ctx, signal), [selectedId, ctx.api, ctx.demo, ctx.role]);
   const compact = Boolean(onExpand);
   const sortedItems = [...items].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  const visibleItems = compact ? sortedItems.slice(0, 5) : sortedItems;
+  const pagination = usePagination(sortedItems);
+  const visibleItems = compact ? sortedItems.slice(0, 5) : pagination.visibleItems;
   const groups = new Map();
   visibleItems.forEach(item => {
     const label = groupLabel(item.createdAt);
@@ -114,6 +115,8 @@ export function NotificationFeed({ ctx, onExpand }) {
           ))}
         </div>
       )}
+      {!compact && !resource.loading && !resource.error && <Pagination page={pagination.page}
+        total={items.length} pageSize={pagination.pageSize} onPageChange={pagination.setPage} noun="notifications" />}
       {compact && !resource.loading && !resource.error && items.length > 0 && <footer className="notification-feed-footer">
         <span>Latest {visibleItems.length} of {items.length}</span>
         <button type="button" className="text-button" onClick={onExpand}>View all notifications <span aria-hidden="true">→</span></button>

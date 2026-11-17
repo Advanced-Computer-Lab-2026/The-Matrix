@@ -6,13 +6,20 @@ function fixture() {
     const term = { _id: 'term1', academicYear: '2026/2027', season: 'Winter' };
     const slots = ['lecture', 'tutorial', 'lab'].map((type, i) => ({
         _id: 's' + i, type, groupNumber: '1', day: ['Sunday','Monday','Tuesday'][i],
-        startTime: '09:00', endTime: '10:00', maximumCapacity: 1, assignedStudentCount: 1
+        startTime: '08:15', endTime: '09:45', maximumCapacity: 1, assignedStudentCount: 1
     }));
     return { student: { currentSemester: 3, major: 'CSEN', gpa: 2, academicStanding: 'Good Academic Standing' }, term,
         schedule: { allowedCreditHours: 4, courses: [{ course, offering: { _id: 'o1', course: 'c1', term: 'term1', isPublished: true, eligibleMajors: ['CSEN'], eligibleSemesters: [3,7], slots }, selectedSlots: ['s0','s1','s2'] }] },
         records: [], courses: [course, { _id: 'c2', code: 'TEST102' }], removals: [], extraRequests: [] };
 }
 const codes = data => collectAdvisingIssues(data).issues.map(i => i.code);
+test('a non-fixed session blocks student review even when its time range is valid', () => {
+    const data = fixture();
+    data.schedule.courses[0].offering.slots[0].startTime = '08:20';
+    const result = collectAdvisingIssues(data);
+    assert.equal(result.valid, false);
+    assert.ok(result.issues.some(issue => issue.code === 'INVALID_TEACHING_PERIOD'));
+});
 test('a complete schedule with already-reserved full slots is valid; input remains unchanged', () => {
     const data = fixture(), snapshot = structuredClone(data); const result = collectAdvisingIssues(data);
     assert.equal(result.valid, true); assert.equal(result.selectedCreditHours, 4); assert.equal(result.allowedCreditHours, 34);
@@ -40,7 +47,7 @@ test('a multi-session group must include every session',()=>{const d=fixture();d
 test('mixed groups, stale slots, duplicate slots and invalid time are reported',()=>{const d=fixture(),item=d.schedule.courses[0];item.offering.slots.push({...item.offering.slots[0],_id:'s3',groupNumber:'2',day:'Wednesday',startTime:'bad'});item.selectedSlots.push('s3','s3','gone');for(const code of ['MULTIPLE_GROUPS','DUPLICATE_SLOT','INVALID_SLOT','INVALID_SLOT_TIME'])assert.ok(codes(d).includes(code));});
 test('missing offering does not hide unrelated prerequisites or missing mandatory courses',()=>{const d=fixture();d.schedule.courses[0].offering=null;d.schedule.courses[0].course.prerequisites=['c2'];assert.ok(codes(d).includes('MISSING_OFFERING'));assert.ok(codes(d).includes('UNMET_PREREQUISITE'));});
 test('wrong offering course, term and eligibility all appear',()=>{const d=fixture(),o=d.schedule.courses[0].offering;o.course='other';o.term='other';o.eligibleMajors=['DMET'];o.eligibleSemesters=[8];for(const code of ['WRONG_COURSE_OFFERING','WRONG_TERM','INELIGIBLE_MAJOR','INELIGIBLE_SEMESTER'])assert.ok(codes(d).includes(code));});
-test('clashes across courses detected; adjacent sessions permitted',()=>{const d=fixture(),other=structuredClone(d.schedule.courses[0]);other.course={_id:'c2',code:'TEST102',creditHours:2,prerequisites:[]};other.offering.course='c2';other.offering._id='o2';d.schedule.courses.push(other);assert.ok(codes(d).includes('TIMETABLE_CLASH'));for(const slot of other.offering.slots){slot.startTime='10:00';slot.endTime='11:00';}assert.ok(!codes(d).includes('TIMETABLE_CLASH'));});
+test('clashes across courses detected; adjacent sessions permitted',()=>{const d=fixture(),other=structuredClone(d.schedule.courses[0]);other.course={_id:'c2',code:'TEST102',creditHours:2,prerequisites:[]};other.offering.course='c2';other.offering._id='o2';d.schedule.courses.push(other);assert.ok(codes(d).includes('TIMETABLE_CLASH'));for(const slot of other.offering.slots){slot.startTime='10:00';slot.endTime='11:30';}assert.ok(!codes(d).includes('TIMETABLE_CLASH'));});
 test('standard allowances follow semester; probation reduction rounds up',()=>{for(const [semester,normal,probation] of [[3,34,26],[4,34,26],[5,30,23],[6,30,23],[7,28,21],[8,24,18]]){const d=fixture();d.student.currentSemester=semester;assert.equal(collectAdvisingIssues(d).allowedCreditHours,normal);d.student.gpa=3.7;assert.equal(collectAdvisingIssues(d).allowedCreditHours,probation);}});
 function extraFixture(){const d=fixture();d.student.currentSemester=7;d.schedule.courses[0].course.creditHours=31;d.extraRequests=[{requestStatus:'Approved',settlementStatus:'Paid',eligibilityChecks:{graduatingWithinOneYear:false},courses:[{course:'c1',hours:3}]}];return d;}
 test('only approved and settled extra hours activate allowance',()=>{const d=extraFixture();assert.ok(!codes(d).includes('CREDIT_HOURS'));for(const status of ['Awaiting Payment Choice','Failed','Cancelled','Refunded']){d.extraRequests[0].settlementStatus=status;assert.ok(codes(d).includes('CREDIT_HOURS'));}d.extraRequests[0].settlementStatus='Deferred to Next Installment';assert.ok(!codes(d).includes('CREDIT_HOURS'));d.extraRequests[0].requestStatus='Pending';assert.ok(codes(d).includes('CREDIT_HOURS'));});

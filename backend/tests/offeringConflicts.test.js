@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const slot = (extra = {}) => ({_id:'slot',type:'lecture',groupNumber:'1',day:'Sunday',startTime:'10:00',endTime:'12:00',room:'C1',maximumCapacity:40,...extra});
+const slot = (extra = {}) => ({_id:'slot',type:'lecture',groupNumber:'1',day:'Sunday',startTime:'10:00',endTime:'11:30',room:'C1',maximumCapacity:40,...extra});
 const offering = (extra = {}) => ({_id:'offering',course:'course',term:'term',instructors:[{name:'Teacher',email:'teacher@example.test'}],eligibleMajors:['CSEN'],eligibleSemesters:[3],slots:[slot()],...extra});
 function fixture(existing = []) {
   let writes = 0, query;
@@ -23,6 +23,7 @@ function fixture(existing = []) {
     const module={exports:{}};
     vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{
       module,require(name){
+        if (name.endsWith('/teachingPeriods')) return require('../services/teachingPeriods');
         if (name === 'mongoose') return require('mongoose');
         if (name.includes('/models/')) return models[name.split('/').pop()];
         if (name.endsWith('/offeringDuplication')) return require('../services/offeringDuplication');
@@ -67,7 +68,7 @@ test('unrelated cohorts may overlap in different rooms, but a shared room is blo
   }
 });
 test('different terms, different days and adjoining sessions are allowed',async()=>{
-  for(const extra of [{term:'other-term'},{slots:[slot({day:'Monday'})]},{slots:[slot({startTime:'12:00',endTime:'14:00'})]}])
+  for(const extra of [{term:'other-term'},{slots:[slot({day:'Monday'})]},{slots:[slot({startTime:'11:45',endTime:'13:15'})]}])
     await fixture([other(extra)]).service.assertOfferingHasNoConflicts(offering());
 });
 test('creation blocks cross-course conflicts before insertion and permits valid alternatives',async()=>{
@@ -85,10 +86,10 @@ test('eligibility changes cannot introduce a cross-course conflict',async()=>{
   assert.equal(res.code,409);assert.equal(f.writes,0);
 });
 test('slot update checks other courses before saving, including room-only changes',async()=>{
-  for(const change of [{startTime:'11:00',endTime:'13:00'},{room:'C2'}]) {
-    const existing=other({eligibleMajors:['DMET'],slots:[slot({room:'C2',startTime:'12:00',endTime:'14:00'})]});
+  for(const change of [{startTime:'10:00',endTime:'11:30'},{room:'C2'}]) {
+    const existing=other({eligibleMajors:['DMET'],slots:[slot({room:'C2',startTime:'10:00',endTime:'11:30'})]});
     const f=fixture([existing]);
-    const current=offering({slots:[slot({startTime:'12:00',endTime:'14:00'})]});
+    const current=offering({slots:[slot({startTime:change.startTime?'11:45':'10:00',endTime:change.startTime?'13:15':'11:30'})]});
     current.slots.id=()=>current.slots[0];current.slots[0].toObject=()=>({...current.slots[0]});
     // The time-change case uses the same cohort; the room-only case uses a different cohort.
     if(change.startTime) existing.eligibleMajors=['CSEN'];

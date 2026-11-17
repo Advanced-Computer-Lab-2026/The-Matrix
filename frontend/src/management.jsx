@@ -26,6 +26,7 @@ import {
 import { PageTitle } from "./App.jsx";
 import { DAYS, termsFrom, useTerms } from "./students.jsx";
 import { offeringPayload, slotPayload, remainingCapacity } from "./offeringForm.js";
+import { TEACHING_PERIODS, teachingPeriodForSlot } from "./scheduleDays.js";
 import { OfferingDuplication } from "./OfferingDuplication.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
@@ -476,29 +477,17 @@ function SlotFields({ slot, onChange }) {
         options={DAYS}
       />
       <OfferingField label="Room">
-        <input
-          required
-          value={slot.room}
-          onChange={(e) => onChange({ ...slot, room: e.target.value })}
-        />
+        <input required value={slot.room}
+          onChange={(e) => onChange({ ...slot, room: e.target.value })} />
       </OfferingField>
-      <OfferingField label="Start time">
-        <input
-          type="time"
-          required
-          value={slot.startTime}
-          onChange={(e) => onChange({ ...slot, startTime: e.target.value })}
-        />
-      </OfferingField>
-      <OfferingField label="End time">
-        <input
-          type="time"
-          required
-          min={slot.startTime}
-          value={slot.endTime}
-          onChange={(e) => onChange({ ...slot, endTime: e.target.value })}
-        />
-      </OfferingField>
+      <OfferingSelect label="Teaching period" required
+        value={String(teachingPeriodForSlot(slot)?.number || "")}
+        onChange={value => {
+          const period = TEACHING_PERIODS.find(period => String(period.number) === value);
+          onChange({ ...slot, startTime: period?.start || "", endTime: period?.end || "" });
+        }}
+        options={TEACHING_PERIODS.map(period => ({ value: String(period.number), label: `Slot ${period.number} · ${period.start}–${period.end}` }))}
+      />
       <OfferingField label="Maximum capacity">
         <input
           type="number"

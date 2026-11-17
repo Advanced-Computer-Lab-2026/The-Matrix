@@ -59,9 +59,9 @@ test("Schedule activity history (123-126) on an isolated MongoDB", { skip: proce
                 workflowStatus: studentType === "advising" ? "Processed" : "Schedule Assigned"
             });
             const students = {
-                fares: await student(users.fares, "64-10001", "advising", users.ahmed),
-                hana: await student(users.hana, "64-10002", "advising", users.noha),
-                normal: await student(users.normal, "64-10006", "normal")
+                fares: await student(users.fares, "61-10001", "advising", users.ahmed),
+                hana: await student(users.hana, "61-10002", "advising", users.noha),
+                normal: await student(users.normal, "61-10006", "normal")
             };
             const term = await Term.create({ academicYear: "2098/2099", season: "Winter", isActive: true, termStart: "2098-09-01", termEnd: "2099-01-31",
                 teachingStart: "2098-09-20", teachingEnd: "2099-01-14", advisingDeadline: "2099-01-01", swapDeadline: "2099-01-01" });
@@ -91,17 +91,17 @@ test("Schedule activity history (123-126) on an isolated MongoDB", { skip: proce
             for (const who of ["ahmed", "fares", "normal"]) assert.equal((await list(who)).status, 403, who);
 
             // Reopening through the real workflow records an entry automatically.
-            const reopen = await call("ahmed", "PATCH", "/student-schedules/64-10001/status", { status: "Reopened", reason: "  Prerequisite failed in makeup  " });
+            const reopen = await call("ahmed", "PATCH", "/student-schedules/61-10001/status", { status: "Reopened", reason: "  Prerequisite failed in makeup  " });
             assert.equal(reopen.status, 200, JSON.stringify(reopen.body));
 
             for (const who of ["coordinator", "admin"]) {
                 const all = await list(who);
                 assert.equal(all.status, 200);
                 assert.equal(all.body.total, 4, "all advising students, normal students excluded");
-                assert.deepEqual(studentIds(all), ["64-10001", "64-10001", "64-10002", "64-10002"]);
+                assert.deepEqual(studentIds(all), ["61-10001", "61-10001", "61-10002", "61-10002"]);
             }
             const newest = (await list("coordinator")).body.activities[0];
-            assert.equal(newest.studentId, "64-10001");
+            assert.equal(newest.studentId, "61-10001");
             assert.equal(newest.action, "Reopened");
             assert.equal(newest.scheduleVersion, 3);
             assert.equal(newest.staffName, "Ahmed Hassan");
@@ -113,22 +113,22 @@ test("Schedule activity history (123-126) on an isolated MongoDB", { skip: proce
             assert.equal((await list("coordinator")).body.activities.find(a => a.action === "Processed").reopeningReason, null);
 
             // History from a selected student's advising details.
-            const hana = await list("coordinator", "?student=64-10002");
-            assert.deepEqual(studentIds(hana), ["64-10002", "64-10002"]);
+            const hana = await list("coordinator", "?student=61-10002");
+            assert.deepEqual(studentIds(hana), ["61-10002", "61-10002"]);
             assert.equal((await list("coordinator", `?student=${f.students.hana._id}`)).body.total, 2);
-            assert.equal((await list("coordinator", "?student=64-10006")).body.total, 0, "normal student");
+            assert.equal((await list("coordinator", "?student=61-10006")).body.total, 0, "normal student");
             assert.equal((await list("coordinator", "?student=99-99999")).body.total, 0);
         });
 
         await t.test("124: filter by action type and date range", async () => {
             await fixture();
-            assert.deepEqual(studentIds(await list("coordinator", "?action=Reopened")), ["64-10002"]);
+            assert.deepEqual(studentIds(await list("coordinator", "?action=Reopened")), ["61-10002"]);
             assert.equal((await list("coordinator", "?action=Processed")).body.total, 2);
-            assert.deepEqual(studentIds(await list("coordinator", "?from=2026-03-05&to=2026-03-05")), ["64-10002"], "end date is inclusive");
-            assert.deepEqual(studentIds(await list("coordinator", "?from=2026-03-06")), ["64-10001"]);
-            assert.deepEqual(studentIds(await list("coordinator", "?to=2026-03-04")), ["64-10002"]);
+            assert.deepEqual(studentIds(await list("coordinator", "?from=2026-03-05&to=2026-03-05")), ["61-10002"], "end date is inclusive");
+            assert.deepEqual(studentIds(await list("coordinator", "?from=2026-03-06")), ["61-10001"]);
+            assert.deepEqual(studentIds(await list("coordinator", "?to=2026-03-04")), ["61-10002"]);
             assert.equal((await list("coordinator", "?action=Processed&from=2026-03-02&to=2026-03-31")).body.total, 1);
-            assert.equal((await list("coordinator", "?student=64-10002&action=Processed")).body.total, 1);
+            assert.equal((await list("coordinator", "?student=61-10002&action=Processed")).body.total, 1);
             for (const bad of ["?action=Deleted", "?from=2026-02-30", "?from=03/01/2026", "?from=2026-03-10&to=2026-03-01", "?page=0"]) {
                 assert.equal((await list("coordinator", bad)).status, 400, bad);
             }
@@ -137,12 +137,12 @@ test("Schedule activity history (123-126) on an isolated MongoDB", { skip: proce
         await t.test("125: search by student ID, staff name or GUC email", async () => {
             await fixture();
             const search = q => list("coordinator", `?search=${encodeURIComponent(q)}`);
-            assert.deepEqual(studentIds(await search("64-10002")), ["64-10002", "64-10002"]);
-            assert.deepEqual(studentIds(await search("10001")), ["64-10001"], "partial student ID");
-            assert.deepEqual(studentIds(await search("ahmed hassan")), ["64-10001"], "staff name, case-insensitive");
-            assert.deepEqual(studentIds(await search("NOHA")), ["64-10002"]);
-            assert.deepEqual(studentIds(await search("mariam.abdelrahman@guc.edu.eg")), ["64-10002"], "staff GUC email");
-            assert.equal((await search("64-10006")).body.total, 0, "normal students stay excluded");
+            assert.deepEqual(studentIds(await search("61-10002")), ["61-10002", "61-10002"]);
+            assert.deepEqual(studentIds(await search("10001")), ["61-10001"], "partial student ID");
+            assert.deepEqual(studentIds(await search("ahmed hassan")), ["61-10001"], "staff name, case-insensitive");
+            assert.deepEqual(studentIds(await search("NOHA")), ["61-10002"]);
+            assert.deepEqual(studentIds(await search("mariam.abdelrahman@guc.edu.eg")), ["61-10002"], "staff GUC email");
+            assert.equal((await search("61-10006")).body.total, 0, "normal students stay excluded");
             assert.equal((await search(".*")).body.total, 0, "regex characters are literal");
             assert.equal((await search("x".repeat(201))).status, 400);
             assert.equal((await list("coordinator", "?search=guc.edu.eg&action=Reopened")).body.total, 1, "search combines with filters");
@@ -160,7 +160,7 @@ test("Schedule activity history (123-126) on an isolated MongoDB", { skip: proce
             const lines = all.body.replace(/^﻿/, "").trim().split("\r\n");
             assert.equal(lines[0], '"Student ID","Student name","Action","Schedule version","Term","Staff name","Staff GUC email","Staff role","Date and time (UTC)","Reopening reason"');
             assert.equal(lines.length, 1 + 3, "header plus every advising entry");
-            assert.ok(lines[1].startsWith('"64-10001","Fares","Processed","2","Winter 2098/2099","Ahmed Hassan","ahmed.hassan@guc.edu.eg","advisor","2026-03-10 08:00:00"'), lines[1]);
+            assert.ok(lines[1].startsWith('"61-10001","Fares","Processed","2","Winter 2098/2099","Ahmed Hassan","ahmed.hassan@guc.edu.eg","advisor","2026-03-10 08:00:00"'), lines[1]);
             assert.ok(lines.some(l => l.includes('"\'=HYPERLINK(""x"") ""quoted"""')), "quotes escaped and formulas neutralized");
 
             const filtered = await call("coordinator", "GET", "/schedule-activities/export?action=Reopened&search=mariam", null, true);

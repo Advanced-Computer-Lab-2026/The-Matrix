@@ -1,0 +1,6 @@
+{
+  "floors": [1, 2, 3],
+  "lecture": { "halls": ["H16", "H18", "H19", "H15", "H13", "H12"] },
+  "tutorial": { "ranges": [{ "building": "C2", "lastRoom": 12 }, { "building": "C5", "lastRoom": 12 }] },
+  "lab": { "ranges": [{ "building": "C6", "lastRoom": 1 }, { "building": "C7", "lastRoom": 1 }, { "building": "D3", "lastRoom": 8 }] }
+}

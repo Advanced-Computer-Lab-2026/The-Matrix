@@ -9,6 +9,7 @@ function load(models) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../controllers/offeringManagementController.js'),'utf8'), {
     module, exports:module.exports, console,
     require(name) {
+      if (name.endsWith('/teachingPeriods')) return require('../services/teachingPeriods');
       if (name.endsWith('/offeringConflicts')) {
         const service = {exports:{}};
         vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../services/offeringConflicts.js'),'utf8'), {module:service,require:()=>models.CourseOffering});
@@ -21,8 +22,8 @@ function load(models) {
 }
 const response = () => ({code:200,status(code){this.code=code;return this;},json(body){this.body=body;return this;}});
 function fixture({selected=true,parallel=true,adjoining=false}={}) {
-  const slot={_id:'slot',type:'lecture',groupNumber:'1',day:'Sunday',startTime:'08:30',endTime:'10:00',room:'C1',maximumCapacity:40,assignedStudentCount:0,toObject(){return {...this};}};
-  const other={_id:'other',room:'C3',type:'tutorial',groupNumber:parallel?'2':'1',day:'Sunday',startTime:adjoining?'10:00':'08:30',endTime:adjoining?'11:00':'10:00'};
+  const slot={_id:'slot',type:'lecture',groupNumber:'1',day:'Sunday',startTime:'08:15',endTime:'09:45',room:'C1',maximumCapacity:40,assignedStudentCount:0,toObject(){return {...this};}};
+  const other={_id:'other',room:'C3',type:'tutorial',groupNumber:parallel?'2':'1',day:'Sunday',startTime:adjoining?'10:00':'08:15',endTime:adjoining?'11:30':'09:45'};
   const slots=[slot,other];slots.id=()=>slot;
   let saves=0;const offering={_id:'offering',term:'term',eligibleMajors:['CSEN'],eligibleSemesters:[1],slots,async save(){saves++;}};
   let query;

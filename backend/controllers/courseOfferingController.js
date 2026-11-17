@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const { assertOfferingHasNoConflicts } = require("../services/offeringConflicts");
 const { offeringDetails } = require("../services/offeringDetails");
 const { draftOffering, duplicationConflicts } = require("../services/offeringDuplication");
+const { assertTeachingPeriod } = require("../services/teachingPeriods");
 
 function minutes(value) {
     if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
@@ -39,6 +40,7 @@ function validateSlots(slots, { allowConflicts = false, allowEmpty = false } = {
         if (start == null || end == null || start >= end) {
             throw new Error("Every slot must have a valid end time after its start time");
         }
+        assertTeachingPeriod(slot);
         if (!Number.isInteger(Number(slot.maximumCapacity)) || Number(slot.maximumCapacity) < 1) {
             throw new Error("maximumCapacity must be a positive integer");
         }

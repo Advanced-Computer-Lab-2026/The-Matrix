@@ -1,4 +1,5 @@
 const { timeToMinutes } = require("./scheduleValidation");
+const { teachingPeriodForSlot } = require('./teachingPeriods');
 const { bachelorProjectIssues } = require("./bachelorProjectPolicy");
 const id = value => value == null ? "" : String(value._id || value);
 const seasonOrder = { Winter: 0, Spring: 1, Summer: 2 };
@@ -73,7 +74,10 @@ function collectAdvisingIssues({ schedule, student, term, records = [], removals
             if (!Number.isInteger(count) || !Number.isInteger(capacity) || capacity < 1 || count < 1 || count > capacity) add("CAPACITY", `${label}: ${slot.type} group ${slot.groupNumber} has inconsistent or exceeded seat capacity.`, course);
             const start = timeToMinutes(slot.startTime), end = timeToMinutes(slot.endTime);
             if (start == null || end == null || start >= end) add("INVALID_SLOT_TIME", `${label}: ${slot.type} group ${slot.groupNumber} has invalid times.`, course);
-            else sessions.push({ course, slot, start, end });
+            else {
+                if (!teachingPeriodForSlot(slot)) add('INVALID_TEACHING_PERIOD', `${label}: ${slot.type} group ${slot.groupNumber} must use a fixed teaching period.`, course);
+                sessions.push({ course, slot, start, end });
+            }
         }
     }
     for (let i = 0; i < sessions.length; i++) {

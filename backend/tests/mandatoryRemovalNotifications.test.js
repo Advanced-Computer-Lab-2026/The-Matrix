@@ -11,7 +11,7 @@ const term = { _id: "c".repeat(24), academicYear: "2026/2027", season: "Winter" 
 const query = value => ({ populate() { return this; }, session() { return this; },
     then(resolve, reject) { return Promise.resolve(value).then(resolve, reject); } });
 function harness(reason, options = {}) {
-    const student = { _id: "student", studentId: "64-12345", studentType: "advising", assignedAdvisor: "advisor",
+    const student = { _id: "student", studentId: "61-12345", studentType: "advising", assignedAdvisor: "advisor",
         completedCreditHours: reason === "deferral_hours" ? 158 : 40 };
     const rows = Array.from({ length: options.failures || 1 }, (_, i) => ({ student: student._id,
         course: i ? `other${i}` : course, term, attemptNumber: 1, status: "failed",

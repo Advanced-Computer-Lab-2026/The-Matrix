@@ -8,7 +8,7 @@ const STAFF_ROLES = ["advisor", "coordinator"];
 //
 // :studentId can be:
 //   "me"        -> the logged-in advising student's own record
-//   "64-10001"  -> a GUC student ID
+//   "61-10001"  -> a GUC student ID
 //   a 24-character database _id
 const loadAccessibleStudent = async (req, res, next) => {
     try {
@@ -41,7 +41,7 @@ const loadAccessibleStudent = async (req, res, next) => {
         } else if (/^[0-9a-fA-F]{24}$/.test(studentId)) {
             student = await Student.findById(studentId);
         } else {
-            return res.status(400).json({ message: "Invalid student ID. Use the format XX-XXXXX, for example 64-10001" });
+            return res.status(400).json({ message: "Invalid student ID. Use the format XX-XXXXX, for example 61-10001" });
         }
 
         if (!student) {

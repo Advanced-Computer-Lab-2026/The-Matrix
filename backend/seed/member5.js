@@ -18,7 +18,7 @@ async function main() {
     const session = await mongoose.startSession();
     try {
         await session.withTransaction(async () => {
-            const student = await Student.findOne({ studentId: '64-10001' }).session(session);
+            const student = await Student.findOne({ studentId: '61-10001' }).session(session);
             const advisor = await User.findOne({ email: 'ahmed.hassan@guc.edu.eg', role: 'advisor' }).session(session);
             const term = await AcademicTerm.findOne({ isActive: true }).session(session);
             if (!student || !advisor || !term) throw new Error('Finish the base seed first');
@@ -34,9 +34,10 @@ async function main() {
             for (const [type, day] of [['lecture', 'Sunday'], ['tutorial', 'Monday'], ['lab', 'Tuesday']]) {
                 for (const group of [1, 2]) slots.push({
                     type, groupNumber: String(group), day,
-                    startTime: group === 1 ? '09:00' : '11:00',
-                    endTime: group === 1 ? '10:30' : '12:30',
-                    room: `TEST-M5-${type}-${group}`,
+                    startTime: group === 1 ? '08:15' : '10:00',
+                    endTime: group === 1 ? '09:45' : '11:30',
+                    room: type === 'lecture' ? require('../../shared/campusRooms.json').lecture.halls[group - 1]
+                        : `${type === 'tutorial' ? 'C2' : 'D3'}.10${group}`,
                     maximumCapacity: group === 1 ? 20 : 1,
                     assignedStudentCount: group === 1 ? 1 : 0
                 });
@@ -54,7 +55,7 @@ async function main() {
                 selectedCreditHours: course.creditHours, allowedCreditHours: course.creditHours,
                 createdBy: advisor._id
             }], { session });
-            console.log(`Fixture created: student 64-10001, course ${course.code}, six slots. Group 1 has 19 seats remaining; group 2 has 1.`);
+            console.log(`Fixture created: student 61-10001, course ${course.code}, six slots. Group 1 has 19 seats remaining; group 2 has 1.`);
         });
     } finally { await session.endSession(); }
 }

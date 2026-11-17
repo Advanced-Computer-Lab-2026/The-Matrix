@@ -22,7 +22,7 @@ function source(overrides = {}) {
         changeRequests: [id(93)],
         slots: [{
             _id: id(4), type: "lecture", groupNumber: " L1 ", day: "Sunday",
-            startTime: "10:00", endTime: "11:30", room: " C7.01 ",
+            startTime: "10:00", endTime: "11:30", room: " H16 ",
             maximumCapacity: 40, assignedStudentCount: 27, remainingCapacity: 13,
         }],
         ...overrides,
@@ -37,7 +37,7 @@ test("draft copy allowlists teaching data and resets derived/student state", () 
     assert.deepEqual(draft.instructors, [{ name: "Dr Example", email: "teacher@guc.edu.eg" }]);
     assert.equal(draft.slots[0].assignedStudentCount, 0);
     assert.equal(draft.slots[0].maximumCapacity, 40);
-    assert.equal(draft.slots[0].room, "C7.01");
+    assert.equal(draft.slots[0].room, "H16");
     assert.equal("enrolledStudents" in draft, false);
     assert.equal("activityHistory" in draft, false);
     assert.equal("scheduleAssignments" in draft, false);
@@ -69,7 +69,7 @@ test("room and instructor overlaps involving copied offerings are flagged", () =
     const existing = source({
         _id: id(12), course: { _id: id(20), code: "MATH601" },
         instructors: [{ name: "Same Teacher", email: "teacher@guc.edu.eg" }],
-        slots: [{ type: "tutorial", groupNumber: "T2", day: "Sunday", startTime: "11:00", endTime: "12:00", room: "c7.01" }],
+        slots: [{ type: "tutorial", groupNumber: "T2", day: "Sunday", startTime: "11:00", endTime: "12:00", room: "h16" }],
     });
     const conflicts = duplicationConflicts([copied, existing], [id(11)]);
     assert.deepEqual(conflicts.map(item => item.type).sort(), ["Instructor", "Room"]);

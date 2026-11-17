@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { offeringPayload, slotPayload, remainingCapacity } from './offeringForm.js';
-const slot = () => ({type:'lecture',groupNumber:'1',day:'Sunday',startTime:'08:30',endTime:'10:00',room:'C1',maximumCapacity:40});
+const slot = () => ({type:'lecture',groupNumber:'1',day:'Sunday',startTime:'08:15',endTime:'09:45',room:'H16',maximumCapacity:40});
 const offering = () => ({course:'course-id',term:'term-id',instructors:[{name:'Instructor',email:'instructor@example.test'}],eligibleMajors:['CSEN'],eligibleSemesters:[1],slots:[slot()]});
 test('creation validates required instructors, sessions, course and term', () => {
   for (const change of [{instructors:[]},{slots:[]},{course:''},{term:''},{eligibleMajors:[]},{eligibleSemesters:[]}])
     assert.throws(() => offeringPayload({...offering(),...change}));
 });
 test('creation blocks same-group and shared-room overlaps but permits different groups in different rooms', () => {
-  assert.throws(() => offeringPayload({...offering(),slots:[slot(),{...slot(),type:'tutorial'}]}), /overlap/);
+  assert.throws(() => offeringPayload({...offering(),slots:[slot(),{...slot(),type:'tutorial',room:'C2.101'}]}), /overlap/);
   assert.throws(() => offeringPayload({...offering(),slots:[slot(),{...slot(),groupNumber:'2'}]}), /overlap/);
-  assert.equal(offeringPayload({...offering(),slots:[slot(),{...slot(),groupNumber:'2',room:'C2'}]}).slots.length,2);
-  assert.throws(() => offeringPayload({...offering(),slots:[slot(),{...slot(),type:'lab',startTime:'09:00',endTime:'11:00'}]}), /overlap/);
+  assert.equal(offeringPayload({...offering(),slots:[slot(),{...slot(),groupNumber:'2',room:'H18'}]}).slots.length,2);
+  assert.throws(() => offeringPayload({...offering(),slots:[slot(),{...slot(),type:'lab',startTime:'09:00',endTime:'11:00'}]}), /fixed teaching periods/);
   assert.equal(offeringPayload({...offering(),slots:[slot(),{...slot(),day:'Monday'}]}).slots.length,2);
-  assert.equal(offeringPayload({...offering(),slots:[slot(),{...slot(),startTime:'10:00',endTime:'11:00'}]}).slots.length,2);
+  assert.equal(offeringPayload({...offering(),slots:[slot(),{...slot(),startTime:'10:00',endTime:'11:30'}]}).slots.length,2);
 });
 test('metadata editing does not validate or resend unrelated slots and immutable identifiers', () => {
   const body=offeringPayload({...offering(),slots:[{...slot(),startTime:''}],_id:'id',isPublished:true},true);

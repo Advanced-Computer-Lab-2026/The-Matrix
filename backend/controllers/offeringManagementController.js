@@ -1,5 +1,6 @@
 const CourseOffering = require("../models/CourseOffering");
 const { assertOfferingHasNoConflicts } = require("../services/offeringConflicts");
+const { assertTeachingPeriod } = require("../services/teachingPeriods");
 const Schedule = require("../models/Schedule");
 
 const ScheduleTemplate = require("../models/ScheduleTemplate");
@@ -16,6 +17,7 @@ function validateUpdatedSlot(slot) {
     if (start == null || end == null || start >= end) {
         throw new Error("Slot end time must be after a valid start time");
     }
+    assertTeachingPeriod(slot);
     if (!Number.isInteger(Number(slot.maximumCapacity)) || Number(slot.maximumCapacity) < 1) {
         throw new Error("Maximum capacity must be a positive integer");
     }

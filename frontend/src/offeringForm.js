@@ -1,4 +1,4 @@
-import { TEACHING_DAYS as DAYS } from "./scheduleDays.js";
+import { TEACHING_DAYS as DAYS, teachingPeriodForSlot } from "./scheduleDays.js";
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function remainingCapacity(slot) {
@@ -14,6 +14,8 @@ export function slotPayload(slot) {
     throw new Error("Every session needs a group number and room.");
   if (!TIME.test(slot.startTime) || !TIME.test(slot.endTime) || slot.startTime >= slot.endTime)
     throw new Error("Every session must have a valid end time after its start time.");
+  if (!teachingPeriodForSlot(slot))
+    throw new Error("Choose one of the five fixed teaching periods.");
   const maximumCapacity = Number(slot.maximumCapacity);
   if (!Number.isInteger(maximumCapacity) || maximumCapacity < 1)
     throw new Error("Maximum capacity must be a positive whole number.");

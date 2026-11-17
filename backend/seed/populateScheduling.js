@@ -87,10 +87,10 @@ async function main() {
         const course = catalogue.get(key(offering.course));
         for (const groupNumber of ['1', '2']) for (const type of ['lecture', 'tutorial', 'lab']) {
             let chosen;
-            search: for (const day of days) for (let minute = 480; minute <= 1035; minute += 15) {
-                for (const room of rooms) {
+            search: for (const day of days) for (const period of require('../services/teachingPeriods').TEACHING_PERIODS) {
+                for (const room of type === 'lecture' ? require('../../shared/campusRooms.json').lecture.halls : rooms) {
                     const candidate = { _id: new mongoose.Types.ObjectId(), type, groupNumber, day,
-                        startTime: time(minute), endTime: time(minute + 45), room, maximumCapacity: 40, assignedStudentCount: 0 };
+                        startTime: period.start, endTime: period.end, room, maximumCapacity: 40, assignedStudentCount: 0 };
                     const conflict = activeOfferings.some(other => other.slots.some(slot => overlaps(candidate, slot) &&
                         (String(slot.room).trim().toLowerCase() === String(room).trim().toLowerCase() ||
                         (key(other) === key(offering) ? slot.groupNumber === groupNumber :

@@ -15,6 +15,7 @@ import {
   Modal,
   Notice,
   Panel,
+  Pagination,
   Select,
   Table,
   date,
@@ -109,50 +110,72 @@ export function Courses({ ctx }) {
   const r = useResource((signal) => ctx.api("/courses", { signal }), [ctx.api]);
   const courses = r.data?.data || [];
   const [search, setSearch] = useState("");
+  const [coursePage, setCoursePage] = useState(1);
+  const coursePageSize = 10;
+  useEffect(() => { setCoursePage(1); }, [search]);
   const [editing, setEditing] = useState(null);
   const [details, setDetails] = useState(null);
   const [remove, setRemove] = useState(null);
   const [csv, setCsv] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [csvBusy, setCsvBusy] = useState(false);
   const [csvError, setCsvError] = useState(null);
   const [importResult, setImportResult] = useState(null);
   const filtered = courses.filter((c) =>
     `${c.code} ${c.name}`.toLowerCase().includes(search.toLowerCase()),
   );
+  const currentCoursePage = Math.min(coursePage, Math.max(1, Math.ceil(filtered.length / coursePageSize)));
+  const visibleCourses = filtered.slice((currentCoursePage - 1) * coursePageSize, currentCoursePage * coursePageSize);
   return (
-    <>
+    <div className="course-catalogue">
       <PageTitle
         title="Course catalogue"
+        description="Select a course name to view its details. Use the row actions to edit or delete it."
         action={
-          <Button variant="contained" type="submit"
-            
+          <div className="catalogue-main-actions">
+          <Button variant="outlined" type="button" aria-haspopup="dialog" onClick={() => setImportOpen(true)}>
+            Import CSV
+          </Button>
+          <Button variant="contained" type="button"
+            startIcon={<span aria-hidden="true">+</span>}
             onClick={() => setEditing({ ...courseBlank })}
           >
             Add course
           </Button>
+          </div>
         }
       />
       <ErrorBox error={r.error} retry={r.reload} />
-      <Field label="Search catalogue">
+      <div className="catalogue-toolbar">
+      <div className="catalogue-search-controls">
+      <Field label="Search by course code or name">
         <input
           type="search"
-          placeholder="Course code or name"
+          placeholder="For example, CSEN701 or Embedded System Architecture"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       </Field>
+      <Button type="button" variant="outlined" disabled={!search} onClick={() => setSearch("")}>Clear search</Button>
+      </div>
+      {!r.loading && <p className="catalogue-result-count" role="status">
+        <strong>{filtered.length} {filtered.length === 1 ? "course" : "courses"}</strong>
+        {filtered.length > 0 && <span>Showing {(currentCoursePage - 1) * coursePageSize + 1}–{Math.min(currentCoursePage * coursePageSize, filtered.length)}</span>}
+      </p>}
+      </div>
       {r.loading ? (
         <Loading />
       ) : (
-        <Panel title={`${filtered.length} courses`}>
-          <Table
-            rows={filtered}
+        <section aria-label="Course catalogue results">
+          <Table label="Course catalogue"
+            rows={visibleCourses} paginate={false}
             columns={[
               {
                 label: "Course",
                 render: (c) => (
                   <button
                     className="student-link"
+                    aria-haspopup="dialog"
                     onClick={() => setDetails(c)}
                   >
                     <b>{c.code}</b>
@@ -161,7 +184,7 @@ export function Courses({ ctx }) {
                 ),
               },
               { label: "Credits", key: "creditHours" },
-              { label: "Type", render: (c) => pretty(c.courseType) },
+              { label: "Type", render: (c) => <span className="catalogue-course-type">{pretty(c.courseType)}</span> },
               { label: "Major", render: (c) => (c.majors || []).join(", ") },
               {
                 label: "Semester",
@@ -175,7 +198,7 @@ export function Courses({ ctx }) {
                 label: "Actions",
                 render: (c) => (
                   <div className="inline-actions">
-                    <button
+                    <Button size="small" variant="outlined"
                       onClick={() =>
                         setEditing({
                           ...c,
@@ -184,22 +207,24 @@ export function Courses({ ctx }) {
                       }
                     >
                       Edit
-                    </button>
-                    <button
-                      className="text-button red"
+                    </Button>
+                    <Button size="small" variant="outlined" color="error" aria-haspopup="dialog"
                       onClick={() => setRemove(c)}
                     >
                       Delete
-                    </button>
+                    </Button>
                   </div>
                 ),
               },
             ]}
-            empty="Add your first course to the catalogue."
+            empty={search ? "No courses match your search. Try another course code or name." : "Add your first course to the catalogue."}
           />
-        </Panel>
+          <Pagination page={currentCoursePage} total={filtered.length} pageSize={coursePageSize}
+            onPageChange={setCoursePage} noun="courses" />
+        </section>
       )}
-      <Panel title="Import courses from CSV">
+      {importOpen && <Modal title="Import courses from CSV" className="catalogue-import-dialog" busy={csvBusy} onClose={() => setImportOpen(false)}>
+        <div className="catalogue-import-content">
         <p>
           Import new courses or update existing course codes. Invalid rows
           prevent the import.
@@ -253,14 +278,17 @@ export function Courses({ ctx }) {
               Sign in to import courses.
             </small>
           )}
+          <div className="catalogue-import-actions">
+          <Button component="a" variant="outlined" href="/course-import-example.csv" download>
+            Download example CSV
+          </Button>
           <Button variant="contained" type="submit" disabled={!csv || csvBusy || !!ctx.demo}>
             {csvBusy ? "Validating and importing…" : "Validate and import"}
           </Button>
+          </div>
         </form>
-        <a className="download-link" href="/course-import-example.csv" download>
-          Download example CSV
-        </a>
-      </Panel>
+        </div>
+      </Modal>}
       {editing && (
         <CourseEditor
           record={editing}
@@ -324,7 +352,7 @@ export function Courses({ ctx }) {
           }}
         />
       )}
-    </>
+    </div>
   );
 }
 function CourseEditor({ record, courses, onClose, onSave }) {
@@ -495,6 +523,14 @@ export function Offerings({ ctx }) {
   const termResource = useTerms(ctx);
   const terms = termResource.terms;
   const [filter, setFilter] = useState("");
+  const [offeringPage, setOfferingPage] = useState(1);
+  const offeringPageSize = 10;
+  const filteredOfferings = offerings
+    .filter(o => !filter || idOf(o.term) === filter)
+    .sort((a, b) => Number(Boolean(b.isPublished)) - Number(Boolean(a.isPublished)));
+  const currentOfferingPage = Math.min(offeringPage, Math.max(1, Math.ceil(filteredOfferings.length / offeringPageSize)));
+  const visibleOfferings = filteredOfferings.slice((currentOfferingPage - 1) * offeringPageSize, currentOfferingPage * offeringPageSize);
+  useEffect(() => { setOfferingPage(1); }, [filter]);
   const [editing, setEditing] = useState(null);
   const [duplicating, setDuplicating] = useState(false);
   const [selectedDetail, setDetail] = useState(null);
@@ -518,12 +554,12 @@ export function Offerings({ ctx }) {
     editingWasOpen.current = Boolean(editing);
   }, [editing]);
   return (
-    <Box sx={{ color: "text.primary" }}>
+    <Box className="offering-list-page" sx={{ color: "text.primary" }}>
       <div hidden={Boolean(editing)} ref={listHeading} tabIndex={-1} aria-label="Course offerings">
       <PageTitle
         title="Course offerings"
         action={
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+          <Stack className="offering-list-toolbar" direction={{ xs: "column", sm: "row" }} spacing={1}>
             {ctx.role === "administrator" && <Button
               variant="outlined"
               onClick={() => setDuplicating(true)}
@@ -569,14 +605,15 @@ export function Offerings({ ctx }) {
           <span>Loading course offerings…</span>
         </Stack>
       ) : (
+        <>
           <OfferingTable label="Course offerings"
-            rows={offerings.filter((o) => !filter || idOf(o.term) === filter)}
+            rows={visibleOfferings} paginate={false}
             columns={[
               {
                 label: "Course",
                 render: (o) => (
                   <Box>
-                    <Button sx={{ display: "block", textAlign: "left", p: 0, "& small": { display: "block", color: "text.secondary" } }} onClick={() => setDetail(o)}>
+                    <Button variant="text" className="offering-course-link" disableRipple aria-label={`View details for ${o.course?.code}: ${o.course?.name}`} sx={{ display: "block", textAlign: "left", p: 0, whiteSpace: "normal", "&:hover": { backgroundColor: "transparent" }, "& small": { display: "block", color: "text.secondary" } }} onClick={() => setDetail(o)}>
                       <b>{o.course?.code}</b>
                       <small>{o.course?.name}</small>
                     </Button>
@@ -612,12 +649,11 @@ export function Offerings({ ctx }) {
               {
                 label: "Actions",
                 render: (o) => (
-                  <Stack direction={{ xs: "column", sm: "row" }} alignItems="flex-start" useFlexGap flexWrap="wrap">
-                    <Button size="small" variant="outlined" onClick={() => setDetail(o)}>View details</Button>
+                  <div className="offering-row-actions">
                     <Button size="small" variant="outlined" onClick={() => setEditing(o)}>Edit</Button>
                     <Button
                       size="small"
-                      variant="contained"
+                      variant={o.isPublished ? "outlined" : "contained"}
                       disabled={pending === o._id}
                       onClick={async () => {
                         setPublicationMessage("");
@@ -647,16 +683,21 @@ export function Offerings({ ctx }) {
                       size="small"
                       variant="outlined"
                       color="error"
+                      aria-label={`Delete offering ${o.course?.code}`}
+                      aria-haspopup="dialog"
                       onClick={() => setRemove({ offering: o })}
                     >
-                      Delete offering
+                      Delete
                     </Button>
-                  </Stack>
+                  </div>
                 ),
               },
             ]}
             empty={filter ? "No offerings for this term. Choose another term or create an offering." : "No course offerings yet. Select Create offering to get started."}
           />
+          <Pagination page={currentOfferingPage} total={filteredOfferings.length}
+            pageSize={offeringPageSize} onPageChange={setOfferingPage} noun="offerings" />
+        </>
       )}
       </div>
       {duplicating && <OfferingDuplication
@@ -794,10 +835,10 @@ export function Offerings({ ctx }) {
       )}
       {remove && (
         <OfferingConfirm
-          title={remove.slot ? `Delete ${remove.slot.type} group ${remove.slot.groupNumber}?` : "Delete entire course offering?"}
+          title={remove.slot ? `Delete ${remove.slot.type} group ${remove.slot.groupNumber}?` : `Delete offering ${remove.offering.course?.code || ""}?`}
           text={remove.slot
             ? `Only this ${remove.slot.type} slot will be deleted. The offering and its other slots will remain. Deletion is blocked while students or schedule templates use this slot.`
-            : "This deletes the offering and all its lecture, tutorial and lab slots. The catalogue course remains. Deletion is blocked while schedules or templates use the offering."}
+            : `Are you sure you want to delete ${remove.offering.course?.name || "this course offering"}? This permanently removes the offering and all its lecture, tutorial and lab slots and cannot be undone. The catalogue course remains. Deletion is blocked while schedules or templates use the offering.`}
           onClose={() => setRemove(null)}
           onConfirm={async () => {
             await ctx.api(

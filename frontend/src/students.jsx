@@ -993,7 +993,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
         <Loading />
       ) : active ? (
         <>
-          {!coursesOnly && <div className="schedule-summary">
+          <div className="schedule-summary">
             <div>
               <strong>
                 {active.term?.season || data?.term?.season || "Schedule group"}{" "}
@@ -1017,7 +1017,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
               <b>{courses.length}</b>
               <span>Registered courses</span>
             </div>
-          </div>}
+          </div>
           {alternatives && (
             <Select
               label="Destination group"

@@ -131,11 +131,11 @@ async function listExtraHoursRequests(req, res) {
         const page = Number(query.page || 1);
         if (!Number.isSafeInteger(page) || page < 1 || page > 100000) fail(400, "Invalid page");
         const [requests, total, requesters] = await Promise.all([
-            populateRequest(ExtraHoursRequest.find(filter).sort({ submittedAt: -1, _id: -1 }).skip((page - 1) * 50).limit(50)).lean(),
+            populateRequest(ExtraHoursRequest.find(filter).sort({ submittedAt: -1, _id: -1 }).skip((page - 1) * 10).limit(10)).lean(),
             ExtraHoursRequest.countDocuments(filter),
             req.user.role === "coordinator" ? User.find({ role: "advisor" }).select("fullName email role").sort({ fullName: 1 }).lean() : []
         ]);
-        return res.json({ requests, total, page, pageSize: 50, requesters });
+        return res.json({ requests, total, page, pageSize: 10, requesters });
     } catch (error) { return handleError(res, error); }
 }
 

@@ -151,11 +151,11 @@ async function listMandatoryRemovalRequests(req, res) {
         const page = Number(req.query.page || 1);
         if (!Number.isSafeInteger(page) || page < 1 || page > 100000) fail(400, "Invalid page");
         const [requests, total, advisors] = await Promise.all([
-            populateRequest(MandatoryRemovalRequest.find(filter).sort({ submittedAt: -1, _id: -1 }).skip((page - 1) * 50).limit(50)).lean(),
+            populateRequest(MandatoryRemovalRequest.find(filter).sort({ submittedAt: -1, _id: -1 }).skip((page - 1) * 10).limit(10)).lean(),
             MandatoryRemovalRequest.countDocuments(filter),
             User.find({ role: "advisor" }).select("fullName email").sort({ fullName: 1 }).lean()
         ]);
-        return res.json({ requests, total, page, pageSize: 50, advisors });
+        return res.json({ requests, total, page, pageSize: 10, advisors });
     } catch (error) { return handleError(res, error); }
 }
 async function getMandatoryRemovalRequest(req, res) {

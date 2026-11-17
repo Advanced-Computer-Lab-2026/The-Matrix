@@ -341,7 +341,7 @@ function portalMenus(currentNav) {
   return menus;
 }
 
-function PortalNavigation({ currentNav, page, selected, go }) {
+function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
   const navRef = useRef(null);
   const [open, setOpen] = useState(null);
   const menus = portalMenus(currentNav);
@@ -429,7 +429,7 @@ function PortalNavigation({ currentNav, page, selected, go }) {
                   {sections && <h2>{label}</h2>}
                   {(sections || [{ page: key, label }]).map(({ page: destination, section, label: title }) => (
                     <button type="button" key={destination + (section || "")}
-                      aria-current={page === destination && !selected ? "page" : undefined}
+                      aria-current={page === destination && !selected && (!section || section === activeSection) ? "page" : undefined}
                       onClick={() => { setOpen(null); go(destination, section); }}>{title}</button>
                   ))}
                 </div>
@@ -473,7 +473,7 @@ function PortalNavigation({ currentNav, page, selected, go }) {
                 {expanded && <div className="portal-subnav" id={"portal-sections-" + key}>
                   {sections.map(({page: destination, section, label: title}) => (
                     <button type="button" key={destination + (section || "")}
-                      aria-current={page === destination && !selected ? "page" : undefined}
+                      aria-current={page === destination && !selected && (!section || section === activeSection) ? "page" : undefined}
                       onClick={() => {
                       setOpen(null);
                       go(destination, section);
@@ -706,7 +706,9 @@ export default function App() {
           <div className="portal-wordmark">
             <b><span className="portal-university-name">German University in Cairo</span><abbr className="portal-university-short" title="German University in Cairo">GUC</abbr></b>
           </div>
-          <PortalNavigation currentNav={currentNav} page={page} selected={selected} go={go} />
+          <PortalNavigation currentNav={currentNav} page={page}
+            activeSection={page === "schedule" ? (scheduleView === "courses" ? "registered-courses" : "weekly-timetable") : page === "history" ? historyView : undefined}
+            selected={selected} go={go} />
           <div className="topbar-right">
             {demo && <Badge>Sample preview</Badge>}
             <button type="button" className="account account-profile" onClick={() => go("profile")}

@@ -14,6 +14,10 @@
   --sand: var(--mui-palette-warning-light);
   --mint: var(--mui-palette-primary-contrastText);
   --shadow: none;
+  --button-height: 40px;
+  --button-radius: 6px;
+  --button-padding: 7px 16px;
+  --button-font-size: .875rem;
 }
 * {
   box-sizing: border-box;
@@ -35,14 +39,16 @@ textarea {
   -webkit-tap-highlight-color: transparent;
 }
 button {
-  border: 1px solid var(--border);
+  border: 1px solid rgb(21 38 65 / 50%);
   background: var(--paper);
-  color: var(--mui-palette-text-primary);
-  padding: 10px 15px;
-  border-radius: 7px;
+  color: var(--accent);
+  min-height: var(--button-height);
+  padding: var(--button-padding);
+  border-radius: var(--button-radius);
   cursor: pointer;
-  font-weight: 600;
-  font-size: 0.875rem;
+  font-weight: 700;
+  font-size: var(--button-font-size);
+  line-height: 1.75;
   transition:
     background 0.15s,
     border-color 0.15s;
@@ -55,13 +61,16 @@ button:disabled {
   opacity: 0.48;
   cursor: not-allowed;
 }
+button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+button:not(.MuiButtonBase-root):not(.primary):not(.danger):disabled { color: #53616a; border-color: #b7bdc4; }
 button.primary {
-  background: var(--navy);
-  border-color: var(--navy);
+  background: var(--accent);
+  border-color: var(--accent);
   color: white;
 }
 button.primary:hover {
   background: var(--navy);
+  border-color: var(--navy);
 }
 button.danger {
   background: var(--mui-palette-error-main);
@@ -715,6 +724,77 @@ main {
 .table-wrap .MuiTableCell-body small { display: block; margin-top: 3px; }
 .table-wrap .MuiTableBody-root tr:last-child > * { border-bottom: 0; }
 .table-wrap .empty { padding: 28px 16px; }
+.portal-app:has(.course-catalogue) .workspace { background: #fff; }
+.course-catalogue { background: #fff; padding: 12px 0 24px; }
+.catalogue-main-actions { display: grid; grid-template-columns: repeat(2, 160px); align-items: stretch; gap: 12px; flex-shrink: 0; }
+.catalogue-main-actions .MuiButton-root { width: 100%; height: 44px; padding: 8px 16px; font-size: .9375rem; line-height: 1.5; white-space: nowrap; }
+.course-catalogue .MuiTableCell-head { font-size: 1rem; background: #f2f0ea; color: #53616a; }
+.course-catalogue .MuiTableCell-body { font-size: 1.0625rem; }
+.course-catalogue .inline-actions .MuiButton-root { min-width: 80px; min-height: 40px; font-size: .9375rem; }
+.course-catalogue .table-wrap {
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+}
+.course-catalogue .MuiTableCell-head:first-child,
+.course-catalogue .MuiTableCell-body:first-child { padding-left: 16px; width: 32%; }
+.course-catalogue .MuiTableCell-head:last-child,
+.course-catalogue .MuiTableCell-body:last-child { padding-right: 0; width: 170px; }
+.course-catalogue .student-link { min-height: 0; line-height: 1.5; }
+.course-catalogue .student-link b { color: #152641; font-size: 1.0625rem; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.course-catalogue .student-link small { margin-top: 4px; color: #53616a; font-size: .9375rem; font-weight: 400; }
+.course-catalogue .student-link:hover { background: transparent; }
+.course-catalogue .student-link:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.catalogue-course-type { color: #445064; font-size: 1.0625rem; }
+.catalogue-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0;
+  border-top: 1px solid #e5e7eb;
+  margin-bottom: 6px;
+}
+.catalogue-search-controls { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; max-width: 720px; }
+.catalogue-search-controls > .field-control { flex: 1; min-width: 0; margin: 0; }
+.catalogue-search-controls .MuiInputBase-root { height: 48px; font-size: 1.0625rem; }
+.catalogue-search-controls .MuiInputLabel-root { font-size: 1rem; }
+.catalogue-search-controls > .MuiButton-root { flex-shrink: 0; height: 48px; font-size: 1rem; }
+.catalogue-result-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; margin: 0; }
+.catalogue-result-count strong { font-size: 1rem; color: #26343e; font-weight: 700; }
+.catalogue-result-count span { font-size: 1rem; color: #53616a; }
+.catalogue-import-content { max-width: 760px; padding-bottom: 16px; }
+.catalogue-import-content > p { margin-top: 0; color: var(--muted); font-size: 1rem; line-height: 1.6; }
+.catalogue-import-dialog .MuiDialog-paper {
+  width: min(680px, calc(100% - 32px)); max-width: 680px; min-width: 0;
+  margin: 16px; overflow-x: hidden; border-radius: 0;
+}
+.catalogue-import-dialog .MuiDialogContent-root { min-width: 0; padding: 24px; overflow-x: hidden; }
+.catalogue-import-content { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.catalogue-import-content form, .catalogue-import-content .field { min-width: 0; max-width: 100%; }
+.catalogue-import-content input[type="file"] { width: 100%; min-width: 0; max-width: 100%; }
+.catalogue-import-content .field > span { font-size: 1rem; }
+.catalogue-import-content .field small { font-size: .9375rem; white-space: normal; line-height: 1.6; }
+.catalogue-import-content .MuiButton-root { max-width: 100%; white-space: normal; font-size: .9375rem; }
+.catalogue-import-dialog .modal-title > button {
+  color: var(--mui-palette-error-main);
+  border-color: var(--mui-palette-error-main);
+}
+.catalogue-import-dialog .modal-title > button:hover { background: var(--mui-palette-error-light); }
+.catalogue-import-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+.catalogue-import-actions .MuiButton-root { width: 100%; min-height: 44px; margin: 0; padding: 8px 12px; }
+@media (max-width: 480px) { .catalogue-import-actions { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  .course-catalogue { padding: 4px 0 16px; }
+  .course-catalogue > .page-heading { align-items: flex-start; gap: 20px; }
+  .catalogue-main-actions { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalogue-toolbar { align-items: stretch; flex-direction: column; gap: 12px; }
+  .catalogue-search-controls { max-width: none; flex-wrap: wrap; }
+  .catalogue-search-controls > .field-control { flex-basis: 100%; }
+  .course-catalogue .inline-actions { flex-wrap: nowrap; }
+  .catalogue-import-dialog .MuiDialogContent-root { padding: 16px; }
+}
 table {
   border-collapse: collapse;
   width: 100%;
@@ -952,8 +1032,9 @@ td button {
   align-items: center;
 }
 .inline-actions button {
-  padding: 7px 10px;
-  font-size: 0.8125rem;
+  padding: 5px 12px;
+  min-height: 36px;
+  font-size: var(--button-font-size);
 }
 .form-actions {
   display: flex;
@@ -981,9 +1062,8 @@ dialog::backdrop {
   backdrop-filter: blur(3px);
 }
 .modal-title {
-  padding: 16px 24px;
-  position: sticky;
-  top: -28px;
+  position: relative;
+  top: auto;
   z-index: 2;
   background: var(--paper);
   display: flex;
@@ -991,12 +1071,17 @@ dialog::backdrop {
   align-items: center;
   gap: 20px;
   border-bottom: 1px solid var(--border);
-  padding: 28px 28px 20px;
-  margin: -28px -28px 24px;
+  padding: 20px 24px;
+  margin: 0;
+  min-width: 0;
 }
 .modal-title h2 {
   font-size: 1.25rem;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
 }
+.modal-title > button { flex-shrink: 0; }
 .schedule-page-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .schedule-page-actions .schedule-action-button { min-height: 46px; padding: 10px 17px; border-radius: 10px; font-size: .875rem; white-space: nowrap; }
 .schedule-page-actions .schedule-action-button svg { width: 21px; height: 21px; }
@@ -1071,6 +1156,34 @@ dialog::backdrop {
 .list-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 18px; margin-top: 20px; border-top: 1px solid var(--border); }
 .list-pagination > span { font-size: .78rem; color: var(--muted); }
 .list-pagination > div { display: flex; gap: 8px; }
+.table-page-hidden { display: none !important; }
+@media print {
+  .table-page-hidden { display: table-row !important; }
+  .list-pagination { display: none !important; }
+}
+
+.offering-list-page .offering-list-toolbar {
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+.offering-list-toolbar .MuiButton-root { min-height: 40px; margin-block: 0; }
+.offering-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: max-content;
+}
+.offering-row-actions .MuiButton-root {
+  flex: 0 0 auto;
+  min-height: 36px;
+  margin: 0;
+  white-space: nowrap;
+}
+.offering-course-link:hover b { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 599px) {
+  .offering-list-page .offering-list-toolbar { width: 100%; }
+}
 @media (max-width: 600px) {
   .schedule-validation-dialog .modal-title { padding: 16px; gap: 8px; }
   .schedule-validation-dialog .MuiDialogContent-root { padding: 16px; }
@@ -2793,6 +2906,28 @@ footer span {
   .draft-editor, .draft-editor-body { display: block; height: auto; overflow: visible; }
 }
 /* Payment settlement and calendar sync */
+.extra-hours-status-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin: 0 0 18px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.extra-hours-status-summary dt, .extra-hours-record-fields dt { color: var(--muted); font-size: .75rem; line-height: 1.5; }
+.extra-hours-status-summary dd { margin: 10px 0 0; font-size: 1.15rem; font-weight: 700; }
+.extra-hours-record-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 28px; margin: 22px 0; }
+.extra-hours-record-fields > div { min-width: 0; }
+.extra-hours-record-fields dd { margin: 6px 0 0; font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
+.extra-hours-record-fields small { display: block; color: var(--muted); font-size: .75rem; }
+.extra-hours-response { padding-block: 16px; border-top: 1px solid var(--border); }
+.extra-hours-response h3, .extra-hours-costs h3 { margin: 0 0 12px; font-size: .95rem; }
+.extra-hours-response p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: .875rem; }
+.extra-hours-costs { padding-top: 20px; border-top: 1px solid var(--border); }
+.extra-hours-cost-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 14px 0 22px; font-size: .9rem; }
+.extra-hours-eligibility, .extra-hours-history { border-top: 1px solid var(--border); padding: 16px 0; }
+.extra-hours-eligibility summary, .extra-hours-history summary { cursor: pointer; color: #344f75; font-weight: 600; font-size: .85rem; }
+.extra-hours-history[open] summary { margin-bottom: 16px; }
+@media (max-width: 900px) {
+  .extra-hours-record-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .extra-hours-status-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .extra-hours-record-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
 .settlement-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

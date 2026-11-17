@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { saveBlob } from "./api.js";
-import { Badge, ErrorBox, Loading, Modal, Notice, Panel, Select, Table, date } from "./components.jsx";
+import { Badge, ErrorBox, Loading, Modal, Notice, Pagination, Panel, Select, Table, date } from "./components.jsx";
 
 const root = "/payments";
 const egp = (value) => new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" }).format(value || 0);
@@ -11,6 +11,10 @@ export function FinancialRecordsManagement({ ctx }) {
   const [settlementOption, setSettlementOption] = useState("");
   const [selectedRecordId, setSelectedRecordId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const pageSize = 10;
+  const changeFilter = (setter, value) => { setter(value); setPage(1); };
 
   const queryParams = new URLSearchParams(
     Object.entries({ search, status, settlementOption }).filter(([, v]) => v)
@@ -23,13 +27,15 @@ export function FinancialRecordsManagement({ ctx }) {
   const fetchRecords = async (signal) => {
     setLoading(true);
     try {
-      const res = await ctx.api(`${root}/financial-records${queryParams ? `?${queryParams}` : ""}`, { signal });
+      const res = await ctx.api(`${root}/financial-records?${queryParams ? `${queryParams}&` : ""}page=${page}&limit=${pageSize}`, { signal });
+      if (signal?.aborted) return;
       setRecordsData(res.records || []);
+      setTotal(res.total || 0);
       setError(null);
     } catch (err) {
-      setError(err);
+      if (!signal?.aborted) setError(err);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
@@ -37,7 +43,7 @@ export function FinancialRecordsManagement({ ctx }) {
     const controller = new AbortController();
     fetchRecords(controller.signal);
     return () => controller.abort();
-  }, [queryParams]);
+  }, [queryParams, page]);
 
   const handleExport = async () => {
     try {
@@ -59,17 +65,17 @@ export function FinancialRecordsManagement({ ctx }) {
       <div className="form-grid">
         <div className="form-group">
           <label>Search (Student ID / Request ID / Ref)</label>
-          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search records..." />
+          <input type="text" value={search} onChange={(e) => changeFilter(setSearch, e.target.value)} placeholder="Search records..." />
         </div>
-        <Select label="Status" empty="All statuses" value={status} onChange={setStatus} 
+        <Select label="Status" empty="All statuses" value={status} onChange={value => changeFilter(setStatus, value)}
           options={["Pending", "Paid", "Deferred", "Failed", "Cancelled", "Refunded"]} />
-        <Select label="Settlement Option" empty="All options" value={settlementOption} onChange={setSettlementOption}
+        <Select label="Settlement Option" empty="All options" value={settlementOption} onChange={value => changeFilter(setSettlementOption, value)}
           options={[{ value: "wallet", label: "Wallet" }, { value: "gateway", label: "Gateway" }, { value: "deferred", label: "Deferred" }]} />
       </div>
 
       <ErrorBox error={error} />
       {loading ? <Loading /> : (
-        <Table rows={recordsData} label="Financial Records" empty="No financial records found." columns={[
+        <Table paginate={false} rows={recordsData} label="Financial Records" empty="No financial records found." columns={[
           { label: "Student ID", render: (r) => r.student?.studentId || "—" },
           { label: "Student Name", render: (r) => r.student?.user?.fullName || "—" },
           { label: "Amount", render: (r) => egp(r.amount) },
@@ -80,6 +86,9 @@ export function FinancialRecordsManagement({ ctx }) {
           { label: "Actions", render: (r) => <button type="button" onClick={() => setSelectedRecordId(r.id)}>Details / Reverse</button> }
         ]} />
       )}
+
+      {!error && <Pagination page={page} total={total} pageSize={pageSize} onPageChange={setPage}
+        loading={loading} noun="financial records" />}
 
       {selectedRecordId && (
         <Modal title="Financial Record Details" wide onClose={() => setSelectedRecordId(null)}>

@@ -397,7 +397,7 @@ export function MandatoryRemovalRequests({ ctx }) {
         <Field label="Submitted through (UTC)"><input type="date" value={filters.to} onChange={e => change("to", e.target.value)} /></Field>
       </div>
       <ErrorBox error={list.error} retry={list.reload} />
-      {list.loading ? <Loading /> : !list.error && <Table rows={list.data?.requests || []} columns={[
+      {list.loading ? <Loading /> : !list.error && <Table paginate={false} rows={list.data?.requests || []} columns={[
         { label: "Student", render: r => r.student?.studentId || "Unavailable" },
         { label: "Course", render: r => r.course?.code || "Unavailable" },
         { label: "Advisor", render: r => <>{r.advisor?.fullName}<small>{r.advisor?.email}</small></> },
@@ -405,7 +405,7 @@ export function MandatoryRemovalRequests({ ctx }) {
         { label: "Submitted", render: r => date(r.submittedAt) },
         { label: "Details", render: r => <button disabled={busy} onClick={() => setSelected(r._id)}>Open request</button> },
       ]} />}
-      {!list.error && <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 50} onPageChange={setPage} loading={list.loading} />}
+      {!list.error && <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 10} onPageChange={setPage} loading={list.loading} />}
     </Panel>
     </div>
     {selected && <DetailScreen title="Removal request details" backLabel="Back to removal requests"

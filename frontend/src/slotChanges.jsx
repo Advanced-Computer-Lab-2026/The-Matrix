@@ -198,13 +198,10 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
               </div> : <div className="slot-change-empty"><h3>No requests yet</h3><p>Your slot-change requests and your advisor’s decisions will appear here.</p>
                 <Button type="button" variant="outlined" onClick={() => setStudentTab("new")}>Create a request</Button></div>}
               <div className="slot-change-pagination">
-                {(list.data?.total || 0) > 50 && <>
-                  <Button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
-                  <span>Page {page}</span>
-                  <Button type="button" disabled={page * 50 >= list.data.total} onClick={() => setPage(page + 1)}>Next</Button>
-                </>}
-                <Button type="button" onClick={list.reload}>Refresh requests</Button>
+                <Button type="button" variant="outlined" onClick={list.reload}>Refresh requests</Button>
               </div>
+              <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 10}
+                onPageChange={setPage} loading={list.loading} />
             </>
           ))}
         </div>
@@ -321,7 +318,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
           {list.loading ? (
             <Loading />
           ) : !list.error && (
-            <Table
+            <Table paginate={false}
               rows={list.data?.requests || []}
               columns={[
                 ...(!isStudent
@@ -413,7 +410,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
             />
           )}
 
-          {!list.error && <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 50} onPageChange={setPage} loading={list.loading} />}
+          {!list.error && <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 10} onPageChange={setPage} loading={list.loading} />}
         </Panel>
       </div>
 

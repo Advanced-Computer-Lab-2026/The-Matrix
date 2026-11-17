@@ -561,8 +561,8 @@ async function listSlotChangeRequests(req, res) {
             populateRequest(
                 SlotChangeRequest.find(filter)
                     .sort({ submittedAt: -1, _id: -1 })
-                    .skip((page - 1) * 50)
-                    .limit(50)
+                    .skip((page - 1) * 10)
+                    .limit(10)
             ).lean(),
             SlotChangeRequest.countDocuments(filter),
             DECISION_ROLES.includes(req.user.role)
@@ -582,7 +582,7 @@ async function listSlotChangeRequests(req, res) {
             requests,
             total,
             page,
-            pageSize: 50,
+            pageSize: 10,
             advisors,
             courses,
             ...(req.user.role === "advising_student" ? { activeSchedule } : {})

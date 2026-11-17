@@ -7,7 +7,7 @@ const GraduationPlan = require("../models/GraduationPlan");
 const ExitExamRequest = require("../models/ExitExamRequest");
 const Notification = require("../models/Notification");
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 // Plans the Coordinator may see. A Draft (never submitted, or returned after a
 // rejection) is private to its creating Advisor.
 const SUBMITTED_STATUSES = ["Submitted", "Accepted"];

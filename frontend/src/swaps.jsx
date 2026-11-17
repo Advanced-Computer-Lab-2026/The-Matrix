@@ -8,9 +8,11 @@ import {
   Loading,
   Notice,
   Panel,
+  Pagination,
   Table,
   date,
   useResource,
+  usePagination,
 } from "./components.jsx";
 import { PageTitle } from "./App.jsx";
 import { Calendar } from "./students.jsx";
@@ -84,6 +86,7 @@ function OpenRequests({ base, ctx, revision, onDone }) {
   const [preview, setPreview] = useState(null);
   const data = resource.data;
   const requests = data?.swapRequests || [];
+  const pagination = usePagination(requests, { rowKey: "id" });
 
   if (resource.loading) return <Loading />;
   return (
@@ -100,7 +103,7 @@ function OpenRequests({ base, ctx, revision, onDone }) {
           {data.message && data.message !== "Open swap requests retrieved successfully" ? data.message : "You will get a notification when a student asks to swap into your group."}
         </Empty>
       )}
-      {requests.map((request) => (
+      {pagination.visibleItems.map((request) => (
         <Panel
           key={request.id}
           title={`Move to ${request.currentGroup?.studyGroup}`}
@@ -122,6 +125,8 @@ function OpenRequests({ base, ctx, revision, onDone }) {
           {preview === request.id && <Calendar courses={request.currentGroup?.courses || []} />}
         </Panel>
       ))}
+      <Pagination page={pagination.page} total={requests.length} pageSize={pagination.pageSize}
+        onPageChange={pagination.setPage} noun="swap requests" />
       {confirming && (
         <Confirm
           title={`Swap into ${confirming.currentGroup?.studyGroup}?`}

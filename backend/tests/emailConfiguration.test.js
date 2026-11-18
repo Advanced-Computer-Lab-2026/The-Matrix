@@ -70,7 +70,7 @@ test('missing deployment mail configuration gives the same 503 for every account
     require(name){
       if(name==='../utils/sendEmail')return h.mail;
       if(name==='../models/User')return {findOne:async()=>{lookups++;},findOneAndUpdate:async()=>{writes++;},updateOne:async()=>{writes++;}};
-      if(name==='bcryptjs'||name==='crypto')return {};
+      if(name==='bcryptjs'||name==='crypto'||name==='jsonwebtoken')return {};
       throw new Error('Unexpected dependency');
     },
   });

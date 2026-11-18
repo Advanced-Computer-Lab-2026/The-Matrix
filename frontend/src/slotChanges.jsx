@@ -27,7 +27,7 @@ function formatSlotSummary(slot, fallbackType) {
   return `${pretty(slot.type || fallbackType)} · G${slot.groupNumber} · ${slot.day} ${slot.startTime}–${slot.endTime} · ${slot.room}`;
 }
 
-export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleUpdated }) {
+export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleUpdated, showListTitle = true }) {
   const isStudent = ctx.role === "advising_student";
   const isStaff = ["advisor", "coordinator"].includes(ctx.role);
   const targetStudentId = student?.studentId || (isStudent ? ctx.own?.studentId : "");
@@ -231,7 +231,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
           className="request-list-panel"
           action={<Button type="button" variant="outlined" size="small" disabled={list.loading} onClick={list.reload}>Refresh</Button>}
           title={
-            isStudent
+            !showListTitle ? undefined : isStudent
               ? "My slot-change requests"
               : student
                 ? `Slot-change requests · ${student.studentId}`

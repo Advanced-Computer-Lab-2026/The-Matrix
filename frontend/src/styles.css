@@ -1852,7 +1852,7 @@ footer span {
 }
 .student-welcome h1 {
   color: inherit;
-  font-family: Georgia, serif;
+  font-family: "Manrope", system-ui, sans-serif;
   font-size: clamp(2.15rem, 3.2vw, 3.4rem);
   font-weight: 400;
   letter-spacing: -.045em;
@@ -1886,7 +1886,7 @@ footer span {
   gap: 16px;
 }
 .agenda-header h2, .academic-summary h2, .student-courses h2 {
-  font-family: Georgia, serif;
+  font-family: "Manrope", system-ui, sans-serif;
   font-weight: 400;
   font-size: 1.55rem;
   letter-spacing: -.025em;
@@ -2061,7 +2061,7 @@ footer span {
 .semester-banner > div:first-child { padding: 28px 32px; }
 .semester-banner .eyebrow { color: #e4cb9c; }
 .semester-banner h1 {
-  font: 400 clamp(2rem, 3.4vw, 3.5rem)/1.05 Georgia, serif;
+  font: 400 clamp(2rem, 3.4vw, 3.5rem)/1.05 "Manrope", system-ui, sans-serif;
   color: inherit;
   margin: 8px 0;
 }
@@ -2195,7 +2195,7 @@ footer span {
   margin-bottom: 5px;
   border: 1px solid #b49a70;
   border-radius: 50%;
-  font: 400 1.45rem Georgia, serif;
+  font: 400 1.45rem "Manrope", system-ui, sans-serif;
 }
 .login-logo {
   display: block;
@@ -2204,7 +2204,7 @@ footer span {
   margin-bottom: 10px;
   object-fit: contain;
 }
-.login-identity b { font: 400 1.35rem Georgia, serif; }
+.login-identity b { font: 400 1.35rem "Manrope", system-ui, sans-serif; }
 .login-identity > span:last-child {
   color: var(--muted);
   font-size: .67rem;
@@ -2214,7 +2214,7 @@ footer span {
 }
 .login-inner h1 {
   color: var(--matrix-navy);
-  font: 400 clamp(2rem, 4vw, 2.6rem)/1.08 Georgia, serif;
+  font: 400 clamp(2rem, 4vw, 2.6rem)/1.08 "Manrope", system-ui, sans-serif;
   letter-spacing: -.035em;
   text-align: center;
 }
@@ -2240,7 +2240,7 @@ footer span {
 .portal-header .portal-wordmark { grid-column: 1; grid-row: 1; }
 .portal-university-short { display: none; text-decoration: none; }
 .portal-wordmark .brand-mark { flex: 0 0 auto; background: #304663; color: white; border-color: #526783; }
-.portal-wordmark b { font: 400 1.35rem Georgia, serif; }
+.portal-wordmark b { font: 400 1.35rem "Manrope", system-ui, sans-serif; }
 .portal-wordmark small { display: block; margin-top: 4px; color: #cad4e2; font-size: .7rem; }
 .top-navigation {
   display: flex;

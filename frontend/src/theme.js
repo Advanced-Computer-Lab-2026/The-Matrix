@@ -4,11 +4,12 @@ export const universityTheme = createTheme({
   cssVariables: true,
   palette: {
     primary: { main: "#152641", dark: "#233750", light: "#e8edf5", contrastText: "#ffffff" },
-    background: { default: "#f6f3ed", paper: "#fffdfa" },
+    secondary: { main: "#24766f", dark: "#195b55", light: "#e7f3ef", contrastText: "#ffffff" },
+    background: { default: "#ffffff", paper: "#ffffff" },
     text: { primary: "#26343e", secondary: "#53616a" },
     divider: "#dfded6",
-    info: { main: "#31516f", light: "#edf1f5", dark: "#233b52" },
-    success: { main: "#34604b", light: "#edf3ee", dark: "#244535" },
+    info: { main: "#315c7d", light: "#eaf2f9", dark: "#233b52" },
+    success: { main: "#24766f", light: "#e7f3ef", dark: "#195b55" },
     warning: { main: "#775522", light: "#f3e8d2" },
     error: { main: "#9e3545", light: "#fae9eb", dark: "#762735" },
   },
@@ -16,8 +17,12 @@ export const universityTheme = createTheme({
   shape: { borderRadius: 8 },
   typography: {
     fontFamily: '"DM Sans", system-ui, sans-serif',
+    h1: { fontFamily: '"Manrope", system-ui, sans-serif', fontWeight: 800 },
+    h2: { fontFamily: '"Manrope", system-ui, sans-serif', fontWeight: 750 },
+    h3: { fontFamily: '"Manrope", system-ui, sans-serif', fontWeight: 700 },
+    h4: { fontFamily: '"Manrope", system-ui, sans-serif', fontWeight: 700 },
     h5: { fontFamily: '"Manrope", system-ui, sans-serif', fontWeight: 800 },
-    h6: { fontWeight: 750 },
+    h6: { fontFamily: '"Manrope", system-ui, sans-serif', fontWeight: 750 },
     button: { textTransform: "none", fontWeight: 700 },
   },
   components: {
@@ -41,12 +46,12 @@ export const universityTheme = createTheme({
     },
     MuiTextField: { defaultProps: { size: "small" } },
     MuiOutlinedInput: {
-      styleOverrides: { root: { backgroundColor: "#fffdfa" } },
+      styleOverrides: { root: { backgroundColor: "#ffffff" } },
     },
     MuiTableCell: {
       styleOverrides: {
-        head: { background: "#f2f0ea", color: "#53616a", fontWeight: 600, fontSize: ".75rem", textTransform: "none", letterSpacing: "normal" },
-        body: { paddingTop: 12, paddingBottom: 12, background: "transparent", textTransform: "none", letterSpacing: "normal", whiteSpace: "normal" },
+        head: { background: "#eef3f6", color: "#405873", fontWeight: 600, fontSize: ".9375rem", textTransform: "none", letterSpacing: "normal" },
+        body: { paddingTop: 16, paddingBottom: 16, fontSize: "1rem", background: "transparent", textTransform: "none", letterSpacing: "normal", whiteSpace: "normal" },
       },
     },
     MuiAlert: {
@@ -56,6 +61,7 @@ export const universityTheme = createTheme({
       styleOverrides: { root: { borderRadius: 5 }, label: { fontSize: ".75rem" } },
     },
     MuiDialog: {
+      defaultProps: { transitionDuration: { enter: 200, exit: 150 } },
       styleOverrides: { paper: { borderRadius: 12 } },
     },
   },

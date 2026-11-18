@@ -1,6 +1,6 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { forgotPassword, resetPassword } = require('../controllers/passwordResetController');
+const { forgotPassword, resetPassword, verifyResetOtp } = require('../controllers/passwordResetController');
 
 const router = express.Router();
 
@@ -18,5 +18,6 @@ const resetLimiter = rateLimit({
 
 router.post('/forgot-password', forgotLimiter, forgotPassword);
 router.post('/reset-password', resetLimiter, resetPassword);
+router.post('/verify-reset-otp', resetLimiter, verifyResetOtp);
 
 module.exports = router;

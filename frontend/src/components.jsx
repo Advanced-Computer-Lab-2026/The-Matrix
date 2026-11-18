@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Alert, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle,
-  Paper, Table as MuiTable, TableBody, TableCell, TableContainer, TableHead,
+  Table as MuiTable, TableBody, TableCell, TableContainer, TableHead,
   TableRow, TextField,
 } from "@mui/material";
 
@@ -175,7 +175,7 @@ export function Table({ columns, rows, rowKey = "_id", empty, label, paginate = 
   const pagination = usePagination(rows, { rowKey });
   return (
     <>
-    <TableContainer className="table-wrap" component={Paper} variant="outlined" tabIndex={0}
+    <TableContainer className="table-wrap" component="div" tabIndex={0}
       role="region" aria-label={label || "Results table"}>
       <MuiTable size="small" aria-label={label}>
         <TableHead><TableRow>{columns.map((column, i) => (
@@ -217,10 +217,10 @@ export function Pagination({ page, total, pageSize = 10, onPageChange, loading =
 
 export function Panel({ title, children, action, id, className }) {
   return (
-    <Paper component="section" variant="outlined" className={className ? `panel ${className}` : "panel"} id={id} tabIndex={id ? -1 : undefined}>
+    <section className={className ? `panel ${className}` : "panel"} id={id} tabIndex={id ? -1 : undefined}>
       {(title || action) && <div className="panel-heading">{title && <h2>{title}</h2>}{action}</div>}
       {children}
-    </Paper>
+    </section>
   );
 }
 

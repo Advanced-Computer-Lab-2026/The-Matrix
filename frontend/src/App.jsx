@@ -1,5 +1,8 @@
 import { Button, ListItemButton, Snackbar } from "@mui/material";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useNotificationSound } from "./useNotificationSound.js";
+import { NotificationBell } from "./NotificationBell.jsx";
+import { OtpInput } from "./OtpInput.jsx";
 import { request, saveBlob, setToken } from "./api.js";
 import { createDemo } from "./demo.js";
 import {
@@ -123,6 +126,7 @@ function Login({ onLogin, onPreview }) {
   const [reset, setReset] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [otp, setOtp] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [resetBusy, setResetBusy] = useState(false);
@@ -134,8 +138,8 @@ function Login({ onLogin, onPreview }) {
             <img className="login-logo" src="/favicon.svg" alt="GUC logo" width="72" height="76" />
             <span>German University in Cairo</span>
           </div>
-          <h1>{reset ? "Reset your password" : "Welcome back"}</h1>
-          <p className="muted">Sign in with your GUC account.</p>
+          <h1>{reset ? !resetSent ? "Reset your password" : resetToken ? "Choose a new password" : "Check your email" : "Welcome back"}</h1>
+          <p className="muted">{reset ? resetToken ? "Step 2 of 2 · Set your new password." : resetSent ? "Step 1 of 2 · Verify your code." : "We'll send you a code to verify your account." : "Sign in with your GUC account."}</p>
           <ErrorBox error={error} />
           {reset ? (
             <>
@@ -151,6 +155,7 @@ function Login({ onLogin, onPreview }) {
                         body: { email },
                       });
                       setResetSent(true);
+                      setOtp(""); setResetToken("");
                     } catch (e) {
                       setError(e);
                     } finally {
@@ -175,6 +180,22 @@ function Login({ onLogin, onPreview }) {
                     {resetBusy ? "Sending…" : "Send one-time password"}
                   </Button>
                 </form>
+              ) : !resetToken ? (
+                <form onSubmit={async event => {
+                  event.preventDefault();
+                  if (!/^\d{6}$/.test(otp)) { setError(new Error("Enter all six digits.")); return; }
+                  setResetBusy(true); setError(null);
+                  try {
+                    const result = await request("/auth/verify-reset-otp", { method: "POST", body: { email, otp } });
+                    setResetToken(result.resetToken); setOtp("");
+                  } catch (failure) { setError(failure); }
+                  finally { setResetBusy(false); }
+                }}>
+                  <p className="reset-email">Code sent to <strong>{email}</strong></p>
+                  <OtpInput value={otp} onChange={value => { setOtp(value); setError(null); }} disabled={resetBusy} />
+                  <Button variant="contained" fullWidth type="submit" disabled={resetBusy || !/^\d{6}$/.test(otp)}>{resetBusy ? "Verifying…" : "Verify code"}</Button>
+                  <button className="text-button" type="button" disabled={resetBusy} onClick={() => { setResetSent(false); setOtp(""); setError(null); }}>Use another email or request a new code</button>
+                </form>
               ) : (
                 <form
                   onSubmit={async (e) => {
@@ -188,13 +209,15 @@ function Login({ onLogin, onPreview }) {
                     try {
                       await request("/auth/reset-password", {
                         method: "POST",
-                        body: { email, otp, newPassword },
+                        body: { email, resetToken, newPassword },
                       });
                       setReset(false);
                       setResetSent(false);
                       setOtp("");
+                      setResetToken("");
                       setNewPassword("");
                       setConfirmPassword("");
+                      setPassword("");
                       setError(null);
                     } catch (e) {
                       setError(e);
@@ -203,27 +226,12 @@ function Login({ onLogin, onPreview }) {
                     }
                   }}
                 >
-                  <Notice>
-                    Check your GUC email and enter the six-digit code. The code
-                    expires after ten minutes and can only be used once.
-                  </Notice>
-                  <Field label="GUC email">
-                    <input type="email" value={email} readOnly />
-                  </Field>
-                  <Field label="One-time password">
-                    <input
-                      inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      required
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                      placeholder="123456"
-                    />
-                  </Field>
+                  <p className="reset-email">Email verified · <strong>{email}</strong></p>
                   <Field label="New password">
                     <input
                       type="password"
+                      autoComplete="new-password"
+                      autoFocus
                       minLength={8}
                       required
                       value={newPassword}
@@ -242,12 +250,17 @@ function Login({ onLogin, onPreview }) {
                   <Button variant="contained" fullWidth type="submit" disabled={resetBusy}>
                     {resetBusy ? "Resetting…" : "Reset password"}
                   </Button>
+                  <button className="text-button" type="button" disabled={resetBusy} onClick={() => {
+                    setResetToken(""); setResetSent(false); setNewPassword(""); setConfirmPassword(""); setError(null);
+                  }}>Request a new verification code</button>
                 </form>
               )}
               <BackButton
+                disabled={resetBusy}
                 onClick={() => {
                   setReset(false);
                   setResetSent(false);
+                  setResetToken(""); setOtp(""); setNewPassword(""); setConfirmPassword("");
                   setError(null);
                 }}
               >
@@ -494,6 +507,8 @@ export default function App() {
   const [page, setPage] = useState("home");
   const [selected, setSelected] = useState(null);
   const [toast, setToast] = useState("");
+  const successToast = !/could not|failed|unable|unavailable|error|not saved/i.test(toast)
+    && /saved|created|submitted|updated|approved|rejected|withdrawn|deleted|removed|synced|connected|processed|reopened|sent|completed|success/i.test(toast);
   useEffect(() => {
     const listener = () => {
       setSession(null);
@@ -513,6 +528,7 @@ export default function App() {
   const user = session?.user;
   const role = user?.role;
   const notifications = useNotifications({ api, demo, user });
+  const notificationSound = useNotificationSound({ userId: user?.id || user?._id, ringVersion: notifications.ringVersion });
   const studentsResource = useResource(
     (signal) => {
       if (!user) return Promise.resolve({ students: [] });
@@ -547,6 +563,7 @@ export default function App() {
     setSelected(null);
   };
   const ctx = {
+    notificationSound,
     notifications,
     api,
     demo,
@@ -605,18 +622,23 @@ export default function App() {
       <MandatoryRemovalRequests ctx={ctx} />
     </>
   );
-  else if (page === "extra-hours") content = <ExtraHoursRequests ctx={ctx} />;
+  else if (page === "extra-hours") content = <>
+    <PageTitle title="Extra-hours requests" description="Track extra credit hours, decisions, and payment arrangements." />
+    <ExtraHoursRequests ctx={ctx} showListTitle={false} />
+  </>;
   else if (page === "slot-changes")
-    content =
-      role === "advising_student" ? (
+    content = <>
+      <PageTitle title="Slot-change requests" description="Review requested session changes and follow their progress." />
+      {role === "advising_student" ? (
         own ? (
-          <SlotChangeRequests ctx={ctx} student={own} />
+          <SlotChangeRequests ctx={ctx} student={own} showListTitle={false} />
         ) : (
           <MissingStudent resource={studentsResource} />
         )
       ) : (
-        <SlotChangeRequests ctx={ctx} />
-      );
+        <SlotChangeRequests ctx={ctx} showListTitle={false} />
+      )}
+    </>;
   else if (page === "graduation-plans") content = (
     <>
       <PageTitle title="Graduation plans" />
@@ -728,16 +750,8 @@ export default function App() {
                 <small>{pretty(role)}</small>
               </span>
             </button>
-            <button type="button" className="account-notifications" onClick={() => go("notifications")}
-              aria-current={page === "notifications" && !selected ? "page" : undefined}
-              aria-label={`Open notifications${notifications.unread ? `, ${notifications.unread} unread` : ""}`} title="Notifications">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-                <path d="M10 21h4M12 2V1" />
-              </svg>
-              {notifications.unread > 0 && <span className="notification-bell-count" aria-hidden="true">{notifications.unread > 99 ? "99+" : notifications.unread}</span>}
-            </button>
+            <NotificationBell userId={user.id || user._id} notifications={notifications} alerts={notificationSound}
+              active={page === "notifications" && !selected} onOpen={() => go("notifications")} />
             <button
               type="button" className="account-logout" aria-label="Log out" title="Log out"
               onClick={async () => {
@@ -793,7 +807,12 @@ export default function App() {
           THE MATRIX <span>GUC · Academic workspace</span>
         </footer>
       </div>
-      <Snackbar open={Boolean(toast)} message={toast} anchorOrigin={{ vertical: "bottom", horizontal: "right" }} />
+      <Snackbar open={Boolean(toast)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
+        <div className="action-feedback" role="status">
+          {successToast && <svg className="feedback-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>}
+          <span>{toast}</span>
+        </div>
+      </Snackbar>
     </div>
   );
 }

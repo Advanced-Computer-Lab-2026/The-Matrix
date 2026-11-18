@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import {
   Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
-  FormControlLabel, Paper, Stack, Typography,
+  FormControlLabel, Stack, Typography,
 } from "@mui/material";
 import { ErrorBox, Notice } from "./components.jsx";
 
@@ -92,10 +92,10 @@ export function OfferingEditorSurface({ title, inline, onClose, busy, children }
     );
   }
   return (
-    <Paper component="section" variant="outlined" aria-labelledby={titleId}
-      sx={{ p: { xs: 2, md: 3 }, "& fieldset + fieldset": { mt: 1 }, "& .form-grid": { my: 2 } }}>
+    <Box component="section" className="offering-editor-section" aria-labelledby={titleId}
+      sx={{ py: 3, "& fieldset + fieldset": { mt: 1 }, "& .form-grid": { my: 2 } }}>
       <Typography ref={heading} tabIndex={-1} id={titleId} component="h2" variant="h5">{title}</Typography>
       {children}
-    </Paper>
+    </Box>
   );
 }

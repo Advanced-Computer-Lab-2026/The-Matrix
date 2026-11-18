@@ -1,10 +1,12 @@
 const bcrypt = require("bcryptjs"); // if your project uses "bcrypt", change this line
 const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
 
 const OTP_EXPIRY_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
+const resetSigningKey = () => crypto.createHmac("sha256", process.env.JWT_SECRET).update("password-reset-grant").digest();
 const RESEND_COOLDOWN_SECONDS = 60;
 const GUC_EMAIL_REGEX = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
 const GENERIC_MESSAGE =
@@ -163,6 +165,29 @@ exports.forgotPassword = async (req, res) => {
     }
 };
 
+// Verify the code before showing the password form. The signed grant is bound to
+// this exact OTP hash, so resending or consuming the code invalidates the grant.
+exports.verifyResetOtp = async (req, res) => {
+    try {
+        const email = String(req.body?.email || "").trim().toLowerCase();
+        const otp = String(req.body?.otp || "").trim();
+        if (!GUC_EMAIL_REGEX.test(email) || !/^\d{6}$/.test(otp)) return res.status(400).json({ message: "Enter the six-digit code sent to your GUC email." });
+        const user = await User.findOneAndUpdate({ email, resetOTP: { $nin: [null, ""] },
+            resetOTPExpiresAt: { $gt: new Date() }, resetOTPAttempts: { $lt: MAX_ATTEMPTS } },
+            { $inc: { resetOTPAttempts: 1 } }, { new: true });
+        if (!user || !await bcrypt.compare(otp, user.resetOTP)) return res.status(400).json({ message: "Code is incorrect, expired, or maximum attempts reached." });
+        const lifetime = Math.min(300, Math.floor((new Date(user.resetOTPExpiresAt).getTime() - Date.now()) / 1000));
+        if (lifetime <= 0) return res.status(400).json({ message: "The code has expired. Request a new one." });
+        const resetToken = jwt.sign({ purpose: "password-reset", email,
+            otpFingerprint: crypto.createHash("sha256").update(user.resetOTP).digest("hex") },
+            resetSigningKey(), { subject: String(user._id), expiresIn: lifetime, algorithm: "HS256" });
+        return res.json({ resetToken });
+    } catch {
+        console.error("Password reset code verification failed");
+        return res.status(500).json({ message: "The code could not be verified. Please try again." });
+    }
+};
+
 // POST /api/auth/reset-password
 // body: { email, otp, newPassword }
 exports.resetPassword = async (req, res) => {
@@ -173,7 +198,7 @@ exports.resetPassword = async (req, res) => {
         const { newPassword } = body;
 
         // Validate input
-        if (!GUC_EMAIL_REGEX.test(email) || !/^\d{6}$/.test(otp)) {
+        if (!GUC_EMAIL_REGEX.test(email) || (!body.resetToken && !/^\d{6}$/.test(otp))) {
             return res.status(400).json({
                 message: "Invalid email or OTP."
             });
@@ -188,7 +213,20 @@ exports.resetPassword = async (req, res) => {
         // Atomically reserve one verification attempt.
         // Only an existing, unexpired OTP with fewer than
         // five attempts can be checked.
-        const user = await User.findOneAndUpdate(
+        let user;
+        if (body.resetToken) {
+            let grant;
+            try {
+                grant = jwt.verify(body.resetToken, resetSigningKey(), { algorithms: ["HS256"] });
+                if (grant.purpose !== "password-reset" || grant.email !== email) throw new Error("Invalid grant");
+            } catch { return res.status(400).json({ message: "Verification has expired. Please verify your code again." }); }
+            user = await User.findOne({ _id: grant.sub, email, resetOTP: { $nin: [null, ""] },
+                resetOTPExpiresAt: { $gt: new Date() }, resetOTPAttempts: { $lte: MAX_ATTEMPTS } });
+            if (!user || crypto.createHash("sha256").update(user.resetOTP).digest("hex") !== grant.otpFingerprint) {
+                return res.status(400).json({ message: "Verification has expired or was already used. Please request a new code." });
+            }
+        } else {
+        user = await User.findOneAndUpdate(
             {
                 email,
                 resetOTP: { $nin: [null, ""] },
@@ -216,6 +254,7 @@ exports.resetPassword = async (req, res) => {
             return res.status(400).json({
                 message: "OTP is invalid or has expired."
             });
+        }
         }
 
         // Hash the new password

@@ -1,0 +1,271 @@
+/* Catalogue-led visual system: open sections, quiet dividers, one palette. */
+:root {
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-heading: "Manrope", system-ui, sans-serif;
+  --surface-subtle: #eef3f6;
+  --teal: #24766f;
+  --teal-soft: #e7f3ef;
+  --gold: #bd9552;
+  --gold-soft: #f7efdf;
+  --campus-gradient: linear-gradient(110deg, #152641ed, #24766fa8);
+  --campus-image: url("/campus-courtyard.webp");
+}
+
+body { font-family: var(--font-body); }
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
+.portal-app, .portal-app .workspace { background: var(--paper); }
+.portal-app .page-heading { margin-bottom: 32px; }
+.portal-app .page-heading h1 { font-size: clamp(1.75rem, 2.5vw, 2.25rem); }
+.portal-app .page-heading p { font-size: 1rem; line-height: 1.65; }
+
+/* A section is no longer a card. Nested sections keep their own heading, not another box. */
+.panel {
+  padding: 24px 0;
+  margin: 0 0 24px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  min-width: 0;
+}
+.panel .panel { margin-bottom: 0; }
+.panel-heading { flex-wrap: wrap; gap: 12px 24px; }
+.panel-heading h2 { font-size: 1.125rem; line-height: 1.5; }
+.portal-app .profile-main .profile-details-panel { padding: 24px 0; border-radius: 0; }
+.offering-editor-section { border-top: 1px solid var(--border); }
+.portal-app .table-wrap { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.portal-app .table-wrap .MuiTableCell-head { background: var(--surface-subtle); color: var(--muted); }
+.portal-app .table-wrap .MuiTableCell-body { line-height: 1.6; }
+.portal-app .table-wrap .MuiTableCell-body small { color: var(--muted); font-size: .875rem; }
+.portal-app .table-wrap .MuiTableBody-root tr:hover { background: #f8f9fb; }
+.portal-app .table-wrap .MuiTableBody-root tr:last-child > * { border-bottom: 1px solid var(--border); }
+
+/* Summary figures share a strip instead of an array of small cards. */
+.portal-app :is(.metrics, .profile-metrics, .settlement-summary, .draft-credit-grid) {
+  border: 0;
+  border-block: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  gap: 0;
+  padding: 20px 0;
+}
+.portal-app :is(.profile-metrics, .draft-credit-grid) > div {
+  padding: 0 20px;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+}
+.portal-app :is(.profile-metrics, .draft-credit-grid) > div:first-child { padding-left: 0; }
+.portal-app :is(.profile-metrics, .draft-credit-grid) > div:last-child { border-right: 0; }
+.portal-app .metric { padding-block: 0; }
+.portal-app .metric:first-child { padding-left: 0; }
+.portal-app .settlement-summary > div { padding: 0 20px; border-right: 1px solid var(--border); }
+.portal-app .settlement-summary > div:first-child { padding-left: 0; }
+.portal-app .settlement-summary > div:last-child { border-right: 0; }
+
+/* Requests, notification feeds and course lists sit directly on the page. */
+.portal-app .coordinator-inbox { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; overflow: visible; }
+.portal-app .coordinator-inbox-heading { margin-inline: 0; }
+.portal-app .coordinator-inbox-feed { padding-inline: 0; }
+.portal-app .notification-feed-footer { padding-inline: 0; }
+.portal-app .coordinator-inbox-count { color: var(--accent); background: var(--selection); }
+.portal-app .coordinator-inbox-actions .text-button { color: var(--accent); }
+.portal-app .coordinator-inbox :is(button):focus-visible { outline-color: var(--accent); }
+.portal-app .quick-card { min-height: 0; padding: 20px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; background: transparent; }
+.portal-app .quick-card:hover { background: #f8f9fb; }
+.portal-app .quick-card p { margin-bottom: 12px; }
+.portal-app .card-index { top: 20px; right: 8px; }
+.portal-app .student-course-list { gap: 0 24px; }
+.portal-app .student-course-list li { padding: 16px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }
+.portal-app :is(.slot-editor, .draft-disclosure, .eligibility-disclosure) { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; padding: 20px 0; }
+.portal-app .term-tag { border: 0; border-left: 2px solid var(--border); border-radius: 0; background: transparent; letter-spacing: .04em; }
+.portal-app .draft-course-option { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+.portal-app .draft-removal-course { padding: 16px 0; border-radius: 0; background: transparent; }
+.portal-app .draft-save-bar { border-radius: 6px; box-shadow: none; }
+.portal-app .request-list-panel .form-grid {
+  padding: 16px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* The campus image is the single decorative treatment used across roles. */
+.portal-app .academic-profile-header,
+.portal-app .profile-hero-image {
+  background: var(--campus-gradient), var(--campus-image) center / cover;
+}
+.portal-app .profile-hero { border-radius: 8px; }
+.portal-app .academic-summary { border-radius: 8px; }
+.portal-app .summary-status { background: var(--surface-subtle); }
+.portal-app .payment-document-head { background: var(--accent); border-radius: 6px; }
+.portal-app .payment-document-head.deferred { background: var(--accent); }
+.portal-app .semester-banner-image { background: var(--campus-gradient), var(--campus-image) center / cover; }
+.portal-app .semester-banner { border-radius: 8px; }
+.portal-app .semester-banner h1 { font-weight: 700; font-size: clamp(1.75rem, 2.5vw, 2.5rem); line-height: 1.25; }
+.portal-app :is(.schedule-summary, .wallet-balance) {
+  padding: 24px 0;
+  border-radius: 0;
+  border-block: 1px solid var(--border);
+  background: transparent;
+  color: var(--accent);
+}
+.portal-app :is(.schedule-summary, .wallet-balance) :is(small, span) { color: var(--muted); }
+
+/* Small areas of colour give the open layouts a little warmth and direction. */
+.portal-app .page-heading h1::after {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 3px;
+  margin-top: 14px;
+  background: linear-gradient(90deg, var(--teal) 0 65%, var(--gold) 65%);
+}
+.portal-app .panel-heading h2 { border-left: 3px solid var(--teal); padding-left: 12px; }
+.portal-app .table-wrap .MuiTableCell-head {
+  color: #405873;
+  border-bottom: 2px solid #c6dbd9;
+}
+.portal-app .table-wrap .MuiTableBody-root tr:hover { background: #f0f7f5; }
+.portal-app :is(.metrics, .profile-metrics, .settlement-summary, .draft-credit-grid) {
+  background: linear-gradient(100deg, #e7f3ef80, #eef3f650 65%, transparent);
+  border-top-color: #c6dbd9;
+}
+.portal-app :is(.metric > strong, .profile-metrics strong, .wallet-balance strong) { color: var(--teal); }
+.portal-app :is(.semester-banner, .profile-hero) { border-bottom: 3px solid var(--gold); }
+.portal-app .summary-status { background: var(--gold-soft); }
+.portal-app .term-tag { border-left-color: var(--gold); }
+.portal-app .coordinator-inbox-count { background: var(--teal-soft); color: var(--teal); }
+.portal-app .coordinator-inbox-dot { background: var(--teal); }
+.portal-app .notification-category-symbol { background: #eaf2f9; color: #315c7d; }
+.portal-app .coordinator-inbox-entry.is-unread {
+  padding-inline: 12px;
+  border-left: 3px solid var(--teal);
+  background: linear-gradient(90deg, #e7f3ef80, transparent 75%);
+}
+.portal-app .quick-card { border-top-color: #c6dbd9; }
+.portal-app .quick-card:hover { background: #f0f7f5; }
+.portal-app :is(.text-button, .student-name-button, .student-link):hover { color: var(--teal); }
+.portal-app button.primary:hover,
+.portal-app .MuiButton-containedPrimary:hover { background: var(--teal); border-color: var(--teal); }
+
+@media (max-width: 700px) {
+  .portal-app .page-heading { gap: 16px; margin-bottom: 24px; }
+  .panel { padding-block: 20px; }
+  .portal-app .table-wrap .MuiTableCell-body { font-size: .875rem; }
+  .portal-app :is(.profile-metrics, .draft-credit-grid) > div { padding-inline: 12px; }
+  .portal-app .settlement-summary { gap: 20px 0; }
+  .portal-app .settlement-summary > div { padding-inline: 12px; }
+  .portal-app .settlement-summary > div:nth-child(odd) { padding-left: 0; }
+  .portal-app .settlement-summary > div:nth-child(even) { border-right: 0; }
+  .portal-app .metrics .metric { padding: 16px 12px; }
+  .portal-app .metrics .metric:nth-child(odd) { padding-left: 0; }
+}
+
+/* Ring once for newly received unread notifications, never for routine refreshes. */
+.notification-bell-icon {
+  transform-box: fill-box;
+  transform-origin: 50% 10%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notification-bell-icon.is-ringing { animation: notification-bell-ring 1.2s ease-in-out .45s 1; }
+}
+@keyframes notification-bell-ring {
+  0%, 100% { transform: rotate(0); }
+  12% { transform: rotate(18deg); }
+  25% { transform: rotate(-16deg); }
+  38% { transform: rotate(13deg); }
+  51% { transform: rotate(-10deg); }
+  64% { transform: rotate(7deg); }
+  77% { transform: rotate(-4deg); }
+  90% { transform: rotate(2deg); }
+}
+
+.action-feedback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 14px 20px;
+  border: 1px solid #496782;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: .875rem;
+  line-height: 1.6;
+}
+.feedback-check { flex: 0 0 24px; width: 24px; height: 24px; color: #a7ded1; }
+.notification-sound-toggle[aria-pressed="true"] { color: var(--teal); }
+.account-notifications { touch-action: manipulation; }
+.notification-preview-popper { z-index: 1400; }
+.notification-preview {
+  width: min(330px, calc(100vw - 24px));
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--teal);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--accent);
+  box-shadow: 0 8px 28px #15264120;
+  font-family: var(--font-body);
+}
+.notification-preview-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.notification-preview-top > span { color: var(--teal); font-size: .75rem; font-weight: 700; }
+.notification-preview-top button { min-height: 28px; width: 28px; padding: 0; border: 0; background: transparent; font-size: 1.3rem; color: var(--muted); }
+.notification-preview > strong { display: block; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
+.notification-preview p { margin: 6px 0 10px; color: var(--muted); font-size: .8125rem; line-height: 1.6; overflow-wrap: anywhere; }
+.notification-preview .text-button { color: var(--teal); }
+.otp-field { border: 0; padding: 0; margin: 24px 0; min-width: 0; }
+.otp-field legend { padding: 0; margin-bottom: 12px; color: var(--accent); font-size: .875rem; font-weight: 600; }
+.otp-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.otp-digits input {
+  width: 100%; min-width: 0; height: 58px; padding: 8px 0;
+  text-align: center; font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  border: 1px solid #a8b7c3; border-radius: 6px; background: var(--paper); color: var(--accent);
+}
+.otp-digits input:focus { outline: 2px solid var(--teal); outline-offset: 2px; border-color: var(--teal); }
+.otp-field p, .reset-email { color: var(--muted); font-size: .875rem; line-height: 1.6; }
+.otp-field p { margin: 12px 0 0; }
+.reset-email { overflow-wrap: anywhere; }
+.reset-email strong { color: var(--accent); font-weight: 600; }
+@media (max-width: 400px) { .otp-digits { gap: 6px; } .otp-digits input { height: 48px; font-size: 1.3rem; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-app button { transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease; }
+  .portal-app button:active:not(:disabled) { transform: translateY(1px); }
+  .portal-subnav { transform-origin: top center; animation: menu-arrive 180ms ease-out both; }
+  .notification-preview { animation: menu-arrive 180ms ease-out both; }
+  .MuiDialog-paper { animation: dialog-arrive 200ms ease-out both; }
+  .notification-just-arrived { animation: notification-highlight 1.6s ease-out; }
+  .feedback-check { animation: check-arrive 220ms ease-out both; }
+  .feedback-check path { stroke-dasharray: 16; stroke-dashoffset: 16; animation: check-draw 240ms ease-out 120ms forwards; }
+}
+@keyframes menu-arrive {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dialog-arrive {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes notification-highlight {
+  from { background-color: #d4ebe4; }
+  to { background-color: transparent; }
+}
+@keyframes check-arrive {
+  from { opacity: 0; transform: scale(.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes check-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .portal-app button { transition: none; }
+  .MuiDialog-root, .MuiDialog-container { transition: none !important; }
+}
+
+@media print {
+  .notification-bell-icon.is-ringing { animation: none; }
+  .portal-app .table-wrap .MuiTableCell-body { font-size: 10pt; }
+  .portal-app :is(.panel, .coordinator-inbox, .profile-metrics) { break-inside: avoid; }
+}

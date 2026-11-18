@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Empty, ErrorBox, Loading, Modal, Pagination, date, usePagination, useResource } from "./components.jsx";
 import { NotificationSymbol } from "./NotificationSymbol.jsx";
 import { loadNotificationDetails, notificationSummary } from "./notificationDetails.js";
@@ -45,11 +45,6 @@ export function NotificationFeed({ ctx, onExpand }) {
           {unread > 0 && <span className="coordinator-inbox-count" aria-label={`${unread} unread`}>{unread}</span>}
         </h2>
         <div className="coordinator-inbox-actions">
-          {ctx.notificationSound && <button type="button" className="text-button notification-sound-toggle"
-            aria-pressed={ctx.notificationSound.enabled} onClick={ctx.notificationSound.toggle}
-            title={ctx.notificationSound.enabled ? "Mute notification sound and popups" : "Enable notification sound and popups and hear a preview"}>
-            Alerts {ctx.notificationSound.enabled ? "on" : "off"}
-          </button>}
           <button type="button" className="text-button" disabled={busy || resource.loading || Boolean(resource.error) || !unread} onClick={() => markRead()}>
             Mark all as read <span aria-hidden="true">✓</span>
           </button>
@@ -69,7 +64,7 @@ export function NotificationFeed({ ctx, onExpand }) {
               <h3>{label}</h3>
               <ul>
                 {notifications.map(item => (
-                  <li className={"coordinator-inbox-entry" + (!item.isRead ? " is-unread" : "") + (resource.newUnreadIds?.includes(item._id) ? " notification-just-arrived" : "")} key={item._id}>
+                  <li className={"coordinator-inbox-entry" + (!item.isRead ? " is-unread" : "")} key={item._id}>
                     <button type="button" className="notification-open" onClick={() => openNotification(item)} aria-haspopup="dialog" aria-label={`Open notification: ${item.title}`}>
                     <span className="coordinator-inbox-marker">
                       {!item.isRead && <span className="coordinator-inbox-dot" role="img" aria-label="Unread" />}

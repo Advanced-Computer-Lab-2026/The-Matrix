@@ -19,7 +19,9 @@ test("extra-hours settlement over HTTP on an isolated MongoDB replica set", { sk
     const FinancialRecord = require("../models/FinancialRecord");
     const WalletTransaction = require("../models/WalletTransaction");
     const Notification = require("../models/Notification");
-    const repl = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { downloadDir: require("node:path").resolve(__dirname, "../../.cache/mongodb") } });
+    const Standing = require("../models/StudentTermStanding");
+    const Warning = require("../models/ProbationWarning");
+    const repl = await MongoMemoryReplSet.create({ replSet: { count: 1 }, instanceOpts: [{ launchTimeout: 60000 }], binary: { downloadDir: require("node:path").resolve(__dirname, "../../.cache/mongodb") } });
     let server;
     const saved = { JWT_SECRET: process.env.JWT_SECRET, STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY, PAYMENT_GATEWAY: process.env.PAYMENT_GATEWAY };
     process.env.JWT_SECRET = randomUUID();
@@ -117,6 +119,102 @@ test("extra-hours settlement over HTTP on an isolated MongoDB replica set", { sk
             const doc = await api("student", "GET", `/payments/records/${history.body.records[0]._id}/document`);
             assert.equal(doc.body.document.label, "NOT A PAYMENT RECEIPT");
             assert.equal(doc.body.document.installment, "Spring 2090/2091 tuition installment");
+        });
+
+        await t.test("117: refund rolls back cleanly on failure, then commits one wallet credit and one owner notification", async () => {
+            await fixture();
+            await choose("Pay Now");
+            await api("student", "POST", `/payments/extra-hours/${f.id}/wallet`);
+            const record = await FinancialRecord.findOne({ extraHoursRequest: f.id });
+            const path = `/payments/financial-records/${record._id}/reverse`;
+            assert.equal((await api("other", "POST", path, { reason: "Unauthorized" })).status, 403);
+            const save = FinancialRecord.prototype.save;
+            try {
+                FinancialRecord.prototype.save = async function (...args) {
+                    if (this.status === "Refunded") throw new Error("Simulated persistence failure");
+                    return save.apply(this, args);
+                };
+                assert.equal((await api("coordinator", "POST", path, { reason: "Rollback test" })).status, 500);
+            } finally { FinancialRecord.prototype.save = save; }
+            assert.equal((await Student.findById(f.student._id)).walletBalance, 2600);
+            assert.equal((await ExtraHoursRequest.findById(f.id)).requestStatus, "Approved");
+            assert.equal(await Notification.countDocuments({ type: "refund_issued" }), 0);
+            const outcomes = await Promise.all([1, 2].map(() => api("coordinator", "POST", path, { reason: "Course removed" })));
+            assert.deepEqual(outcomes.map(result => result.status).sort(), [200, 400]);
+            assert.equal((await Student.findById(f.student._id)).walletBalance, 5000);
+            assert.equal((await ExtraHoursRequest.findById(f.id)).settlementStatus, "Refunded");
+            assert.equal(await Notification.countDocuments({ recipient: f.users.student._id, type: "refund_issued" }), 1);
+            assert.equal(await Notification.countDocuments({ recipient: f.users.other._id, type: "refund_issued" }), 0);
+        });
+
+        await t.test("117: cancelling a deferred charge notifies its owner without crediting the wallet", async () => {
+            await fixture();
+            await choose("Next Installment");
+            await api("student", "POST", `/payments/extra-hours/${f.id}/defer`, { confirm: true });
+            const record = await FinancialRecord.findOne({ extraHoursRequest: f.id });
+            const result = await api("coordinator", "POST", `/payments/financial-records/${record._id}/reverse`, { reason: "Course removed" });
+            assert.equal(result.status, 200, JSON.stringify(result.body));
+            assert.equal((await Student.findById(f.student._id)).walletBalance, 5000);
+            assert.equal((await ExtraHoursRequest.findById(f.id)).requestStatus, "Cancelled");
+            assert.ok(await Notification.exists({ recipient: f.users.student._id, type: "deferred_charge_cancelled" }));
+        });
+
+        await t.test("120: refunding an excess payment preserves the valid original settlement", async () => {
+            await fixture();
+            await choose("Pay Now");
+            await api("student", "POST", `/payments/extra-hours/${f.id}/wallet`);
+            const excess = await FinancialRecord.create({ student: f.student._id, extraHoursRequest: f.id, amount: 2400,
+                status: "Paid", settlementOption: "gateway", reversalRequired: true, reversalReason: "Late duplicate gateway payment" });
+            await require("../services/coordinatorNotifications").runFinancialReversalAlerts();
+            assert.ok(await Notification.exists({ recipient: f.users.coordinator._id, type: "financial_reversal_requested", relatedEntityId: excess._id }));
+            const result = await api("coordinator", "POST", `/payments/financial-records/${excess._id}/reverse`, { reason: "Excess charge" });
+            assert.equal(result.status, 200, JSON.stringify(result.body));
+            const request = await ExtraHoursRequest.findById(f.id);
+            assert.equal(request.requestStatus, "Approved");
+            assert.equal(request.settlementStatus, "Paid");
+        });
+
+        await t.test("120: reversal hooks ignore aborted cancellations and notify after a committed cancellation", async () => {
+            await fixture();
+            await choose("Next Installment");
+            await api("student", "POST", `/payments/extra-hours/${f.id}/defer`, { confirm: true });
+            const session = await mongoose.startSession();
+            try {
+                await assert.rejects(session.withTransaction(async () => {
+                    await ExtraHoursRequest.findOneAndUpdate({ _id: f.id }, { $set: { requestStatus: "Cancelled" } }, { session });
+                    throw new Error("Abort cancellation");
+                }), /Abort cancellation/);
+            } finally { await session.endSession(); }
+            await new Promise(resolve => setTimeout(resolve, 50));
+            assert.equal(await Notification.countDocuments({ type: "financial_reversal_requested" }), 0);
+            const committed = await mongoose.startSession();
+            try {
+                await committed.withTransaction(async () => {
+                    await ExtraHoursRequest.findOneAndUpdate({ _id: f.id }, { $set: { requestStatus: "Cancelled" } }, { session: committed });
+                });
+            } finally { await committed.endSession(); }
+            await new Promise(resolve => setTimeout(resolve, 50));
+            assert.equal(await Notification.countDocuments({ recipient: f.users.coordinator._id, type: "financial_reversal_requested" }), 1);
+            await require("../services/coordinatorNotifications").runFinancialReversalAlerts();
+            assert.equal(await Notification.countDocuments({ type: "financial_reversal_requested" }), 1);
+        });
+
+        await t.test("118: persisted history and delivery claims produce one warning during concurrent runs", async () => {
+            await fixture();
+            await Student.updateOne({ _id: f.student._id }, { $set: { gpa: 4, academicStanding: "Probation" } });
+            const previous = await Term.create({ academicYear: "2089/2090", season: "Spring", isActive: false,
+                termStart: "2089-01-01", termEnd: "2089-12-31", teachingStart: "2089-02-01", teachingEnd: "2089-12-01",
+                advisingDeadline: "2089-12-01", swapDeadline: "2089-12-01" });
+            await Standing.create({ student: f.student._id, term: previous._id, gpa: 4, academicStanding: "Probation", source: "historical_import" });
+            const { checkAndSendProbationWarnings } = require("../services/probationService");
+            const messages = [];
+            const mailer = async message => { messages.push(message); await new Promise(resolve => setTimeout(resolve, 20)); };
+            await Promise.all([1, 2].map(() => checkAndSendProbationWarnings({ mailer })));
+            await checkAndSendProbationWarnings({ mailer });
+            assert.equal(messages.length, 1);
+            assert.equal(messages[0].to, f.users.student.email);
+            assert.equal(await Warning.countDocuments({ student: f.student._id, status: "Sent" }), 1);
+            assert.equal(await Standing.countDocuments({ student: f.student._id }), 2);
         });
 
         await t.test("120: coordinators are notified when an extra-hours request is submitted", async () => {

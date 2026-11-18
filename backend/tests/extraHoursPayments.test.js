@@ -67,6 +67,65 @@ const recordsOf = f => M.FinancialRecord.rows.filter(r => String(r.extraHoursReq
 const notificationsOf = (user, type) => M.Notification.rows.filter(x => String(x.recipient) === String(user._id) && (!type || x.type === type));
 const choose = (f, option, user = f.user) => call(payments.chooseExtraHoursSettlement, user, { params: { requestId: f.id }, body: { settlementOption: option } });
 
+test('117: committed refunds and deferred cancellations notify only the owning student, once', async () => {
+    for (const deferred of [false,true]) {
+        const f=fixture();
+        if (deferred) { await choose(f,'Next Installment'); await call(payments.confirmDeferral,f.user,{params:{requestId:f.id},body:{confirm:true}}); }
+        else { await choose(f,'Pay Now'); await call(payments.payWithWallet,f.user,{params:{requestId:f.id}}); }
+        const record=recordsOf(f)[0];
+        const coordinator=M.User.rows.find(user=>user.role==='coordinator');
+        const before=f.student.walletBalance;
+        const response=await call(payments.refundOrCancelFinancialRecord,{_id:coordinator._id,role:'coordinator'},{params:{recordId:record._id},body:{reason:'No longer needed'}});
+        assert.equal(response.statusCode,200);
+        const type=deferred?'deferred_charge_cancelled':'refund_issued';
+        assert.equal(notificationsOf(f.owner,type).length,1);
+        assert.equal(notificationsOf(f.other,type).length,0);
+        assert.match(notificationsOf(f.owner,type)[0].message,deferred?/cancelled/:/refunded to your wallet/);
+        assert.equal(requestOf(f).requestStatus,'Cancelled');
+        assert.equal(requestOf(f).settlementStatus,deferred?'Cancelled':'Refunded');
+        assert.equal(f.student.walletBalance,deferred?before:before+f.request.totalCost);
+        const repeated=await call(payments.refundOrCancelFinancialRecord,{_id:coordinator._id,role:'coordinator'},{params:{recordId:record._id},body:{reason:'Retry'}});
+        assert.equal(repeated.statusCode,400);
+        assert.equal(notificationsOf(f.owner,type).length,1);
+    }
+});
+
+test('117: notification storage failure does not undo a completed refund', async () => {
+    const f=fixture();
+    await choose(f,'Pay Now'); await call(payments.payWithWallet,f.user,{params:{requestId:f.id}});
+    const record=recordsOf(f)[0];
+    const insert=M.Notification.insertMany;
+    M.Notification.insertMany=async()=>{throw new Error('Notification storage unavailable');};
+    try {
+        const result=await call(payments.refundOrCancelFinancialRecord,{_id:M.User.rows.find(user=>user.role==='coordinator')._id,role:'coordinator'},
+            {params:{recordId:record._id},body:{reason:'Course removed'}});
+        assert.equal(result.statusCode,200);
+        assert.equal(f.student.walletBalance,5000);
+        assert.equal(recordsOf(f)[0].status,'Refunded');
+    } finally { M.Notification.insertMany=insert; }
+});
+
+test('120: a late gateway payment flags reversal and does not claim its hours are active', async () => {
+    const f=fixture({settlementStatus:'Paid'});
+    const record=M.FinancialRecord.seed({student:f.student._id,extraHoursRequest:f.id,status:'Pending',settlementOption:'gateway',amount:2400});
+    await payments.applyOutcome(record._id,{state:'paid',paymentReference:'late-reference'});
+    assert.equal(record.reversalRequired,true);
+    assert.equal(requestOf(f).settlementStatus,'Paid');
+    const message=notificationsOf(f.owner,'payment_completed')[0].message;
+    assert.match(message,/review the refund/); assert.doesNotMatch(message,/hours are now active/);
+    assert.ok(M.Notification.rows.some(item=>item.type==='financial_reversal_requested'&&String(item.relatedEntityId)===String(record._id)));
+});
+
+test('117: rejected reversal attempts produce no refund notification', async () => {
+    const f=fixture();
+    await choose(f,'Pay Now'); await call(payments.payWithWallet,f.user,{params:{requestId:f.id}});
+    const record=recordsOf(f)[0];
+    const denied=await call(payments.refundOrCancelFinancialRecord,f.otherUser,{params:{recordId:record._id},body:{reason:'Unauthorized'}});
+    assert.equal(denied.statusCode,403);
+    assert.equal(notificationsOf(f.owner,'refund_issued').length,0);
+    assert.equal(recordsOf(f)[0].status,'Paid');
+});
+
 // Completes a sandbox checkout the way the student's browser would.
 async function sandboxCheckout(checkoutUrl, outcome) {
     const sessionId = checkoutUrl.split("/").pop();

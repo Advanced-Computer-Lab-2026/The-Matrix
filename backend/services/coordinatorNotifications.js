@@ -126,9 +126,9 @@ async function extraHoursRequested(request) {
  * `record` is the FinancialRecord that needs the reversal.
  */
 async function financialReversalRequested(record, { reason = "" } = {}) {
-    if (!record?._id) return 0;
+    if (!record?._id || !['Paid', 'Deferred'].includes(record.status)) return 0;
     const student = await studentLabel(record.student);
-    const action = record.settlementOption === "deferred" || record.status === "Deferred"
+    const action = record.status === "Deferred"
         ? "an unpaid deferred charge must be cancelled"
         : "a paid charge must be refunded to the wallet";
     return send({
@@ -138,6 +138,69 @@ async function financialReversalRequested(record, { reason = "" } = {}) {
         relatedEntityType: "FinancialRecord",
         relatedEntityId: record._id,
         dedupeKey: `financial-reversal-requested:${record._id}`
+    });
+}
+
+function financialReversalReason(record, request) {
+    if (!['Paid', 'Deferred'].includes(record?.status)) return null;
+    if (record.reversalRequired) return record.reversalReason || 'This charge can no longer settle its extra-hours request';
+    if (!request) return 'The related extra-hours request no longer exists';
+    if (['Cancelled', 'Rejected', 'Withdrawn'].includes(request.requestStatus)) return `The related extra-hours request is ${request.requestStatus.toLowerCase()}`;
+    if (['Cancelled', 'Refunded'].includes(request.settlementStatus)) return `The related settlement is ${request.settlementStatus.toLowerCase()}`;
+    return null;
+}
+
+async function financialReversalsForRequest(request) {
+    if (!request?._id) return 0;
+    try {
+        const FinancialRecord = require('../models/FinancialRecord');
+        const records = await FinancialRecord.find({ extraHoursRequest: request._id, status: { $in: ['Paid', 'Deferred'] } }).lean();
+        let sent = 0;
+        for (const record of records) {
+            const reason = financialReversalReason(record, request);
+            if (reason) sent += await financialReversalRequested(record, { reason });
+        }
+        return sent;
+    } catch (error) { console.error('Financial reversal alerts failed:', error.message); return 0; }
+}
+
+// Reconcile all outstanding charges, including paths that use updateMany or imports.
+async function runFinancialReversalAlerts() {
+    const FinancialRecord = require('../models/FinancialRecord');
+    const ExtraHoursRequest = require('../models/ExtraHoursRequest');
+    let sent = 0;
+    const records = await FinancialRecord.find({ status: { $in: ['Paid', 'Deferred'] } }).lean();
+    for (const record of records) {
+        const request = await ExtraHoursRequest.findById(record.extraHoursRequest).lean();
+        const reason = financialReversalReason(record, request);
+        if (reason) sent += await financialReversalRequested(record, { reason });
+    }
+    return sent;
+}
+
+function attachFinancialReversalHooks(schema, kind) {
+    schema.pre('save', function () {
+        this.$locals.checkFinancialReversal = this.isNew || this.isModified(kind === 'request' ? 'requestStatus' : 'status')
+            || this.isModified(kind === 'request' ? 'settlementStatus' : 'reversalRequired');
+    });
+    const check = async (model, doc) => {
+        const current = await model.findById(doc._id).lean();
+        if (!current) return;
+        if (kind === 'request') await financialReversalsForRequest(current);
+        else {
+            const ExtraHoursRequest = require('../models/ExtraHoursRequest');
+            const request = await ExtraHoursRequest.findById(current.extraHoursRequest).lean();
+            const reason = financialReversalReason(current, request);
+            if (reason) await financialReversalRequested(current, { reason });
+        }
+    };
+    schema.post('save', function (doc) {
+        if (!doc.$locals?.checkFinancialReversal) return;
+        doc.$locals.checkFinancialReversal = false;
+        afterCommit(doc.$session(), () => check(doc.constructor, doc));
+    });
+    schema.post('findOneAndUpdate', function (doc) {
+        if (doc) afterCommit(this.getOptions().session, () => check(this.model, doc));
     });
 }
 
@@ -200,6 +263,10 @@ module.exports = {
     mandatoryRemovalRequested,
     extraHoursRequested,
     financialReversalRequested,
+    financialReversalReason,
+    financialReversalsForRequest,
+    runFinancialReversalAlerts,
+    attachFinancialReversalHooks,
     attachGraduationPlanHooks,
     attachExitExamHooks,
     afterCommit

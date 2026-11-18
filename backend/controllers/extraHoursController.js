@@ -112,7 +112,7 @@ async function listExtraHoursRequests(req, res) {
             validId(query[key], key); filter[field] = query[key];
         }
         if (query.status) {
-            if (!["Pending", "Approved", "Rejected", "Withdrawn"].includes(query.status)) fail(400, "Invalid request status");
+            if (!["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"].includes(query.status)) fail(400, "Invalid request status");
             filter.requestStatus = query.status;
         }
         for (const [key, options] of [["settlementOption", ["None", "Pay Now", "Next Installment"]],

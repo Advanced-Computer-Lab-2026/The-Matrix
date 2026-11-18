@@ -29,6 +29,7 @@ import { GraduationPlanBuilder } from "./graduationPlanBuilder.jsx";
 import { ExitExams, MyExitExams } from "./exitExams.jsx";
 import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 import { NotificationFeed } from "./NotificationFeed.jsx";
+import { useNotifications } from "./useNotifications.js";
 import { PaymentHistory } from "./payments.jsx";
 import requirements from "./requirements.json";
 
@@ -511,6 +512,7 @@ export default function App() {
   const api = useMemo(() => (demo ? demo.request : request), [demo]);
   const user = session?.user;
   const role = user?.role;
+  const notifications = useNotifications({ api, demo, user });
   const studentsResource = useResource(
     (signal) => {
       if (!user) return Promise.resolve({ students: [] });
@@ -545,6 +547,7 @@ export default function App() {
     setSelected(null);
   };
   const ctx = {
+    notifications,
     api,
     demo,
     user,
@@ -727,12 +730,13 @@ export default function App() {
             </button>
             <button type="button" className="account-notifications" onClick={() => go("notifications")}
               aria-current={page === "notifications" && !selected ? "page" : undefined}
-              aria-label="Open notifications" title="Notifications">
+              aria-label={`Open notifications${notifications.unread ? `, ${notifications.unread} unread` : ""}`} title="Notifications">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
                 <path d="M10 21h4M12 2V1" />
               </svg>
+              {notifications.unread > 0 && <span className="notification-bell-count" aria-hidden="true">{notifications.unread > 99 ? "99+" : notifications.unread}</span>}
             </button>
             <button
               type="button" className="account-logout" aria-label="Log out" title="Log out"

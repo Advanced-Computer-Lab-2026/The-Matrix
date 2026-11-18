@@ -156,6 +156,9 @@ const financialRecordSchema = new mongoose.Schema(
             default: ""
         },
 
+        reversalRequired: { type: Boolean, default: false },
+        reversalReason: { type: String, default: '' },
+
         failedAt: {
             type: Date,
             default: null
@@ -177,6 +180,8 @@ financialRecordSchema.index(
     { gatewaySessionId: 1 },
     { unique: true, partialFilterExpression: { gatewaySessionId: { $type: "string" } } }
 );
+
+require('../services/coordinatorNotifications').attachFinancialReversalHooks(financialRecordSchema, 'record');
 
 module.exports = mongoose.model(
     "FinancialRecord",

@@ -96,7 +96,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "" }) {
       <div className="form-grid">
         {!student && ctx.role !== "advising_student" && <Field label="Search student ID"><input maxLength={100} value={filters.studentId} onChange={e => change("studentId", e.target.value)} /></Field>}
         {ctx.role === "coordinator" && <Select label="Requesting advisor" empty="All advisors" value={filters.requester} onChange={v => change("requester", v)} options={(list.data?.requesters || []).map(a => ({ value: a._id, label: `${a.fullName} · ${a.email}` }))} />}
-        <Select label="Coordinator decision" empty="All decisions" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected", "Withdrawn"]} />
+        <Select label="Coordinator decision" empty="All decisions" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"]} />
         <Select label="Payment arrangement" empty="All arrangements" value={filters.settlementOption} onChange={v => change("settlementOption", v)} options={["None", "Pay Now", "Next Installment"].map(value => ({ value, label: paymentPlanLabel(value) }))} />
         <Select label="Payment status" empty="All payment statuses" value={filters.settlementStatus} onChange={v => change("settlementStatus", v)} options={settlementStatuses.map(value => ({ value, label: value === "Pending" ? "Not due yet" : value === "Deferred to Next Installment" ? "Deferred to next installment" : value }))} />
       </div>

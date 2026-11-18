@@ -149,7 +149,8 @@ const extraHoursRequestSchema = new mongoose.Schema(
                 "Pending",
                 "Approved",
                 "Rejected",
-                "Withdrawn"
+                "Withdrawn",
+                "Cancelled"
             ],
             default: "Pending"
         },
@@ -213,6 +214,8 @@ const extraHoursRequestSchema = new mongoose.Schema(
 
 extraHoursRequestSchema.index({ student: 1, term: 1, requestStatus: 1 });
 extraHoursRequestSchema.index({ advisor: 1, submittedAt: -1 });
+
+require('../services/coordinatorNotifications').attachFinancialReversalHooks(extraHoursRequestSchema, 'request');
 
 module.exports = mongoose.model(
     "ExtraHoursRequest",

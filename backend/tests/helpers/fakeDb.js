@@ -98,12 +98,19 @@ function createFakeDb(refs = {}) {
                 });
             }
             if (Array.isArray(out)) out = out.slice(this.skipN, this.limitN == null ? undefined : this.skipN + this.limitN);
+            if (this.single && Array.isArray(out)) out = out[0] || null;
             const copy = value => (value == null ? value : structuredClone(value));
             out = Array.isArray(out) ? out.map(copy) : copy(out);
             // Mongoose documents expose a string `id` virtual.
             for (const doc of Array.isArray(out) ? out : out ? [out] : []) {
                 if (doc && typeof doc === "object" && doc._id !== undefined && !("id" in doc)) {
                     Object.defineProperty(doc, "id", { value: String(doc._id), enumerable: false });
+                    Object.defineProperty(doc, "save", { enumerable: false, value: async () => {
+                        const row = this.model.rows.find(item => String(item._id) === String(doc._id));
+                        if (!row) throw new Error("Document no longer exists");
+                        Object.assign(row, structuredClone(doc));
+                        return doc;
+                    } });
                 }
             }
             for (const pop of this.pops) {
@@ -135,6 +142,7 @@ function createFakeDb(refs = {}) {
         const find = filter => rows.filter(d => matches(d, filter));
         const insert = doc => {
             const row = { _id: newId(), ...structuredClone(doc), createdAt: new Date(clock += 1000), updatedAt: new Date(clock) };
+            if (name === "FinancialRecord") row.reversalHistory ??= [];
             if (row._id && typeof row._id !== "string") row._id = String(row._id);
             rows.push(row);
             return row;
@@ -143,7 +151,7 @@ function createFakeDb(refs = {}) {
             modelName: name,
             rows,
             find: filter => new Query(M, () => find(filter)),
-            findOne: filter => new Query(M, () => find(filter)[0] || null),
+            findOne: filter => Object.assign(new Query(M, () => find(filter)), { single: true }),
             findById: id => new Query(M, () => rows.find(d => String(d._id) === String(id)) || null),
             exists: async filter => (find(filter)[0] ? { _id: find(filter)[0]._id } : null),
             countDocuments: async filter => find(filter).length,
@@ -192,7 +200,7 @@ function createFakeDb(refs = {}) {
 
     for (const name of ["User", "Student", "AcademicTerm", "Course", "CourseOffering", "Schedule", "ExtraHoursRequest",
         "FinancialRecord", "WalletTransaction", "Notification", "SandboxCheckoutSession", "CalendarConnection",
-        "MandatoryRemovalRequest", "GraduationPlan", "ExitExamRequest", "RevokedToken", "ScheduleTemplate", "SchedulingPreference", "AcademicRecord", "SlotChangeRequest", "SwapRequest"]) model(name);
+        "MandatoryRemovalRequest", "GraduationPlan", "ExitExamRequest", "RevokedToken", "ScheduleTemplate", "SchedulingPreference", "AcademicRecord", "SlotChangeRequest", "SwapRequest", "StudentTermStanding", "ProbationWarning"]) model(name);
 
     // Route `require("../models/X")` to the fakes.
     function install() {

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Empty, ErrorBox, Loading, Modal, Pagination, date, usePagination, useResource } from "./components.jsx";
 import { NotificationSymbol } from "./NotificationSymbol.jsx";
 import { loadNotificationDetails, notificationSummary } from "./notificationDetails.js";
+import { useNotifications } from "./useNotifications.js";
 
 function groupLabel(value) {
   const created = new Date(value);
@@ -15,17 +16,10 @@ function groupLabel(value) {
 }
 
 export function NotificationFeed({ ctx, onExpand }) {
-  const resource = useResource(signal => ctx.demo
-    ? Promise.resolve(ctx.demo.db.notifications || [])
-    : ctx.api("/notifications", { signal }), [ctx.api, ctx.demo]);
-  const [items, setItems] = useState([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const fallback = useNotifications({ ...ctx, enabled: !ctx.notifications });
+  const resource = ctx.notifications || fallback;
+  const { data: items, busy, actionError: error, unread, markRead } = resource;
   const [selectedId, setSelectedId] = useState(null);
-  useEffect(() => {
-    if (resource.data) setItems(Array.isArray(resource.data) ? [...resource.data] : []);
-  }, [resource.data]);
-  const unread = items.filter(item => !item.isRead).length;
   const selected = items.find(item => item._id === selectedId);
   const details = useResource(signal => loadNotificationDetails(selected, ctx, signal), [selectedId, ctx.api, ctx.demo, ctx.role]);
   const compact = Boolean(onExpand);
@@ -38,26 +32,6 @@ export function NotificationFeed({ ctx, onExpand }) {
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push(item);
   });
-
-  async function markRead(id) {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      if (ctx.demo) {
-        ctx.demo.db.notifications.forEach(item => {
-          if (!id || item._id === id) item.isRead = true;
-        });
-      } else {
-        await ctx.api(id ? `/notifications/${id}/read` : "/notifications/read-all", { method: "PUT" });
-      }
-      setItems(current => current.map(item => !id || item._id === id ? { ...item, isRead: true } : item));
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function openNotification(item) {
     setSelectedId(item._id);

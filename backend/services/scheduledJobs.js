@@ -107,15 +107,18 @@ async function expireSwapsForActiveTerms(now = new Date()) {
 }
 
 async function runAll() {
-    try {
-        const reminders = await runAdvisingDeadlineReminders();
-        const expiredSwaps = await expireSwapsForActiveTerms();
-        if (reminders.advisorsNotified || reminders.coordinatorsNotified || expiredSwaps) {
-            console.log("Scheduled jobs:", { ...reminders, expiredSwaps });
-        }
-    } catch (error) {
-        console.error("Scheduled jobs failed:", error.message);
+    const jobs = {
+        reminders: runAdvisingDeadlineReminders,
+        expiredSwaps: expireSwapsForActiveTerms,
+        financialReversals: () => require('./coordinatorNotifications').runFinancialReversalAlerts(),
+        probationWarnings: () => require('./probationService').checkAndSendProbationWarnings()
+    };
+    const results = {};
+    for (const [name, work] of Object.entries(jobs)) {
+        try { results[name] = await work(); }
+        catch (error) { console.error(`Scheduled job ${name} failed:`, error.message); results[name] = { failed: true }; }
     }
+    return results;
 }
 
 let timer = null;
@@ -130,5 +133,6 @@ module.exports = {
     reminderWindow,
     runAdvisingDeadlineReminders,
     expireSwapsForActiveTerms,
+    runAll,
     startScheduledJobs
 };

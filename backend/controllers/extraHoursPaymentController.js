@@ -118,6 +118,11 @@ async function applyOutcome(recordId, outcome) {
         const request = await ExtraHoursRequest.findOneAndUpdate(filter,
             { $set: { settlementStatus: status, settlementOption: "Pay Now" }, $push: { statusHistory: history(status, student.user, note) } },
             { returnDocument: "after", runValidators: true, session });
+        if (status === 'Paid' && !request) {
+            record.reversalRequired = true;
+            record.reversalReason = 'A gateway payment completed after the request was already settled or closed';
+            await record.save({ session });
+        }
         return { changed: true, record, request, student };
     });
     if (!result.changed) return result;
@@ -129,7 +134,9 @@ async function applyOutcome(recordId, outcome) {
     await notifyStudents([record.student], record.status === "Paid" ? {
         type: TYPES.PAYMENT_COMPLETED,
         title: "Extra-hours payment received",
-        message: `Your payment of ${egp(record.amount)} was received (reference ${record.transactionReference}). Your approved extra hours are now active.`,
+        message: request
+            ? `Your payment of ${egp(record.amount)} was received (reference ${record.transactionReference}). Your approved extra hours are now active.`
+            : `Your payment of ${egp(record.amount)} was received, but this request could no longer use it. A coordinator has been notified to review the refund.`,
         relatedEntityType: "FinancialRecord", relatedEntityId: record._id, dedupeKey: `payment-completed:${record._id}`
     } : {
         type: TYPES.PAYMENT_FAILED,
@@ -595,6 +602,7 @@ async function refundOrCancelFinancialRecord(req, res) {
         coordinatorOrAdminOnly(req.user);
         validId(req.params.recordId, "financial record");
         const { reason = "Administrative reversal" } = req.body || {};
+        if (typeof reason !== 'string' || !reason.trim() || reason.length > 5000) fail(400, 'A reversal reason of up to 5000 characters is required');
 
         const result = await transaction(async session => {
             const record = await FinancialRecord.findById(req.params.recordId).session(session);
@@ -604,6 +612,7 @@ async function refundOrCancelFinancialRecord(req, res) {
             }
 
             const student = await Student.findById(record.student).session(session);
+            if (!student) fail(404, 'Student for this financial record was not found');
             const request = await ExtraHoursRequest.findById(record.extraHoursRequest).session(session);
 
             const now = new Date();
@@ -635,9 +644,10 @@ async function refundOrCancelFinancialRecord(req, res) {
                 fail(400, "Only Paid or Deferred records can be refunded or cancelled");
             }
 
-            if (request) {
+            // Refunding a duplicate late gateway charge must not revoke a valid settlement.
+            if (request && !record.reversalRequired) {
                 request.requestStatus = "Cancelled";
-                request.settlementStatus = "Cancelled";
+                request.settlementStatus = record.status === 'Refunded' ? 'Refunded' : 'Cancelled';
                 request.statusHistory.push(history("Cancelled", req.user._id, `Record ${record.status.toLowerCase()}: ${reason}`));
                 await request.save({ session });
             }
@@ -651,11 +661,23 @@ async function refundOrCancelFinancialRecord(req, res) {
                 createdAt: now
             });
 
+            record.reversalRequired = false;
+
             await record.save({ session });
             return record;
         });
 
-        return res.json({ message: "Financial record successfully reversed and related extra hours revoked.", record: result });
+        const refunded = result.status === 'Refunded';
+        await notifyStudents([result.student], {
+            type: refunded ? TYPES.REFUND_ISSUED : TYPES.DEFERRED_CHARGE_CANCELLED,
+            title: refunded ? 'Extra-hours refund issued' : 'Deferred extra-hours charge cancelled',
+            message: refunded
+                ? `Your extra-hours payment of ${egp(result.amount)} was refunded to your wallet. Reason: ${reason.trim()}`
+                : `Your unpaid deferred extra-hours charge of ${egp(result.amount)} was cancelled. Reason: ${reason.trim()}`,
+            relatedEntityType: 'FinancialRecord', relatedEntityId: result._id,
+            dedupeKey: `financial-reversal-completed:${result._id}`
+        });
+        return res.json({ message: "Financial record successfully reversed.", record: result });
     } catch (error) { return handleError(res, error); }
 }
 

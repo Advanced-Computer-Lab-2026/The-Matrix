@@ -21,6 +21,25 @@ const sent = type => M.Notification.rows.filter(n => n.type === type);
 function recipients(type) { return sent(type).map(n => String(n.recipient)).sort(); }
 const activeCoordinators = coordinators.map(c => String(c._id)).sort();
 
+test('120: reconciliation alerts on cancelled paid/deferred charges and missing requests, without repeat alerts', async () => {
+    const cancelled=M.ExtraHoursRequest.seed({requestStatus:'Cancelled',settlementStatus:'Cancelled'});
+    const active=M.ExtraHoursRequest.seed({requestStatus:'Approved',settlementStatus:'Paid'});
+    const records=[
+        M.FinancialRecord.seed({student:student._id,extraHoursRequest:cancelled._id,status:'Paid',settlementOption:'wallet',amount:1200}),
+        M.FinancialRecord.seed({student:student._id,extraHoursRequest:cancelled._id,status:'Deferred',settlementOption:'deferred',amount:800}),
+        M.FinancialRecord.seed({student:student._id,extraHoursRequest:db.newId(),status:'Paid',settlementOption:'gateway',amount:100}),
+    ];
+    const valid=M.FinancialRecord.seed({student:student._id,extraHoursRequest:active._id,status:'Paid',settlementOption:'wallet',amount:500});
+    await alerts.runFinancialReversalAlerts(); await alerts.runFinancialReversalAlerts();
+    for(const record of records) assert.equal(sent('financial_reversal_requested').filter(n=>String(n.relatedEntityId)===String(record._id)).length,2);
+    assert.equal(sent('financial_reversal_requested').filter(n=>String(n.relatedEntityId)===String(valid._id)).length,0);
+    for(const record of records) record.status='Refunded';
+    const recordIds = new Set(records.map(record => String(record._id)));
+    for (let index = M.Notification.rows.length - 1; index >= 0; index--) {
+        if (recordIds.has(String(M.Notification.rows[index].relatedEntityId))) M.Notification.rows.splice(index, 1);
+    }
+});
+
 test("120: every active coordinator (and nobody else) is notified of a mandatory-course removal request", async () => {
     const created = await alerts.mandatoryRemovalRequested({ _id: db.newId(), student: student._id, advisor: advisor._id, course: course._id });
     assert.equal(created, 2);

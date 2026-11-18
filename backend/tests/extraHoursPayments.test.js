@@ -401,6 +401,58 @@ test("97: history lists every payment and deferred charge with its settlement op
 
 // ---------- Policy and gateway adapters ----------
 
+test("117: the student is notified when a paid charge is refunded or a deferred charge is cancelled", async () => {
+    const coordinator = { _id: M.User.seed({ fullName: "Reversal Coordinator", email: "rev@guc.edu.eg", role: "coordinator", enrollmentStatus: "active" })._id, role: "coordinator" };
+
+    // The reversal loads Mongoose documents and calls push() + save() on them. fakeDb's
+    // findById returns plain copies, so during the reversal call only, findById hands back
+    // the stored rows with a save() added.
+    const withSave = Model => {
+        const original = Model.findById;
+        Model.findById = id => {
+            const row = Model.rows.find(r => String(r._id) === String(id)) || null;
+            if (row) {
+                row.reversalHistory ||= [];
+                row.statusHistory ||= [];
+                Object.defineProperty(row, "save", { value: async () => row, enumerable: false, configurable: true });
+            }
+            return { session: async () => row, then: (resolve, reject) => Promise.resolve(row).then(resolve, reject) };
+        };
+        return () => { Model.findById = original; };
+    };
+    async function reverse(record, body = {}) {
+        const restore = [withSave(M.FinancialRecord), withSave(M.ExtraHoursRequest)];
+        try {
+            return await call(payments.refundOrCancelFinancialRecord, coordinator, { params: { recordId: String(record._id) }, body });
+        } finally {
+            restore.forEach(undo => undo());
+        }
+    }
+
+    const paid = fixture({ wallet: 5000, totalCost: 2400 });
+    await choose(paid, "Pay Now");
+    assert.equal((await call(payments.payWithWallet, paid.user, { params: { requestId: paid.id } })).statusCode, 201);
+    const refund = await reverse(recordsOf(paid)[0], { reason: "Course withdrawn" });
+    assert.equal(refund.statusCode, 200, JSON.stringify(refund.body));
+    const [refundNote] = notificationsOf(paid.owner, "refund_issued");
+    assert.ok(refundNote, "the student receives a refund notification");
+    assert.match(refundNote.message, /refunded to your wallet/);
+    assert.match(refundNote.message, /Reason: Course withdrawn/);
+    assert.equal(requestOf(paid).requestStatus, "Approved", "the coordinator decision is unchanged");
+    assert.equal(requestOf(paid).settlementStatus, "Refunded");
+
+    const deferred = fixture({ wallet: 0 });
+    await choose(deferred, "Next Installment");
+    assert.equal((await call(payments.confirmDeferral, deferred.user, { params: { requestId: deferred.id }, body: { confirm: true } })).statusCode, 201);
+    const cancel = await reverse(recordsOf(deferred)[0]);
+    assert.equal(cancel.statusCode, 200, JSON.stringify(cancel.body));
+    const [cancelNote] = notificationsOf(deferred.owner, "deferred_charge_cancelled");
+    assert.ok(cancelNote, "the student receives a cancelled-charge notification");
+    assert.match(cancelNote.message, /removed from your next installment/);
+    assert.equal(requestOf(deferred).settlementStatus, "Cancelled");
+    assert.equal(notificationsOf(deferred.owner, "refund_issued").length, 0);
+});
+
 test("policy: settlement actions follow the request and record state", () => {
     const approved = { requestStatus: "Approved", settlementStatus: "Awaiting Payment Choice", settlementOption: "Pay Now" };
     assert.equal(policy.settlementActions(approved, []).canPayNow, true);

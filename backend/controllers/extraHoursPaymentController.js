@@ -636,9 +636,11 @@ async function refundOrCancelFinancialRecord(req, res) {
             }
 
             if (request) {
-                request.requestStatus = "Cancelled";
-                request.settlementStatus = "Cancelled";
-                request.statusHistory.push(history("Cancelled", req.user._id, `Record ${record.status.toLowerCase()}: ${reason}`));
+                // The Coordinator's decision stays Approved; only the settlement changes (Req 95 statuses).
+                // requestStatus has no "Cancelled" value, so setting it made every reversal fail validation.
+                const settlementStatus = record.status === "Refunded" ? "Refunded" : "Cancelled";
+                request.settlementStatus = settlementStatus;
+                request.statusHistory.push(history(settlementStatus, req.user._id, `Record ${record.status.toLowerCase()}: ${reason}`));
                 await request.save({ session });
             }
 
@@ -653,6 +655,20 @@ async function refundOrCancelFinancialRecord(req, res) {
 
             await record.save({ session });
             return record;
+        });
+
+        // Requirement 117: tell the student about the refund or the cancelled deferred charge (after it is saved).
+        const reasonText = typeof reason === "string" && reason.trim() ? ` Reason: ${reason.trim()}` : "";
+        await notifyStudents([result.student], result.status === "Refunded" ? {
+            type: TYPES.REFUND_ISSUED,
+            title: "Extra-hours payment refunded",
+            message: `Your extra-hours payment of ${egp(result.amount)} was refunded to your wallet, and the related extra hours were revoked.${reasonText}`,
+            relatedEntityType: "FinancialRecord", relatedEntityId: result._id, dedupeKey: `refund-issued:${result._id}`
+        } : {
+            type: TYPES.DEFERRED_CHARGE_CANCELLED,
+            title: "Deferred charge cancelled",
+            message: `The deferred extra-hours charge of ${egp(result.amount)} was removed from your next installment, and the related extra hours were revoked.${reasonText}`,
+            relatedEntityType: "FinancialRecord", relatedEntityId: result._id, dedupeKey: `deferred-charge-cancelled:${result._id}`
         });
 
         return res.json({ message: "Financial record successfully reversed and related extra hours revoked.", record: result });

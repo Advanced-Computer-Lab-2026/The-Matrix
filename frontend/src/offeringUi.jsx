@@ -3,7 +3,7 @@ import {
   Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, Stack, Typography,
 } from "@mui/material";
-import { ErrorBox, Notice } from "./components.jsx";
+import { ActionIconButton, ErrorBox, Notice } from "./components.jsx";
 
 export {
   Badge as OfferingStatus, ErrorBox as OfferingError, Field as OfferingField,
@@ -70,7 +70,8 @@ export function OfferingConfirm({ title, text, onConfirm, onClose }) {
       </DialogContent>
       <DialogActions>
         <Button autoFocus disabled={busy} onClick={onClose}>Cancel</Button>
-        <Button variant="contained" color="error" disabled={busy} onClick={confirm}>{busy ? "Deleting…" : "Yes, delete"}</Button>
+        <ActionIconButton icon="delete" label={busy ? "Deleting…" : "Yes, delete"}
+          variant="contained" color="error" loading={busy} onClick={confirm} />
       </DialogActions>
     </Dialog>
   );

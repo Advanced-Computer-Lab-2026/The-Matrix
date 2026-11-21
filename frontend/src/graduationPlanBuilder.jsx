@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Notice, Panel, Select, Table,
+  ActionIconButton, Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Notice, Panel, Select, Table,
   date, idOf, useResource,
 } from "./components.jsx";
 
@@ -47,8 +47,12 @@ export function GraduationPlanBuilder({ ctx }) {
           </> },
           { label: "Last saved", render: (d) => date(d.updatedAt) },
           { label: "Actions", render: (d) => <>
-            <button type="button" onClick={() => setEditor(d)}>Edit</button>{" "}
-            <button type="button" onClick={() => setRemoving(d)}>Delete</button>
+            <ActionIconButton icon="edit"
+              label={d.student?.studentId ? `Edit draft for ${d.student.studentId}` : "Edit draft"}
+              onClick={() => setEditor(d)} />{" "}
+            <ActionIconButton icon="delete"
+              label={d.student?.studentId ? `Delete draft for ${d.student.studentId}` : "Delete draft"}
+              color="error" aria-haspopup="dialog" onClick={() => setRemoving(d)} />
           </> },
         ]} />}
       {removing && <Confirm title="Delete this draft?"
@@ -240,7 +244,8 @@ function PlanEditor({ ctx, draft, onClose }) {
           </Button>
           <Button variant="contained" disabled={busy || assignedCount === 0 || missing.length > 0 || missingElectives > 0 || overLimit.length > 0}
             onClick={() => setConfirm("submit")}>Submit to coordinator</Button>
-          {planId && <Button color="error" disabled={busy} onClick={() => setConfirm("delete")}>Delete draft</Button>}
+          {planId && <ActionIconButton icon="delete" label="Delete draft" color="error" aria-haspopup="dialog"
+            disabled={busy} onClick={() => setConfirm("delete")} />}
         </div>
       </>}
 

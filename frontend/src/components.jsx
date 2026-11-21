@@ -59,6 +59,25 @@ export function BackButton({ children, buttonRef, ...props }) {
   );
 }
 
+const actionIconPaths = {
+  filter: "M3 5h18l-7 8v5l-4 2v-7z",
+  clearFilters: "M3 5h18l-8 8v3l-3 2v-5zM16 17l5 5m0-5-5 5",
+  delete: "M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5",
+  edit: "M13.5 6.5l4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20z",
+};
+
+export function ActionIconButton({ icon, label, title = label, count, ...props }) {
+  return (
+    <Button type="button" {...props} className="action-icon-button" aria-label={label} title={title}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d={actionIconPaths[icon]} />
+      </svg>
+      {count > 0 && <span aria-hidden="true">{count}</span>}
+    </Button>
+  );
+}
+
 export function DetailScreen({ title, backLabel, onBack, busy = false, children }) {
   const back = useRef(null);
   useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);

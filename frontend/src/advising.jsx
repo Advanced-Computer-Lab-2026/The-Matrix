@@ -89,8 +89,8 @@ export function MandatoryRemovalForm({ course, onSubmit, busy, error, onCancel, 
     <p>First Makeup has no subject-count limit. Second Makeup is available only if you failed exactly 1 or 2 courses across all courses taken in the relevant First Makeup attempt.</p>
     {course.secondMakeupEligibility?.eligible === false && <Notice>{course.secondMakeupEligibility.message}</Notice>}
     <p role="status">Second Makeup: {secondMakeupCount}/2 subjects pending or approved.{secondMakeupCount >= 2 ? " The limit is reached; another Second Makeup subject cannot be requested." : " You do not have to choose exactly two."}</p>
-    {!eligibilityAvailable && <Notice kind="error">Removal eligibility is unavailable. Close this form and reload the draft.</Notice>}
-    {eligibilityAvailable && !availableCases.length && <Notice>No removal reason currently applies. Check the academic records and completed hours. For a restricted pair, both courses must be mandatory with published offerings in this term, or present in the saved draft. Save any draft changes and reload.</Notice>}
+    {!eligibilityAvailable && <Notice kind="error">Removal eligibility is unavailable. Close this form and reopen the Draft tab.</Notice>}
+    {eligibilityAvailable && !availableCases.length && <Notice>No removal reason currently applies. Check the academic records and completed hours. For a restricted pair, both courses must be mandatory with published offerings in this term, or present in the saved draft. Save any draft changes, then reopen the Draft tab.</Notice>}
     {eligibilityAvailable && !restrictedPairs.length && <p>No restricted course pair applies in this term.</p>}
     <Select required label="Reason category" value={validCase ? removalCase : ""} onChange={setRemovalCase} options={availableCases} disabled={busy || !availableCases.length} />
     {restrictedPairs.length > 0 && <p>Restricted with: {restrictedPairs.map(pair => `${pair.code} (${pair.name})`).join(", ")}. You can request postponing this course instead of taking the pair together.</p>}
@@ -317,7 +317,6 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
         </div>
         <div className="draft-editor-save">
           <span className="draft-editor-save-status" role="status">{dirty ? "Unsaved changes" : data?.schedule ? "All changes saved" : "Not saved yet"}</span>
-          <Button type="button" disabled={busy || draft.loading || !term} onClick={draft.reload}>Reload</Button>
           <Button variant="contained" type="button" disabled={!data || !editable || busy || draft.loading} onClick={save}>{busy ? "Saving…" : "Save draft"}</Button>
         </div>
       </header>
@@ -388,7 +387,7 @@ export function MandatoryRemovalRequests({ ctx }) {
   }
   return <>
     <div hidden={Boolean(selected)}>
-    <Panel title="Mandatory-course removal requests" className="request-list-panel" action={<Button type="button" variant="outlined" size="small" disabled={list.loading} onClick={list.reload}>Refresh</Button>}>
+    <Panel title="Mandatory-course removal requests" className="request-list-panel">
       <div className="form-grid">
         <Field label="Search student ID, course code, advisor name or GUC email"><input value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} /></Field>
         <Select label="Advisor" empty="All advisors" value={filters.advisor} onChange={v => change("advisor", v)} options={(list.data?.advisors || []).map(a => ({ value: a._id, label: `${a.fullName} · ${a.email}` }))} />

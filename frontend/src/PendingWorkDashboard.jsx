@@ -34,7 +34,7 @@ export function PendingWorkDashboard({ ctx }) {
   const pendingRequests = data?.pendingRequests || [];
 
   return (
-    <Panel title="Coordinator Pending-Work Dashboard" action={<button type="button" onClick={() => loadDashboard()}>Refresh</button>}>
+    <Panel title="Coordinator Pending-Work Dashboard">
       <ErrorBox error={error} />
       
       <div className="settlement-summary" style={{ marginBottom: "20px" }}>

@@ -7,6 +7,7 @@ const {
     formatScheduleCourses,
     buildWeeklyTimetable
 } = require("../utils/scheduleFormatter");
+const { drawWeeklyTimetable } = require("../utils/schedulePdf");
 const { validateScheduleItems } = require("../services/scheduleValidation");
 const getStudentSchedule = async (req, res) => {
     try {
@@ -393,25 +394,7 @@ const downloadProcessedSchedule = async (req, res) => {
 
         doc.moveDown();
 
-        // Weekly timetable
-        doc.fontSize(16).text("Weekly Timetable");
-        doc.moveDown(0.5);
-
-        for (const day of weeklyTimetable) {
-            doc.fontSize(13).text(day.day, {
-                underline: true
-            });
-
-            for (const session of day.sessions) {
-                doc.fontSize(10).text(
-                    `${session.startTime} - ${session.endTime} | ` +
-                    `${session.courseCode} | ${session.type} | ` +
-                    `Group ${session.groupNumber} | Room ${session.room}`
-                );
-            }
-
-            doc.moveDown();
-        }
+        drawWeeklyTimetable(doc, weeklyTimetable);
 
         doc.end();
 

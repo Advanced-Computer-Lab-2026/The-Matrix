@@ -56,12 +56,7 @@ export function FinancialRecordsManagement({ ctx }) {
   };
 
   return (
-    <Panel title="Extra-Hours Financial Records" action={
-      <div className="inline-actions">
-        <button type="button" onClick={handleExport}>Export CSV</button>
-        <button type="button" onClick={() => fetchRecords()}>Refresh</button>
-      </div>
-    }>
+    <Panel title="Extra-Hours Financial Records" action={<button type="button" onClick={handleExport}>Export CSV</button>}>
       <div className="form-grid">
         <div className="form-group">
           <label>Search (Student ID / Request ID / Ref)</label>

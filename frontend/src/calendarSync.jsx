@@ -132,6 +132,13 @@ export function CalendarSync({ ctx, scheduleStatus }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!blockedUrl) return;
+    const reloadOnReturn = () => reload.current();
+    window.addEventListener("focus", reloadOnReturn);
+    return () => window.removeEventListener("focus", reloadOnReturn);
+  }, [blockedUrl]);
+
   if (ctx.demo) return <Notice>Sign in to connect your calendar.</Notice>;
   const data = status.data;
   const processed = scheduleStatus === "Processed";
@@ -219,7 +226,6 @@ export function CalendarSync({ ctx, scheduleStatus }) {
                 </Notice>
               )}
               <div className="form-actions">
-                <button type="button" disabled={busy} onClick={status.reload}>Refresh status</button>
                 <button type="button" className="primary" disabled={busy} onClick={connect}>
                   {busy ? "Opening Google…" : "Connect Google Calendar"}
                 </button>

@@ -1,3 +1,7 @@
+const TEACHING_DAYS = Object.freeze([
+    "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"
+]);
+
 const formatScheduleCourses = (schedule) => {
     const formattedCourses = [];
 
@@ -36,18 +40,9 @@ const formatScheduleCourses = (schedule) => {
 };
 const buildWeeklyTimetable = (formattedCourses) => {
 
-    const days = [
-        "Saturday",
-        "Sunday",
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday"
-    ];
-
     const weeklyTimetable = [];
 
-    for (const day of days) {
+    for (const day of TEACHING_DAYS) {
 
         const sessions = [];
 
@@ -86,6 +81,7 @@ const buildWeeklyTimetable = (formattedCourses) => {
     return weeklyTimetable;
 };
 module.exports = {
+    TEACHING_DAYS,
     formatScheduleCourses,
     buildWeeklyTimetable
 };

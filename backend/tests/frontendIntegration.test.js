@@ -105,6 +105,7 @@ test('unprocessed normal schedule is visible to staff but stays hidden from its 
     '../models/Schedule':{findOne:()=>({populate(){return this;},then(resolve){resolve({status:'Draft',courses:[]});}})},
     pdfkit:class {},
     '../utils/scheduleFormatter':{formatScheduleCourses:()=>[],buildWeeklyTimetable:()=>[]},
+    '../utils/schedulePdf':{drawWeeklyTimetable:()=>{}},
     '../services/scheduleValidation':{validateScheduleItems:()=>({selectedCreditHours:0})},
   });
   for(const role of ['normal_student','coordinator','administrator','advisor']) {

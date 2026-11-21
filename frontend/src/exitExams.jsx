@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useState } from "react";
 import {
-  Badge, Confirm, DetailScreen, ErrorBox, Field, Loading, Notice, Panel, Select, Table,
+  ActionIconButton, Badge, Confirm, DetailScreen, ErrorBox, Field, Loading, Notice, Panel, Select, Table,
   date, idOf, useDetailSelection, useResource,
 } from "./components.jsx";
 
@@ -175,7 +175,8 @@ function CoordinatorView({ ctx }) {
           <Select label="Status" empty="All statuses" value={status} onChange={setStatus} options={STATUSES} />
         </div>
         {(status || search) && <div className="form-actions">
-          <button type="button" onClick={() => { setStatus(""); setSearch(""); }}>Clear filters</button>
+          <ActionIconButton icon="clearFilters" label="Clear filters"
+            onClick={() => { setStatus(""); setSearch(""); }} />
         </div>}
         <ErrorBox error={list.error} retry={list.reload} />
         {list.loading ? <Loading /> : <Table label="Exit-exam requests" rows={list.data?.requests || []}

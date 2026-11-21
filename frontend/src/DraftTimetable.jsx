@@ -12,7 +12,7 @@ const minutes = time => {
 const placed = slot => days.includes(slot.day) && minutes(slot.startTime) != null && minutes(slot.endTime) > minutes(slot.startTime);
 
 function FittedTimetable({ visible, renderGroup }) {
-  return <div className="draft-week-scroll" role="region" aria-label="Teaching group weekly timetable">
+  return <div className="draft-week-scroll" role="region" aria-label="Teaching group weekly timetable" tabIndex={0}>
     <ScheduleGrid caption="Available teaching groups by day and session time" renderCell={(day, period) => {
           const meetings = new Map();
           visible.filter(entry => entry.slot.day === day && teachingPeriodFor(entry.slot.startTime) === period)

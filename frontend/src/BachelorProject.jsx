@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Badge, ErrorBox, Loading, Notice, Panel, Select, Table, useResource } from "./components.jsx";
+import { ActionIconButton, Badge, ErrorBox, Loading, Notice, Panel, Select, Table, useResource } from "./components.jsx";
 
 export function BachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHours }) {
   if (ctx.demo) return <Notice>Sign in to manage bachelor projects.</Notice>;
@@ -50,7 +50,8 @@ function LiveBachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHour
           } catch(error) {setError(error);} finally {setBusy(false);}
         }}>{busy ? "Adding…" : "Add bachelor project"}</button>
         {data.bachelorProject && <div className="form-actions">
-          <button disabled={busy} onClick={() => onOpenDraft?.(selectedTermId)}>Edit companion courses</button>
+          <ActionIconButton icon="edit" label="Edit companion courses" disabled={busy}
+            onClick={() => onOpenDraft?.(selectedTermId)} />
           <button disabled={busy} onClick={() => onOpenExtraHours?.(selectedTermId)}>Extra-hours requests</button>
         </div>}
       </>}

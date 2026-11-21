@@ -6,6 +6,7 @@ import {
   OfferingTable,
 } from "./offeringUi.jsx";
 import {
+  ActionIconButton,
   Badge,
   Confirm,
   Empty,
@@ -198,21 +199,13 @@ export function Courses({ ctx }) {
                 label: "Actions",
                 render: (c) => (
                   <div className="inline-actions">
-                    <Button size="small" variant="outlined"
-                      onClick={() =>
-                        setEditing({
-                          ...c,
-                          prerequisites: (c.prerequisites || []).map(idOf),
-                        })
-                      }
-                    >
-                      Edit
-                    </Button>
-                    <Button size="small" variant="outlined" color="error" aria-haspopup="dialog"
-                      onClick={() => setRemove(c)}
-                    >
-                      Delete
-                    </Button>
+                    <ActionIconButton icon="edit" label={`Edit course ${c.code}`} size="small" aria-haspopup="dialog"
+                      onClick={() => setEditing({
+                        ...c,
+                        prerequisites: (c.prerequisites || []).map(idOf),
+                      })} />
+                    <ActionIconButton icon="delete" label={`Delete course ${c.code}`}
+                      size="small" color="error" aria-haspopup="dialog" onClick={() => setRemove(c)} />
                   </div>
                 ),
               },
@@ -650,7 +643,8 @@ export function Offerings({ ctx }) {
                 label: "Actions",
                 render: (o) => (
                   <div className="offering-row-actions">
-                    <Button size="small" variant="outlined" onClick={() => setEditing(o)}>Edit</Button>
+                    <ActionIconButton icon="edit" label={o.course?.code ? `Edit offering ${o.course.code}` : "Edit offering"}
+                      size="small" onClick={() => setEditing(o)} />
                     <Button
                       size="small"
                       variant={o.isPublished ? "outlined" : "contained"}
@@ -679,16 +673,9 @@ export function Offerings({ ctx }) {
                     >
                       {pending === o._id ? "Updating…" : o.isPublished ? "Unpublish" : "Publish"}
                     </Button>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      color="error"
-                      aria-label={`Delete offering ${o.course?.code}`}
-                      aria-haspopup="dialog"
-                      onClick={() => setRemove({ offering: o })}
-                    >
-                      Delete
-                    </Button>
+                    <ActionIconButton icon="delete" label={o.course?.code ? `Delete offering ${o.course.code}` : "Delete offering"}
+                      size="small" color="error" aria-haspopup="dialog"
+                      onClick={() => setRemove({ offering: o })} />
                   </div>
                 ),
               },
@@ -752,10 +739,11 @@ export function Offerings({ ctx }) {
               .join(", ") || "None assigned"}
           </p>
           <div className="inline-actions">
-            <Button color="error" onClick={() => {
-              setRemove({ offering: detail });
-              setDetail(null);
-            }}>Delete offering</Button>
+            <ActionIconButton icon="delete" label="Delete offering" color="error" aria-haspopup="dialog"
+              onClick={() => {
+                setRemove({ offering: detail });
+                setDetail(null);
+              }} />
           </div>
           <h3>Lecture, tutorial and lab slots</h3>
           <p>Delete an individual slot below, or delete the whole offering above. Assigned students must be moved or removed first.</p>
@@ -770,26 +758,23 @@ export function Offerings({ ctx }) {
                 label: "Actions",
                 render: (s) => (
                   <div className="inline-actions">
-                    <Button
+                    <ActionIconButton icon="edit" label={`Edit ${s.type} group ${s.groupNumber}`} aria-haspopup="dialog"
                       onClick={() => {
                         setSlotEdit({ offering: detail, slot: s });
                         setDetail(null);
-                      }}
-                    >
-                      Edit
-                    </Button>
-                    <Button
+                      }} />
+                    <ActionIconButton
+                      icon="delete"
                       color="error"
                       disabled={detailResource.loading || s.assignedStudentCount > 0}
-                      title={s.assignedStudentCount > 0 ? "Move or remove assigned students before deleting this slot." : `Delete this ${s.type} slot`}
-                      aria-label={`Delete ${s.type} group ${s.groupNumber}`}
+                      title={s.assignedStudentCount > 0 ? "Move or remove assigned students before deleting this slot." : undefined}
+                      label={`Delete ${s.type} group ${s.groupNumber}`}
+                      aria-haspopup="dialog"
                       onClick={() => {
                         setRemove({ offering: detail, slot: s });
                         setDetail(null);
                       }}
-                    >
-                      Delete {s.type}
-                    </Button>
+                    />
                   </div>
                 ),
               },
@@ -1012,7 +997,8 @@ function OfferingEditor({ record, courses, terms, onClose, onSave, onEditSlot, o
             rows={record.slots || []}
             columns={[
               { label: "Slot", render: s => `${pretty(s.type)} · Group ${s.groupNumber}` },
-              { label: "Actions", render: s => <Button type="button" onClick={() => onEditSlot(s)} aria-label={`Edit ${s.type} group ${s.groupNumber}`}>Edit slot</Button> },
+              { label: "Actions", render: s => <ActionIconButton icon="edit" label={`Edit ${s.type} group ${s.groupNumber}`}
+                aria-haspopup="dialog" onClick={() => onEditSlot(s)} /> },
               { label: "Day / time", render: s => <>{s.day}<small>{s.startTime}–{s.endTime}</small></> },
               { label: "Room", key: "room" },
               { label: "Maximum capacity", key: "maximumCapacity" },
@@ -1119,7 +1105,8 @@ export function Terms({ ctx }) {
               {
                 label: "Actions",
                 render: (t) => (
-                  <button onClick={() => setEditing(t)}>Edit</button>
+                  <ActionIconButton icon="edit" label={`Edit academic term ${t.season} ${t.academicYear}`}
+                    aria-haspopup="dialog" onClick={() => setEditing(t)} />
                 ),
               },
             ]}
@@ -1286,7 +1273,8 @@ export function Templates({ ctx }) {
             {
               label: "Actions",
               render: (t) => (
-                <button onClick={() => setEditing(t)}>Edit</button>
+                <ActionIconButton icon="edit" label={`Edit schedule group ${t.studyGroup}`}
+                  aria-haspopup="dialog" onClick={() => setEditing(t)} />
               ),
             },
           ]}

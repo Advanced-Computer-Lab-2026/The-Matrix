@@ -15,7 +15,12 @@ body { font-family: var(--font-body); }
 h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .portal-app, .portal-app .workspace { background: var(--paper); }
 .portal-app .page-heading { margin-bottom: 32px; }
-.portal-app .page-heading h1 { font-size: clamp(1.75rem, 2.5vw, 2.25rem); }
+.portal-app .page-heading h1 {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+}
 .portal-app .page-heading p { font-size: 1rem; line-height: 1.65; }
 
 /* A section is no longer a card. Nested sections keep their own heading, not another box. */
@@ -118,7 +123,6 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .portal-app .page-heading h1::after {
   content: "";
   display: block;
-  width: 52px;
   height: 3px;
   margin-top: 14px;
   background: linear-gradient(90deg, var(--teal) 0 65%, var(--gold) 65%);

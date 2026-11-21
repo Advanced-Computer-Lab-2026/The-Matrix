@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useState } from "react";
 import { saveBlob } from "./api.js";
-import { Badge, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table, date, pretty, useResource } from "./components.jsx";
+import { ActionIconButton, Badge, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table, date, pretty, useResource } from "./components.jsx";
 
 const root = "/schedule-activities";
 const emptyFilters = { search: "", action: "", from: "", to: "" };
@@ -47,7 +47,8 @@ export function ScheduleActivityHistory({ ctx, student }) {
         <Field label="Through (UTC)"><input type="date" value={filters.to} min={filters.from || undefined} onChange={e => change("to", e.target.value)} /></Field>
       </div>
       {filtered && <div className="form-actions">
-        <button type="button" onClick={() => { setFilters(emptyFilters); setPage(1); setExportError(null); }}>Clear filters</button>
+        <ActionIconButton icon="clearFilters" label="Clear filters"
+          onClick={() => { setFilters(emptyFilters); setPage(1); setExportError(null); }} />
       </div>}
       <ErrorBox error={list.error || exportError} retry={list.error ? list.reload : undefined} />
       {list.loading ? <Loading /> : <Table paginate={false} label="Schedule activity history" rows={list.data?.activities || []}

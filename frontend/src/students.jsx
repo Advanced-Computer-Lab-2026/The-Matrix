@@ -1,6 +1,7 @@
 import { Button, Chip, Drawer, Stack, Typography } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
+  ActionIconButton,
   BackButton,
   DetailScreen,
   useDetailSelection,
@@ -88,7 +89,7 @@ export function Students({
     setSearch("");
     setFilters({});
   };
-  const refresh = () => {
+  const retryDirectory = () => {
     resource.reload();
     pendingResource.reload();
   };
@@ -147,7 +148,7 @@ export function Students({
       />
       <ErrorBox
         error={resource.error || pendingResource.error}
-        retry={refresh}
+        retry={retryDirectory}
       />
       <div className="search-panel">
         <Field label="Search students">
@@ -172,9 +173,9 @@ export function Students({
           empty="All statuses"
           options={workflow}
         />
-        <Button variant="outlined" aria-expanded={advanced} onClick={() => setAdvanced(true)}>
-          More filters{extraCount ? " (" + extraCount + ")" : ""}
-        </Button>
+        <ActionIconButton icon="filter" count={extraCount} aria-haspopup="dialog" aria-expanded={advanced}
+          label={extraCount ? "More filters (" + extraCount + " active)" : "More filters"}
+          onClick={() => setAdvanced(true)} />
       </div>
       {(applied.length > 0 || search.trim()) && (
         <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1} sx={{ mb: 2, alignItems: "center" }}
@@ -186,7 +187,7 @@ export function Students({
               : key === "pendingRequestType" && value === "mandatory_removal" ? "Mandatory removal" : pretty(value))}
               onDelete={() => update(key, "")} />
           ))}
-          <Button size="small" onClick={clearFilters}>Clear all</Button>
+          <ActionIconButton icon="clearFilters" label="Clear all filters" size="small" onClick={clearFilters} />
         </Stack>
       )}
       <Drawer anchor="right" open={advanced} onClose={() => setAdvanced(false)}
@@ -278,7 +279,7 @@ export function Students({
             />
           )}
           <Stack direction="row" justifyContent="space-between">
-            <Button onClick={clearFilters}>Clear all filters</Button>
+            <ActionIconButton icon="clearFilters" label="Clear all filters" onClick={clearFilters} />
             <Button variant="contained" onClick={() => setAdvanced(false)}>Done</Button>
           </Stack>
         </Stack>
@@ -286,8 +287,7 @@ export function Students({
       {resource.loading || pendingResource.loading ? (
         <Loading />
       ) : resource.error || pendingResource.error ? null : (
-        <Panel title={"Student directory · " + shown.length + (shown.length === 1 ? " student" : " students")}
-          action={<Button variant="outlined" onClick={refresh}>Refresh</Button>}>
+        <Panel title={"Student directory · " + shown.length + (shown.length === 1 ? " student" : " students")}>
           <Table
             rows={shown}
             columns={[
@@ -634,7 +634,7 @@ export function Calendar({ courses = [], overview = false }) {
     .filter(slot => DAYS.includes(slot.day))
     .map(slot => ({ ...slot, courseCode: course.courseCode, courseName: course.courseName, index })));
   return <div className={overview ? "calendar-scroll calendar-overview" : "calendar-scroll"}
-    role="region" aria-label="Weekly classes">
+    role="region" aria-label="Weekly classes" tabIndex={0}>
     <ScheduleGrid caption="Weekly classes" occupiedDays={new Set(slots.map(slot => slot.day))}
       renderCell={(day, period) => slots.filter(slot => slot.day === day && teachingPeriodFor(slot.startTime) === period)
         .map((slot, index) => <div key={slot._id || slot.courseCode + ":" + index}
@@ -752,12 +752,7 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
   return (
     <Modal title="Schedule validation" className="schedule-validation-dialog" onClose={onClose} busy={saving}>
     <div id="schedule-validation" className="validation-content">
-      <div className="validation-toolbar">
-        <p>Review all required checks before sharing or processing this schedule.</p>
-      <button type="button" className="validation-refresh" onClick={resource.reload} disabled={resource.loading || saving}>
-        {resource.loading ? "Checking…" : "Refresh validation"}
-      </button>
-      </div>
+      <p className="validation-intro">Review all required checks before sharing or processing this schedule.</p>
       <ErrorBox error={resource.error || transitionError} retry={resource.reload} />
       {resource.loading ? <Loading /> : resource.data && <>
         <div className={`validation-result ${resource.data.valid ? "is-valid" : "has-issues"}`} role="status">

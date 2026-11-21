@@ -35,7 +35,7 @@ test("Draft timetable group selection and safeguards", async t => {
     await t.test("renders accessible weekly choices and blocks full or unsettled groups", () => {
       const html = render();
       assert.match(html, /Teaching group weekly timetable/);
-      assert.match(html, /scope="col">Saturday/);
+      assert.match(html, /scope="row">Saturday/);
       assert.match(html, /disabled=""[^>]*aria-label="CHEMP102, Lecture, Group 1/);
       assert.match(html, /Group full/);
       assert.match(html, /Mandatory/);
@@ -69,17 +69,33 @@ test("Draft timetable group selection and safeguards", async t => {
       assert.doesNotMatch(html, /<input(?=[^>]*disabled)(?=[^>]*aria-label="Remove CHOSEN)[^>]*>/);
       assert.doesNotMatch(renderList([]), /<input(?=[^>]*disabled)(?=[^>]*aria-label="Add EXCEEDS)[^>]*>/);
     });
-    await t.test("calendars share centered five-slot markup without Friday or break rows", () => {
-      const timetable = render();
-      const calendar = renderToStaticMarkup(React.createElement(Calendar, { courses: [{ courseCode: "CHEMP102", slots: [slot("s", { endTime: "09:30" })] }] }));
+    await t.test("puts the six teaching days in rows and the five slots in columns", () => {
+      const saturday = slot("s", { endTime: "09:30" });
+      const thursday = slot("th", { day: "Thursday", startTime: "15:45", endTime: "17:15", room: "H5" });
+      const timetable = render({ offerings: [{ ...offering, slots: [saturday, thursday] }] });
+      const calendar = renderToStaticMarkup(React.createElement(Calendar, {
+        courses: [{ courseCode: "CHEMP102", slots: [saturday, thursday] }],
+      }));
       for (const html of [timetable, calendar]) {
         assert.match(html, /class="schedule-grid"/);
-        assert.equal((html.match(/scope="row"/g) || []).length, 5);
-        for (const [start, end] of [['08:15','09:45'], ['10:00','11:30'], ['11:45','13:15'], ['13:45','15:15'], ['15:45','17:15']]) {
-          assert.ok(html.includes(`<span>${start}</span><span>${end}</span>`), `Fixed row ${start}–${end}`);
-        }
-        assert.doesNotMatch(html, /Friday|draft-week-break|calendar-break|Weekly teaching groups|Click a group to select it|Outlined groups are available|All courses/);
+        assert.deepEqual([...html.matchAll(/scope="row">([A-Za-z]+)/g)].map(match => match[1]),
+          ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"]);
+        const columnHeaders = [...html.matchAll(/<th scope="col">(.+?)<\/th>/g)].map(match => match[1]);
+        assert.deepEqual(columnHeaders, [
+          "Day",
+          "<strong>Slot 1</strong><span>08:15–09:45</span>",
+          "<strong>Slot 2</strong><span>10:00–11:30</span>",
+          "<strong>Slot 3</strong><span>11:45–13:15</span>",
+          "<strong>Slot 4</strong><span>13:45–15:15</span>",
+          "<strong>Slot 5</strong><span>15:45–17:15</span>",
+        ]);
+        const rows = [...html.matchAll(/<tr>(<th scope="row">.+?)<\/tr>/gs)];
+        const slotsIn = row => [...row[1].matchAll(/<td>(.+?)<\/td>/gs)].map(match => match[1]);
+        assert.match(slotsIn(rows[0])[0], /CHEMP102/);
+        assert.match(slotsIn(rows[5])[4], /H5/);
+        assert.doesNotMatch(html, /Friday|draft-week-break|calendar-break/);
       }
+      assert.match(calendar, /scope="row">Sunday<small>Day off<\/small>/);
     });
     await t.test("mandatory course checkboxes support deselecting and reselecting while removal approval remains accessible", () => {
       const mandatory = { ...offering, eligibilityIssues: [], mandatory: true };

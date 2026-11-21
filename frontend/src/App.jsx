@@ -1,4 +1,4 @@
-import { Button, ListItemButton, Snackbar } from "@mui/material";
+import { Button, ListItemButton, Menu, MenuItem, Snackbar } from "@mui/material";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNotificationSound } from "./useNotificationSound.js";
 import { NotificationBell } from "./NotificationBell.jsx";
@@ -333,12 +333,11 @@ const portalGroups = [
   ["academics", "Academics", ["history", "graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams", "terms", "courses", "offerings"]],
   ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals"]],
   ["people", "Users", ["students", "advisors"]],
-  ["account", "Account", ["profile", "wallet", "payments", "notifications"]],
+  ["payments", "Payments", ["payments"]],
 ];
 
 function portalMenus(currentNav) {
-  const menus = currentNav.filter(([key]) => key === "home")
-    .map(([key, label]) => ({ key, label, pages: [key] }));
+  const menus = [];
   for (const [key, label, pages] of portalGroups) {
     const links = currentNav.filter(([page]) => pages.includes(page));
     if (!links.length) continue;
@@ -467,7 +466,6 @@ function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
                   }
                 }}>
                 <ListItemButton component="button" type="button"
-                  className={key === "account" ? "portal-utility" : undefined}
                   selected={active}
                   aria-current={active ? "page" : undefined}
                   aria-expanded={sections ? expanded : undefined}
@@ -498,6 +496,67 @@ function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
             );
           })}
         </nav>
+  );
+}
+
+function PortalAccountMenu({ user, page, go, logout }) {
+  const [anchor, setAnchor] = useState(null);
+  const open = Boolean(anchor);
+  const close = () => setAnchor(null);
+  const choose = destination => {
+    close();
+    go(destination);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        id="portal-account-trigger"
+        className="account account-menu-trigger"
+        aria-label={user.fullName + " account menu"}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? "portal-account-menu" : undefined}
+        onClick={event => setAnchor(event.currentTarget)}
+      >
+        <span className="avatar" aria-hidden="true">
+          {user.fullName?.split(" ").slice(0, 2).map(word => word[0]).join("")}
+        </span>
+        <span className="account-details">
+          <b>{user.fullName}</b>
+          <small>{pretty(user.role)}</small>
+        </span>
+        <span className="portal-nav-chevron" aria-hidden="true" />
+      </button>
+      <Menu
+        anchorEl={anchor}
+        open={open}
+        onClose={close}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{
+          paper: { className: "portal-account-menu" },
+          list: { id: "portal-account-menu", "aria-labelledby": "portal-account-trigger" },
+        }}
+      >
+        <MenuItem aria-current={page === "profile" ? "page" : undefined} onClick={() => choose("profile")}>
+          My Account
+        </MenuItem>
+        {user.role === "advising_student" && (
+          <MenuItem aria-current={page === "wallet" ? "page" : undefined} onClick={() => choose("wallet")}>
+            Wallet
+          </MenuItem>
+        )}
+        <MenuItem className="account-menu-logout" onClick={() => { close(); logout(); }}>
+          Log out
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 8l4 4-4 4m-6-4h13" />
+          </svg>
+        </MenuItem>
+      </Menu>
+    </>
   );
 }
 
@@ -579,6 +638,17 @@ export default function App() {
     setToken(s.token);
     setSession(s);
     setPage("home");
+  };
+  const logout = async () => {
+    try {
+      await api("/auth/logout", { method: "POST" });
+      setSession(null);
+      setDemo(null);
+      setToken("");
+      setSelected(null);
+    } catch (e) {
+      setToast(e.message);
+    }
   };
   const preview = () => {
     const d = createDemo();
@@ -728,50 +798,23 @@ export default function App() {
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="workspace">
         <header className="topbar portal-header">
-          <div className="portal-wordmark">
+          <button
+            type="button"
+            className="portal-wordmark"
+            onClick={() => go("home")}
+            aria-label="German University in Cairo (GUC) overview"
+            aria-current={page === "home" && !selected ? "page" : undefined}
+          >
             <b><span className="portal-university-name">German University in Cairo</span><abbr className="portal-university-short" title="German University in Cairo">GUC</abbr></b>
-          </div>
+          </button>
           <PortalNavigation currentNav={currentNav} page={page}
             activeSection={page === "schedule" ? (scheduleView === "courses" ? "registered-courses" : "weekly-timetable") : page === "history" ? historyView : undefined}
             selected={selected} go={go} />
           <div className="topbar-right">
             {demo && <Badge>Sample preview</Badge>}
-            <button type="button" className="account account-profile" onClick={() => go("profile")}
-              aria-label={"Open profile for " + user.fullName}>
-              <span className="avatar" aria-hidden="true">
-                {user.fullName
-                  ?.split(" ")
-                  .slice(0, 2)
-                  .map((w) => w[0])
-                  .join("")}
-              </span>
-              <span className="account-details">
-                <b>{user.fullName}</b>
-                <small>{pretty(role)}</small>
-              </span>
-            </button>
             <NotificationBell userId={user.id || user._id} notifications={notifications} alerts={notificationSound}
               active={page === "notifications" && !selected} onOpen={() => go("notifications")} />
-            <button
-              type="button" className="account-logout" aria-label="Log out" title="Log out"
-              onClick={async () => {
-                try {
-                  await api("/auth/logout", { method: "POST" });
-                  setSession(null);
-                  setDemo(null);
-                  setToken("");
-                  setSelected(null);
-                } catch (e) {
-                  setToast(e.message);
-                }
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 8l4 4-4 4m-6-4h13" />
-              </svg>
-              <span>Log out</span>
-            </button>
+            <PortalAccountMenu user={user} page={selected ? null : page} go={go} logout={logout} />
           </div>
         </header>
         {demo && (

@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
-  Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table,
+  ActionIconButton, Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table,
   date, useDetailSelection, useResource,
 } from "./components.jsx";
 
@@ -175,7 +175,6 @@ export function GraduationPlans({ ctx }) {
       <Panel className="request-list-panel graduation-plans-list">
         <div className="request-list-toolbar">
           <span>{list.loading ? "Loading plans…" : list.error ? "Submitted plans" : `${total} submitted ${total === 1 ? "plan" : "plans"}`}</span>
-          <Button type="button" variant="outlined" size="small" disabled={list.loading} onClick={list.reload}>Refresh</Button>
         </div>
         {ctx.demo && <Notice>Sign in to view graduation plans.</Notice>}
         <div className="request-list-filters">
@@ -183,8 +182,9 @@ export function GraduationPlans({ ctx }) {
             <input type="search" placeholder="Student ID, advisor or GUC email" value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} />
           </Field>
           <Select label="Status" empty="All statuses" value={filters.status} onChange={v => change("status", v)} options={statusOptions} />
-          <Button type="button" variant="outlined" aria-expanded={advancedFilters} aria-controls="graduation-plan-filters"
-            onClick={() => setAdvancedFilters(value => !value)}>{advancedFilters ? "Fewer filters" : "More filters"}</Button>
+          <ActionIconButton icon="filter" label={advancedFilters ? "Fewer filters" : "More filters"}
+            aria-expanded={advancedFilters} aria-controls={advancedFilters ? "graduation-plan-filters" : undefined}
+            onClick={() => setAdvancedFilters(value => !value)} />
         </div>
         {advancedFilters && <div className="form-grid request-advanced-filters" id="graduation-plan-filters">
           {coordinator && <Select label="Advisor" empty="All advisors" value={filters.advisor} onChange={v => change("advisor", v)}
@@ -193,7 +193,8 @@ export function GraduationPlans({ ctx }) {
           <Field label="Submitted through (UTC)"><input type="date" value={filters.to} min={filters.from || undefined} onChange={e => change("to", e.target.value)} /></Field>
         </div>}
         {Object.values(filters).some(Boolean) && <div className="request-clear-filters">
-          <button type="button" onClick={() => { setFilters({ search: "", status: "", advisor: "", from: "", to: "" }); setPage(1); }}>Clear filters</button>
+          <ActionIconButton icon="clearFilters" label="Clear filters"
+            onClick={() => { setFilters({ search: "", status: "", advisor: "", from: "", to: "" }); setPage(1); }} />
         </div>}
         <ErrorBox error={list.error} retry={list.reload} />
         {list.loading ? <Loading /> : !list.error && (list.data?.plans?.length ? <Table paginate={false} label="Graduation plans" rows={list.data.plans}

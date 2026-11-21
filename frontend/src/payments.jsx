@@ -431,7 +431,7 @@ export function PaymentHistory({ ctx }) {
   return (
     <>
       <div hidden={Boolean(selected)}>
-        <Panel title="Payment and deferred-charge history" action={<button type="button" disabled={resource.loading} onClick={resource.reload}>Refresh</button>}>
+        <Panel title="Payment and deferred-charge history">
           {ctx.demo && <Notice>Sign in to see your payment history.</Notice>}
           <div className="form-grid">
             <Select label="Settlement option" empty="All options" value={option} onChange={setOption}
@@ -473,7 +473,7 @@ export function PaymentHistory({ ctx }) {
                 <Notice>No receipt exists because this payment was not completed. No amount was charged. You can retry it from the extra-hours request.</Notice>
               </Panel>
             )
-          ) : <Empty title="Record not found">Return to the history and refresh.</Empty>}
+          ) : <Empty title="Record not found">Return to payment history.</Empty>}
         </DetailScreen>
       )}
     </>

@@ -90,7 +90,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", showListTit
     <div hidden={Boolean(selected)}>
     {student && ctx.role === "advisor" && <ExtraHoursForm key={student._id} ctx={ctx} student={student} initialTerm={initialTerm} onCreated={request => { list.reload(); setSelected(request._id); }} />}
     {student && ctx.role === "coordinator" && <Notice>The student's assigned advisor submits extra-hours requests.</Notice>}
-    <Panel title={showListTitle ? "Extra-hours requests" : undefined} className="request-list-panel" action={<button type="button" className="list-refresh" disabled={list.loading} onClick={list.reload}>Refresh</button>}>
+    <Panel title={showListTitle ? "Extra-hours requests" : undefined} className="request-list-panel">
       {ctx.demo && <Notice>Sign in to use extra-hours requests.</Notice>}
       {!student && ctx.role === "advisor" && <Notice>To submit a request, open a student's profile and select Extra-hours.</Notice>}
       <div className="form-grid">

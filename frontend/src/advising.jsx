@@ -326,7 +326,13 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
             <div><span>Credit hours</span><Badge>{data.schedule?.status || "Draft"}</Badge></div>
             <strong>{budget.selectedHours ?? "?"}<small> / {budget.allowedHours ?? "?"} hours</small></strong>
             <progress aria-label="Selected credit hours" value={budget.selectedHours ?? 0} max={Math.max(1, budget.allowedHours ?? 0)} />
-            <span>{budget.remainingHours ?? "?"} hours available{budget.approvedExtraHours > 0 ? " · includes " + budget.approvedExtraHours + " approved extra hours" : ""}</span>
+            {/* Requirement 73: selected, allowed, extra and remaining credit hours. */}
+            <dl className="draft-sidebar-budget-breakdown">
+              {[["Selected", budget.selectedHours], ["Allowed", budget.allowedHours], ["Extra", budget.extraHours], ["Remaining", budget.remainingHours]]
+                .map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "?"} h</dd></div>)}
+            </dl>
+            {budget.approvedExtraHours > 0 && <span>Allowed hours include {budget.approvedExtraHours} approved and settled extra hours.</span>}
+            {budget.uncoveredHours > 0 && <span className="draft-sidebar-budget-warning">{budget.uncoveredHours} extra hours are not yet covered by an approved and settled extra-hours request.</span>}
             {budget.issue && <p>{budget.issue}</p>}
           </div>}
           {draft.loading && <Loading />}

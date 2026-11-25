@@ -2790,7 +2790,7 @@ footer span {
   display: grid;
   grid-template-columns: 92px repeat(5, minmax(0, 1fr));
   grid-template-rows: 50px;
-  grid-auto-rows: minmax(64px, 1fr);
+  grid-auto-rows: minmax(min-content, 1fr);
   width: 100%;
   height: 100%;
   min-width: 620px;
@@ -2808,7 +2808,8 @@ footer span {
 .schedule-grid thead th { background: #eef1f5; }
 .schedule-grid thead th span,
 .schedule-grid tbody th small { font-weight: 400; font-size: .7rem; color: var(--muted); }
-.schedule-grid-cell { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; height: 100%; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.schedule-grid tbody td { display: flex; min-height: auto; }
+.schedule-grid-cell { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 5px; width: 100%; min-width: 0; overflow: visible; }
 .schedule-event { display: flex; flex: 1 0 auto; width: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; border-left: 3px solid var(--course-accent, #49648c); border-radius: 6px; background: var(--course-tint, #e8edf5); color: #26343e; overflow-wrap: anywhere; text-align: center; line-height: 1.35; }
 .schedule-event strong { font-size: clamp(.7rem, 1vw, 1rem); }
 .schedule-event span, .schedule-event small { display: block; margin: 0; font-size: clamp(.6rem, .85vw, .85rem); }

@@ -86,7 +86,7 @@ export function FinancialRecordsManagement({ ctx }) {
         loading={loading} noun="financial records" />}
 
       {selectedRecordId && (
-        <Modal title="Financial Record Details" wide onClose={() => setSelectedRecordId(null)}>
+        <Modal title="Financial Record Details" onClose={() => setSelectedRecordId(null)}>
           <FinancialRecordDetails ctx={ctx} recordId={selectedRecordId} onUpdated={() => { setSelectedRecordId(null); fetchRecords(); }} />
         </Modal>
       )}

@@ -37,7 +37,6 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .panel .panel { margin-bottom: 0; }
 .panel-heading { flex-wrap: wrap; gap: 12px 24px; }
 .panel-heading h2 { font-size: 1.125rem; line-height: 1.5; }
-.portal-app .profile-main .profile-details-panel { padding: 24px 0; border-radius: 0; }
 .offering-editor-section { border-top: 1px solid var(--border); }
 .portal-app .table-wrap { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .portal-app .table-wrap .MuiTableCell-head { background: var(--surface-subtle); color: var(--muted); }
@@ -47,7 +46,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .portal-app .table-wrap .MuiTableBody-root tr:last-child > * { border-bottom: 1px solid var(--border); }
 
 /* Summary figures share a strip instead of an array of small cards. */
-.portal-app :is(.metrics, .profile-metrics, .settlement-summary, .draft-credit-grid) {
+.portal-app :is(.metrics, .settlement-summary, .draft-credit-grid) {
   border: 0;
   border-block: 1px solid var(--border);
   border-radius: 0;
@@ -56,15 +55,15 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   gap: 0;
   padding: 20px 0;
 }
-.portal-app :is(.profile-metrics, .draft-credit-grid) > div {
+.portal-app .draft-credit-grid > div {
   padding: 0 20px;
   background: transparent;
   border: 0;
   border-right: 1px solid var(--border);
   border-radius: 0;
 }
-.portal-app :is(.profile-metrics, .draft-credit-grid) > div:first-child { padding-left: 0; }
-.portal-app :is(.profile-metrics, .draft-credit-grid) > div:last-child { border-right: 0; }
+.portal-app .draft-credit-grid > div:first-child { padding-left: 0; }
+.portal-app .draft-credit-grid > div:last-child { border-right: 0; }
 .portal-app .metric { padding-block: 0; }
 .portal-app .metric:first-child { padding-left: 0; }
 .portal-app .settlement-summary > div { padding: 0 20px; border-right: 1px solid var(--border); }
@@ -98,11 +97,9 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 }
 
 /* The campus image is the single decorative treatment used across roles. */
-.portal-app .academic-profile-header,
-.portal-app .profile-hero-image {
+.portal-app .academic-profile-header {
   background: var(--campus-gradient), var(--campus-image) center / cover;
 }
-.portal-app .profile-hero { border-radius: 8px; }
 .portal-app .academic-summary { border-radius: 8px; }
 .portal-app .summary-status { background: var(--surface-subtle); }
 .portal-app .payment-document-head { background: var(--accent); border-radius: 6px; }
@@ -133,11 +130,11 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   border-bottom: 2px solid #c6dbd9;
 }
 .portal-app .table-wrap .MuiTableBody-root tr:hover { background: #f0f7f5; }
-.portal-app :is(.metrics, .profile-metrics, .settlement-summary, .draft-credit-grid) {
+.portal-app :is(.metrics, .settlement-summary, .draft-credit-grid) {
   background: linear-gradient(100deg, #e7f3ef80, #eef3f650 65%, transparent);
   border-top-color: #c6dbd9;
 }
-.portal-app :is(.metric > strong, .profile-metrics strong, .wallet-balance strong) { color: var(--teal); }
+.portal-app :is(.metric > strong, .wallet-balance strong) { color: var(--teal); }
 .portal-app :is(.semester-banner, .profile-hero) { border-bottom: 3px solid var(--gold); }
 .portal-app .summary-status { background: var(--gold-soft); }
 .portal-app .term-tag { border-left-color: var(--gold); }
@@ -159,7 +156,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   .portal-app .page-heading { gap: 16px; margin-bottom: 24px; }
   .panel { padding-block: 20px; }
   .portal-app .table-wrap .MuiTableCell-body { font-size: .875rem; }
-  .portal-app :is(.profile-metrics, .draft-credit-grid) > div { padding-inline: 12px; }
+  .portal-app .draft-credit-grid > div { padding-inline: 12px; }
   .portal-app .settlement-summary { gap: 20px 0; }
   .portal-app .settlement-summary > div { padding-inline: 12px; }
   .portal-app .settlement-summary > div:nth-child(odd) { padding-left: 0; }
@@ -194,7 +191,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   max-width: min(460px, calc(100vw - 32px));
   padding: 14px 20px;
   border: 1px solid #496782;
-  border-radius: 8px;
+  border-radius: var(--popup-radius);
   background: var(--accent);
   color: #fff;
   font-size: .875rem;
@@ -209,7 +206,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   padding: 16px 18px;
   border: 1px solid var(--border);
   border-top: 3px solid var(--teal);
-  border-radius: 8px;
+  border-radius: var(--popup-radius);
   background: var(--paper);
   color: var(--accent);
   box-shadow: 0 8px 28px #15264120;

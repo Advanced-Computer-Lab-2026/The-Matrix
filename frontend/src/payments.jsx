@@ -160,13 +160,8 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
   ];
 
   return (
-    <Panel title={actions.canChoose || pending ? "Payment options" : "Payment details"} id="settlement">
-      <div className="settlement-summary">
-        <div><small>Amount</small><b>{egp(request.totalCost)}</b></div>
-        <div><small>Extra hours</small><b>{request.requestedHours}</b></div>
-        <div><small>Payment status</small><b><Badge>{request.settlementStatus}</Badge></b></div>
-        <div><small>Wallet balance</small><b>{egp(data.walletBalance)}</b></div>
-      </div>
+    <Panel title={actions.canChoose || pending ? "Payment options" : "Payment details"} id="settlement" className="extra-hours-settlement"
+      action={<span className="settlement-wallet">Wallet balance <strong>{egp(data.walletBalance)}</strong></span>}>
       <ErrorBox error={error} />
       {blockedUrl && (
         <Notice kind="warning">
@@ -177,7 +172,7 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
 
       {settledRecord && (
         <Notice kind="success" action={settledRecord.documentType && (
-          <button type="button" onClick={() => setDocumentId(settledRecord._id)}>
+          <button type="button" className="primary" onClick={() => setDocumentId(settledRecord._id)}>
             {settledRecord.documentType === "receipt" ? "View receipt" : "View confirmation"}
           </button>
         )}>
@@ -298,16 +293,16 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
       )}
 
       {records.length > 0 && (
-        <>
-          <h3>Payment attempts</h3>
+        <details className="extra-hours-disclosure">
+          <summary>Payment attempts</summary>
           <Table rows={records} label="Payment attempts for this request" columns={recordColumns(setDocumentId)} />
-        </>
+        </details>
       )}
       {confirm && (
         <ConfirmAction {...confirm} onClose={() => setConfirm(null)} />
       )}
       {documentId && (
-        <Modal title="Payment document" wide onClose={() => setDocumentId("")}>
+        <Modal title="Payment document" onClose={() => setDocumentId("")}>
           <PaymentDocument ctx={ctx} recordId={documentId} />
         </Modal>
       )}

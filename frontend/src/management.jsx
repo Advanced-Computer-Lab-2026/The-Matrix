@@ -63,7 +63,7 @@ function Editor({ title, onClose, onSave, children, valid = true, offering = fal
   const Surface = offering ? OfferingEditorSurface : Modal;
   const SaveButton = offering ? Button : "button";
   const FormError = offering ? OfferingError : ErrorBox;
-  const surfaceProps = offering ? { inline, busy } : { wide: true };
+  const surfaceProps = offering ? { inline, busy } : { busy };
   return (
     <Surface title={title} onClose={() => !busy && onClose()} {...surfaceProps}>
       <form
@@ -720,7 +720,6 @@ export function Offerings({ ctx }) {
         <OfferingDialog
           title={`${detail.course?.code} · ${detail.course?.name || "Offering details"}`}
           onClose={() => setDetail(null)}
-          wide
         >
           <p>
             {detail.term?.season} {detail.term?.academicYear} ·{" "}

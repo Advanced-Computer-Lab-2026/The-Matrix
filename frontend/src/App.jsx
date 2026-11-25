@@ -117,6 +117,12 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
 };
+const profileShortcuts = {
+  normal_student: ["schedule", "swaps"],
+  advisor: ["students", "slot-changes", "extra-hours", "graduation-plans", "exit-exams"],
+  coordinator: ["students", "mandatory-removals", "schedule-activity", "advisors", "templates"],
+  administrator: ["students", "terms", "courses", "offerings", "schedule-activity"],
+};
 
 function Login({ onLogin, onPreview }) {
   const [email, setEmail] = useState("");
@@ -685,17 +691,14 @@ export default function App() {
     content = (
       <Students ctx={ctx} resource={studentsResource} onSelect={setSelected} />
     );
-  else if (page === "profile") content = <Profile ctx={ctx} />;
+  else if (page === "profile") content = <Profile ctx={ctx} go={go} />;
   else if (page === "mandatory-removals") content = (
     <>
       <PageTitle title="Removal requests" />
       <MandatoryRemovalRequests ctx={ctx} />
     </>
   );
-  else if (page === "extra-hours") content = <>
-    <PageTitle title="Extra-hours requests" description="Track extra credit hours, decisions, and payment arrangements." />
-    <ExtraHoursRequests ctx={ctx} showListTitle={false} />
-  </>;
+  else if (page === "extra-hours") content = <ExtraHoursRequests ctx={ctx} standalone />;
   else if (page === "slot-changes")
     content = <>
       <PageTitle title="Slot-change requests" description="Review requested session changes and follow their progress." />
@@ -793,8 +796,9 @@ export default function App() {
     </>
   );
   else if (page === "checklist") content = <Checklist go={go} role={role} />;
+  const isProfilePage = page === "profile" && !selected;
   return (
-    <div className="app portal-app">
+    <div className={`app portal-app${isProfilePage ? " portal-app-profile" : ""}`}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="workspace">
         <header className="topbar portal-header">
@@ -1045,11 +1049,12 @@ function StudentOverview({ ctx, go }) {
   );
 }
 
-function Profile({ ctx }) {
+function Profile({ ctx, go }) {
   const s = ctx.own;
   if (ctx.profileResource.loading) return <Loading />;
   if (ctx.profileResource.error)
     return <ErrorBox error={ctx.profileResource.error} retry={ctx.profileResource.reload} />;
+  const isStudent = studentRoles.has(ctx.role);
   const profile = ctx.profileResource.data?.user || ctx.profileResource.data;
   const account = { ...ctx.user, ...(ctx.demo ? ctx.user : profile), ...s };
   const fullName = s?.fullName || s?.user?.fullName || account.fullName;
@@ -1061,46 +1066,78 @@ function Profile({ ctx }) {
     ["Major", s.major],
     ["Academic standing", s.academicStanding],
   ] : [];
+  const shortcuts = (profileShortcuts[ctx.role] ?? []).map(destination =>
+    navigation[ctx.role].find(([page]) => page === destination)
+  ).filter(Boolean);
   return (
     <div className="profile-page">
       <section className="profile-hero" aria-labelledby="profile-name">
-        <div className="profile-hero-copy">
-          <span className="profile-eyebrow">My profile</span>
-          <div className="profile-hero-person">
-            <span className="profile-avatar" aria-hidden="true">{initials}</span>
-            <div>
-              <h1 id="profile-name">{fullName}</h1>
+        <div className="profile-hero-person">
+          <span className="profile-avatar" aria-hidden="true">{initials}</span>
+          <div className="profile-identity">
+            <h1 id="profile-name">{fullName}</h1>
+            {isStudent && <>
               <div className="profile-hero-tags">
                 <span>{pretty(ctx.role)}</span>
                 {s?.studentId && <span className="profile-student-id">{s.studentId}</span>}
                 {enrollment && <span className="profile-enrollment">{pretty(enrollment)}</span>}
               </div>
-            </div>
+              <dl className="profile-contact"><dt>GUC email</dt><dd>{email || "—"}</dd></dl>
+            </>}
           </div>
-          <div className="profile-contact"><span>GUC email</span><p>{email || "—"}</p></div>
         </div>
         <div className="profile-hero-image" aria-hidden="true" />
       </section>
-      {(s || ctx.role.endsWith("_student")) && <div className={s?.studentType === "advising" ? "profile-main profile-main-advising" : "profile-main"}>
-          {s && <section className="profile-metrics" aria-label="Academic overview">
-            {[["Current semester", s.currentSemester], ["Completed credits", s.completedCreditHours], ["Study group", s.studyGroup]].map(([label, value]) => (
-              <div key={label}><span>{label}</span><strong>{value ?? "—"}</strong></div>
-            ))}
-          </section>}
-          {s && <Panel title="Academic record" className="profile-details-panel">
+      {s ? (
+        <div className="profile-main">
+          <Panel title="Academic record" className="profile-details-panel">
+            <dl className="profile-metrics" aria-label="Academic overview">
+              {[["Current semester", s.currentSemester], ["Completed credits", s.completedCreditHours], ["Study group", s.studyGroup]].map(([label, value]) => (
+                <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>
+              ))}
+            </dl>
             <dl className="profile-fields">
               {academicFields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>)}
             </dl>
-            <div className="profile-schedule-status"><span>Schedule status</span><Badge>{s.workflowStatus || "Unavailable"}</Badge></div>
-          </Panel>}
-          {s?.studentType === "advising" && <Panel title="Your advisor" className="profile-details-panel">
-            <div className="profile-advisor">
-              <span className="profile-advisor-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></svg></span>
-              <div><strong>{s.assignedAdvisor?.fullName || "Not assigned yet"}</strong><p>{s.assignedAdvisor?.email || "Your advisor’s details will appear here once assigned."}</p></div>
-            </div>
-          </Panel>}
-          {ctx.role.endsWith("_student") && !s && <Notice>No student profile is linked to your account. Contact an administrator.</Notice>}
-      </div>}
+          </Panel>
+          <aside className="profile-context" aria-label="Schedule and advising">
+            <section className="profile-context-item" aria-labelledby="profile-schedule-heading">
+              <h2 id="profile-schedule-heading">Schedule status</h2>
+              <Badge>{s.workflowStatus || "Unavailable"}</Badge>
+            </section>
+            {s.studentType === "advising" && <section className="profile-context-item" aria-labelledby="profile-advisor-heading">
+              <h2 id="profile-advisor-heading">Your advisor</h2>
+              <div className="profile-advisor">
+                <strong>{s.assignedAdvisor?.fullName || "Not assigned yet"}</strong>
+                {s.assignedAdvisor?.email && <p>{s.assignedAdvisor.email}</p>}
+              </div>
+            </section>}
+          </aside>
+        </div>
+      ) : isStudent ? (
+        <Notice>No student profile is linked to your account. Contact an administrator.</Notice>
+      ) : (
+        <Panel title="Account details" className="profile-details-panel">
+          <dl className="profile-fields">
+            <div><dt>GUC email</dt><dd>{email || "—"}</dd></div>
+            <div><dt>Role</dt><dd>{pretty(ctx.role)}</dd></div>
+            <div><dt>Account status</dt><dd>{enrollment ? <Badge>{pretty(enrollment)}</Badge> : "—"}</dd></div>
+          </dl>
+        </Panel>
+      )}
+      {shortcuts.length > 0 && (!isStudent || s) && (
+        <Panel title={isStudent ? "Schedule shortcuts" : "Workspace shortcuts"} className="profile-details-panel">
+          <ul className="profile-shortcuts">
+            {shortcuts.map(([destination, label]) => (
+              <li key={destination}>
+                <Button type="button" variant="text" fullWidth onClick={() => go(destination)}>
+                  {label}<span aria-hidden="true">→</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </div>
   );
 }

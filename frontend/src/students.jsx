@@ -1,4 +1,4 @@
-import { Button, Chip, Drawer, Stack, Typography } from "@mui/material";
+import { Button, Chip, Stack, Typography } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
   ActionIconButton,
@@ -190,12 +190,9 @@ export function Students({
           <ActionIconButton icon="clearFilters" label="Clear all filters" size="small" onClick={clearFilters} />
         </Stack>
       )}
-      <Drawer anchor="right" open={advanced} onClose={() => setAdvanced(false)}
-        slotProps={{ paper: { role: "dialog", "aria-modal": true, "aria-labelledby": "student-filters-heading",
-          sx: { width: "min(100vw, 400px)", p: 3, borderRadius: 0 } } }}>
-        <Stack spacing={2.5}>
-          <Typography id="student-filters-heading" component="h2" variant="h5">More filters</Typography>
-          <Typography color="text.secondary" variant="body2">Results update as you make selections.</Typography>
+      {advanced && <Modal title="More filters" onClose={() => setAdvanced(false)}>
+        <Typography color="text.secondary" variant="body2">Results update as you make selections.</Typography>
+        <div className="form-grid">
           <Select
             label="Student type"
             value={filters.studentType || ""}
@@ -278,12 +275,12 @@ export function Students({
               ]}
             />
           )}
-          <Stack direction="row" justifyContent="space-between">
-            <ActionIconButton icon="clearFilters" label="Clear all filters" onClick={clearFilters} />
-            <Button variant="contained" onClick={() => setAdvanced(false)}>Done</Button>
-          </Stack>
+        </div>
+        <Stack direction="row" justifyContent="space-between">
+          <ActionIconButton icon="clearFilters" label="Clear all filters" onClick={clearFilters} />
+          <Button variant="contained" onClick={() => setAdvanced(false)}>Done</Button>
         </Stack>
-      </Drawer>
+      </Modal>}
       {resource.loading || pendingResource.loading ? (
         <Loading />
       ) : resource.error || pendingResource.error ? null : (

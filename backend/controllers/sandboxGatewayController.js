@@ -16,7 +16,7 @@ function page(res, status, body) {
     return res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sandbox payment gateway</title><style>
 body{font-family:system-ui,sans-serif;background:#eef1f5;margin:0;display:grid;place-items:center;min-height:100vh;color:#1d2433}
-main{background:#fff;border:1px solid #d7dce3;border-radius:14px;padding:28px;max-width:440px;width:calc(100% - 32px);box-shadow:0 8px 30px rgba(20,30,60,.08)}
+main{background:#fff;border:1px solid #d7dce3;border-radius:12px;padding:28px;max-width:440px;width:calc(100% - 32px);box-shadow:0 8px 30px rgba(20,30,60,.08)}
 .badge{display:inline-block;background:#fff4d6;color:#7a5200;border-radius:999px;padding:4px 10px;font-size:.75rem;font-weight:700;letter-spacing:.04em}
 h1{font-size:1.25rem;margin:14px 0 4px}.amount{font-size:2rem;font-weight:800;margin:12px 0}.muted{color:#5b6577;font-size:.9rem;line-height:1.5}
 form{display:grid;gap:10px;margin-top:20px}button{padding:12px;border-radius:9px;font-weight:700;font-size:.95rem;cursor:pointer;border:1px solid #c5ccd6;background:#fff}

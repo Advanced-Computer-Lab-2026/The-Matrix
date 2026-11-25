@@ -243,10 +243,10 @@ export function Panel({ title, children, action, id, className }) {
   );
 }
 
-export function Modal({ title, children, onClose, wide = false, className, busy = false }) {
+export function Modal({ title, children, onClose, className, busy = false }) {
   const titleId = useId();
   return (
-    <Dialog open fullWidth maxWidth={wide ? "lg" : "sm"} className={className} aria-labelledby={titleId} onClose={() => !busy && onClose()}>
+    <Dialog open className={className} aria-labelledby={titleId} onClose={() => !busy && onClose()}>
       <div className="modal-title">
         <DialogTitle id={titleId} component="h2" sx={{ p: 0 }}>{title}</DialogTitle>
         <Button type="button" aria-label="Close dialog" disabled={busy} onClick={onClose}>Close</Button>

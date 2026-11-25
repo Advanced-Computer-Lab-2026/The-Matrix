@@ -27,7 +27,7 @@ export function OfferingDuplication({ ctx, terms, onComplete, onReview, onClose 
   const conflicts = result?.conflicts || [];
 
   return (
-    <OfferingDialog title="Duplicate offerings from previous term" onClose={onClose} busy={busy} wide>
+    <OfferingDialog title="Duplicate offerings from previous term" onClose={onClose} busy={busy}>
       <Typography paragraph>
         Copy teaching groups into an existing target term as unpublished drafts.
         Existing target offerings are skipped and never overwritten.

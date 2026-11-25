@@ -15,6 +15,7 @@ const buildBaseProfile = (user) => ({
     fullName: user.fullName,
     email: user.email,
     role: user.role,
+    enrollmentStatus: user.enrollmentStatus,
     roleLabel: ROLE_LABELS[user.role] || user.role
 });
 
@@ -26,8 +27,10 @@ const buildStudentProfile = (student) => ({
     studentObjectId: String(student._id),
     studentId: student.studentId,
     studentType: student.studentType,
+    faculty: student.faculty,
     major: student.major,
     currentSemester: student.currentSemester,
+    studyGroup: student.studyGroup,
     gpa: student.gpa,
     completedCreditHours: student.completedCreditHours,
     walletBalance: student.walletBalance,

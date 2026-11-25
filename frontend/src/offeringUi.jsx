@@ -30,12 +30,10 @@ export function OfferingChoices({ label, options, value, onChange }) {
   );
 }
 
-export function OfferingDialog({ title, onClose, wide, children, busy = false }) {
+export function OfferingDialog({ title, onClose, children, busy = false }) {
   const titleId = useId();
   return (
-    <Dialog open fullWidth maxWidth={wide ? "lg" : "sm"} aria-labelledby={titleId}
-      onClose={busy ? undefined : onClose} disableEscapeKeyDown={busy}
-      slotProps={{ paper: { sx: { m: { xs: 1, sm: 3 }, width: { xs: "calc(100% - 16px)", sm: "calc(100% - 48px)" } } } }}>
+    <Dialog open aria-labelledby={titleId} onClose={busy ? undefined : onClose} disableEscapeKeyDown={busy}>
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent dividers>{children}</DialogContent>
       <DialogActions><Button type="button" disabled={busy} onClick={onClose}>Close</Button></DialogActions>
@@ -61,7 +59,7 @@ export function OfferingConfirm({ title, text, onConfirm, onClose }) {
     }
   }
   return (
-    <Dialog open fullWidth maxWidth="sm" aria-labelledby={titleId} aria-describedby={descriptionId}
+    <Dialog open aria-labelledby={titleId} aria-describedby={descriptionId}
       onClose={busy ? undefined : onClose} disableEscapeKeyDown={busy}>
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>
@@ -85,7 +83,7 @@ export function OfferingEditorSurface({ title, inline, onClose, busy, children }
   }, [inline]);
   if (!inline) {
     return (
-      <Dialog open fullWidth maxWidth="md" aria-labelledby={titleId}
+      <Dialog open aria-labelledby={titleId}
         onClose={busy ? undefined : onClose} disableEscapeKeyDown={busy}>
         <DialogTitle id={titleId}>{title}</DialogTitle>
         <DialogContent dividers>{children}</DialogContent>

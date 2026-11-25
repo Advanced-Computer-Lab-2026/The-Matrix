@@ -1,5 +1,7 @@
 import { createTheme } from "@mui/material/styles";
 
+const popupPaper = { borderRadius: "var(--popup-radius)" };
+
 export const universityTheme = createTheme({
   cssVariables: true,
   palette: {
@@ -61,8 +63,19 @@ export const universityTheme = createTheme({
       styleOverrides: { root: { borderRadius: 5 }, label: { fontSize: ".75rem" } },
     },
     MuiDialog: {
-      defaultProps: { transitionDuration: { enter: 200, exit: 150 } },
-      styleOverrides: { paper: { borderRadius: 12 } },
+      defaultProps: { maxWidth: false, transitionDuration: { enter: 200, exit: 150 } },
+      styleOverrides: { paper: {
+        ...popupPaper,
+        width: "var(--dialog-width)",
+        height: "var(--dialog-height)",
+        maxWidth: "none",
+        maxHeight: "none",
+        margin: "16px",
+        overflow: "hidden",
+        "@media print": { width: "100%", height: "auto", margin: 0, overflow: "visible" },
+      } },
     },
+    MuiDialogContent: { styleOverrides: { root: { "@media print": { overflow: "visible" } } } },
+    MuiPopover: { styleOverrides: { paper: popupPaper } },
   },
 });

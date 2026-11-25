@@ -591,6 +591,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       )}
       {tab === "schedule" && <Schedule student={current} ctx={ctx} />}{" "}
       {tab === "bachelor project" && <BachelorProject student={current} ctx={ctx} terms={terms}
+        onOpenHistory={() => setTab("history")}
         onOpenDraft={term => { setWorkTerm(term); setTab("draft"); }}
         onOpenExtraHours={term => { setWorkTerm(term); setTab("extra-hours"); }} />}
       {tab === "preferences" && (
@@ -598,7 +599,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       )}
       {tab === "mandatory" && <Mandatory student={current} ctx={ctx} />}{" "}
       {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} initialTerm={workTerm} />}
-      {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} />}
+      {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} initialTerm={workTerm} />}
       {tab === "slot-changes" && <SlotChangeRequests student={current} ctx={ctx} onScheduleUpdated={details.reload} />}
       {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
       {tab === "schedule-activity" && <ScheduleActivityHistory student={current} ctx={ctx} />}

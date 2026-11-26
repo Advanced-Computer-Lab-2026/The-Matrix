@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Button } from "@mui/material";
 import {
   Badge,
@@ -233,14 +233,38 @@ function NewRequest({ base, student, ctx, revision, onDone }) {
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const warningRef = useRef(null);
+  const errorSoundRef = useRef(null);
+  const [blockedAttempts, setBlockedAttempts] = useState(0);
 
   if (schedule.loading || groups.loading || mine.loading) return <Loading />;
   const options = groups.data?.alternativeGroups || [];
   const open = (mine.data?.swapRequests || []).find((r) => r.myRole === "requester" && r.status === "Open");
   const currentGroup = mine.data?.myGroup || (student.studyGroup ? `G${student.studyGroup}` : null);
-  const toggle = (id) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  function warnOpenRequest() {
+    setBlockedAttempts((attempts) => attempts + 1);
+    warningRef.current?.focus({ preventScroll: true });
+    warningRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const sound = errorSoundRef.current;
+    if (sound) {
+      sound.currentTime = 0;
+      sound.play()?.catch(() => {});
+    }
+  }
+
+  const toggle = (id) => {
+    if (open) {
+      warnOpenRequest();
+      return;
+    }
+    setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  };
 
   async function submit() {
+    if (open) {
+      warnOpenRequest();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -258,10 +282,13 @@ function NewRequest({ base, student, ctx, revision, onDone }) {
     <>
       <ErrorBox error={schedule.error || groups.error || mine.error} />
       {open && (
-        <Notice kind="warning">
-          You already have an open swap request ({open.currentGroup?.studyGroup} → {open.desiredGroups.map((g) => g?.studyGroup).join(" or ")}).
-          Withdraw it from "My requests" before submitting a new one.
-        </Notice>
+        <div ref={warningRef} tabIndex={-1}>
+          <audio ref={errorSoundRef} src={`${import.meta.env.BASE_URL}windows-10-error-sound.mp3`} preload="auto" />
+          <Notice key={blockedAttempts} kind="error">
+            You already have an open swap request ({open.currentGroup?.studyGroup} → {open.desiredGroups.map((g) => g?.studyGroup).join(" or ")}).
+            Withdraw it from "My requests" before submitting a new one.
+          </Notice>
+        </div>
       )}
       <Panel title={`Your current schedule${currentGroup ? ` · ${currentGroup}` : ""}`}>
         <p className="muted">
@@ -277,11 +304,13 @@ function NewRequest({ base, student, ctx, revision, onDone }) {
           <>
             {options.map((option) => (
               <div key={option.groupId} className="swap-option">
+                <div className="swap-option-controls">
                 <label>
                   <input
                     type="checkbox"
                     checked={chosen.includes(option.groupId)}
-                    disabled={!!open || busy}
+                    disabled={busy}
+                    aria-disabled={!!open || busy}
                     onChange={() => toggle(option.groupId)}
                   />{" "}
                   <b>{option.group}</b>
@@ -289,7 +318,20 @@ function NewRequest({ base, student, ctx, revision, onDone }) {
                 <Button onClick={() => setPreview(preview === option.groupId ? null : option.groupId)}>
                   {preview === option.groupId ? "Hide timetable" : "View timetable"}
                 </Button>
-                {preview === option.groupId && <Calendar courses={option.courses || []} />}
+                </div>
+                {preview === option.groupId && (
+                  <div className="swap-option-schedule">
+                    <Calendar courses={option.courses || []} />
+                    {open && (
+                      <button
+                        type="button"
+                        className="swap-option-overlay"
+                        aria-label={`Switching to ${option.group} is blocked. Withdraw your open request from My requests first.`}
+                        onClick={warnOpenRequest}
+                      />
+                    )}
+                  </div>
+                )}
               </div>
             ))}
             <ErrorBox error={error} />

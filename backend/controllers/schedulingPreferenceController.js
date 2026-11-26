@@ -184,7 +184,11 @@ const submitSchedulingPreferences = async (req, res) => {
                 });
             }
 
+            if (pref.note != null && (typeof pref.note !== "string" || pref.note.length > 2000)) {
+                return res.status(400).json({ message: `Preference note at position ${i + 1} must be text of at most 2000 characters` });
+            }
             validatedPreferences.push({
+                note: (pref.note || "").trim(),
                 type: pref.type,
                 course: pref.course ?? null,
                 day: requiresDay ? pref.day : null,

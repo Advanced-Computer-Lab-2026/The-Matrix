@@ -41,6 +41,8 @@ const preferenceItemSchema = new mongoose.Schema(
             default: null
         },
 
+        note: { type: String, default: "", trim: true, maxlength: 2000 },
+
         priority: {
             type: Number,
             required: true,

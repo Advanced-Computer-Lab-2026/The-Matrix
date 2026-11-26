@@ -54,7 +54,7 @@ test("62: create and continue an open advising draft on an isolated database", {
                 const course = await Course.create({ code, name: `Draft course ${i + 1}`, creditHours: 4, courseType: "core", majors: ["CSEN"],
                     recommendedSemester: 3, offeringSeasons: ["Winter", "Spring"] }); courses.push(course);
                 offerings.push(await Offering.create({ course: course._id, term: term._id, isPublished: true, eligibleMajors: ["CSEN"], eligibleSemesters: [3],
-                    slots: [{ type: "lecture", groupNumber: "1", day: i ? "Monday" : "Sunday", startTime: "10:00", endTime: "11:00", room: `TEST${i}`, maximumCapacity: 5 }] }));
+                    slots: [{ type: "lecture", groupNumber: "1", day: i ? "Monday" : "Sunday", startTime: "10:00", endTime: "11:30", room: `TEST${i}`, maximumCapacity: 5 }] }));
             }
             f = { users, student, term, otherTerm, courses, offerings };
         }
@@ -83,7 +83,7 @@ test("62: create and continue an open advising draft on an isolated database", {
                 term: String(f.term._id), note: "Prefer early groups", preferences: [
                     { type: "preferred_group", groupNumber: "2", course: String(f.courses[0]._id), priority: 3 },
                     { type: "desired_day_off", day: "Friday", priority: 1 },
-                    { type: "preferred_time", startTime: "08:00", endTime: "10:00", priority: 2 }
+                    { type: "preferred_time", startTime: "08:15", endTime: "09:45", priority: 2 }
                 ] });
             assert.equal(submitted.status, 200);
             const before = await Preference.findOne({ student: f.student._id, term: f.term._id }).lean();

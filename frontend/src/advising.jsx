@@ -358,6 +358,23 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
         </section>
       </div>
     </section>
+    {data && <Panel title="Registered courses" className="draft-registered-courses">
+      <Table rows={courses} rowKey="offering" columns={[
+        { label: "Course", render: item => {
+          const offering = selected.find(o => idOf(o) === idOf(item.offering)) || offerings.find(o => idOf(o) === idOf(item.offering));
+          return <><b>{offering?.course?.code || "Unavailable course"}</b><small>{offering?.course?.name || ""}</small></>;
+        } },
+        { label: "Credit hours", render: item => {
+          const offering = selected.find(o => idOf(o) === idOf(item.offering)) || offerings.find(o => idOf(o) === idOf(item.offering));
+          return offering?.course?.creditHours ?? "Unavailable";
+        } },
+        { label: "Assigned sessions", render: item => {
+          const offering = offerings.find(o => idOf(o) === idOf(item.offering));
+          const types = new Set((offering?.slots || []).filter(slot => item.selectedSlots.includes(idOf(slot))).map(slot => slot.type));
+          return ["lecture", "tutorial", "lab"].filter(type => types.has(type)).map(pretty).join(" · ") || "No sessions assigned";
+        } },
+      ]} />
+    </Panel>}
     {data && removalCourse && <Modal title="Request course removal" onClose={() => !busy && setRemovalCourse(null)}>
       <MandatoryRemovalForm key={term + ":" + removalCourse._id} course={removalCourse} busy={busy} error={removalError} secondMakeupCount={secondMakeupCount}
         onSubmit={requestRemoval} onCancel={() => setRemovalCourse(null)} />

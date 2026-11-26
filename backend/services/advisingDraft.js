@@ -215,6 +215,8 @@ function prepareDraft(context, courses) {
 
 function draftResponse(context) {
     const { policy, student, term, schedule, preferences } = context;
+    const reservedSlots = new Set((schedule?.courses || []).flatMap(item =>
+        (item.selectedSlots || []).map(slot => `${idOf(item.offering)}:${idOf(slot)}`)));
     let validationIssues = [];
     try { validationIssues = prepareDraft(context, schedule?.courses || []).validationIssues; }
     catch (error) { validationIssues = [error.message]; }
@@ -225,6 +227,10 @@ function draftResponse(context) {
         ...(schedule?.bachelorProject && offering.course ? { companionCategory: companionCategory(offering.course),
             companionSettlement: companionSettlements([{ course: offering.course }], context.approvals || [], policy.probation)[0] } : {}),
         slots: offering.slots.map(slot => ({ ...plain(slot),
+            // Actual free seats include this student's SAVED reservation.
+            remainingSeats: Math.max(0, Number(slot.maximumCapacity) -
+                (context.occupancy.get(`${idOf(offering)}:${idOf(slot)}`)?.size || 0) -
+                (reservedSlots.has(`${idOf(offering)}:${idOf(slot)}`) ? 1 : 0)),
             // Seats available to THIS student include their current reservation.
             remainingCapacity: Math.max(0, Number(slot.maximumCapacity) -
                 (context.occupancy.get(`${idOf(offering)}:${idOf(slot)}`)?.size || 0))

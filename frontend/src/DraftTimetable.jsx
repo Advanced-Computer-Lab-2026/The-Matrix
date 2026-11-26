@@ -80,6 +80,7 @@ export function DraftTimetable({ courses, offerings, selected, mandatoryIds, edi
     const { slot, item, offering, index, code } = entry;
     const group = draftTeachingGroup(offering.slots, slot);
     const checked = group.every(session => item.selectedSlots.includes(idOf(session)));
+    const seatsLeft = slot.remainingSeats ?? slot.remainingCapacity;
     const partial = !checked && group.some(session => item.selectedSlots.includes(idOf(session)));
     const locked = project && !offering.companionSettlement?.activated;
     const full = group.some(session => session.remainingCapacity <= 0);
@@ -90,17 +91,17 @@ export function DraftTimetable({ courses, offerings, selected, mandatoryIds, edi
     return <button type="button" key={idOf(slot)}
       className={`draft-slot draft-tone-${index % 6}${compact ? " draft-slot-compact" : ""}${checked ? " is-selected" : ""}${clash ? " has-clash" : ""}`}
       aria-pressed={checked} disabled={disabled && (!locked || !editable || busy)} aria-disabled={disabled || undefined}
-      title={`${code} · ${pretty(slot.type)} · Group ${slot.groupNumber}\n${slot.day} ${slot.startTime}–${slot.endTime} · ${slot.room || "Room TBC"}\n${slot.remainingCapacity ?? "Unknown"} seats available · ${status}${group.length > 1 ? ` · ${group.length} linked sessions` : ""}${clash ? " · Time clash" : ""}`}
-      aria-label={`${code}, ${pretty(slot.type)}, Group ${slot.groupNumber}, ${slot.day}, ${slot.startTime} to ${slot.endTime}, ${slot.room || "Room not assigned"}, ${slot.remainingCapacity ?? "Unknown"} seats available. ${status}${clash ? ". Time clash" : ""}`}
+      title={`${code} · ${pretty(slot.type)} · Group ${slot.groupNumber}\n${slot.day} ${slot.startTime}–${slot.endTime} · ${slot.room || "Room TBC"}\n${seatsLeft ?? "Unknown"} seats available · ${status}${group.length > 1 ? ` · ${group.length} linked sessions` : ""}${clash ? " · Time clash" : ""}`}
+      aria-label={`${code}, ${pretty(slot.type)}, Group ${slot.groupNumber}, ${slot.day}, ${slot.startTime} to ${slot.endTime}, ${slot.room || "Room not assigned"}, ${seatsLeft ?? "Unknown"} seats available. ${status}${clash ? ". Time clash" : ""}`}
       onClick={() => {
         if (locked && !checked && !clearPartial) { reportLockedGroup(); return; }
         onChange(courses.map(course => course === item ? changeDraftTeachingGroup(item, offering.slots, slot, clearPartial) : course));
       }}>
-      {compact ? <><b>{checked ? "✓ " : ""}G{slot.groupNumber}</b><span className="draft-group-room">{slot.room || "TBC"}</span><small>{checked ? "Selected" : partial ? "Partly selected" : locked ? "Settlement required" : full ? "Group full" : `${slot.remainingCapacity ?? "?"} seats`}</small></> : <>
+      {compact ? <><b>{checked ? "✓ " : ""}G{slot.groupNumber}</b><span className="draft-group-room">{slot.room || "TBC"}</span><small>{seatsLeft == null ? "Capacity unavailable" : `${seatsLeft} seats left`}</small>{!checked && (partial || locked || full) && <small>{partial ? "Partly selected" : locked ? "Settlement required" : "Group full"}</small>}</> : <>
       <span className="draft-slot-top"><strong>{code}</strong><span>{checked ? "✓ Selected" : status}</span></span>
       <b>{pretty(slot.type)} · Group {slot.groupNumber}</b>
       <span>{slot.startTime || "Time TBC"}–{slot.endTime || "Time TBC"} · {slot.room || "Room TBC"}</span>
-      <small>{slot.remainingCapacity == null ? "Capacity unavailable" : `${slot.remainingCapacity} seats available`}{group.length > 1 ? ` · ${group.length} linked sessions` : ""}</small>
+      <small>{seatsLeft == null ? "Capacity unavailable" : `${seatsLeft} seats available`}{group.length > 1 ? ` · ${group.length} linked sessions` : ""}</small>
       </>}
       {clash && <small className="draft-slot-clash">Time clash</small>}
     </button>;

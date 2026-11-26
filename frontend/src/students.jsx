@@ -806,7 +806,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
   const data = resource.data;
   const coursesOnly = view === "courses";
   const showTimetable = !coursesOnly;
-  const showRegisteredCourses = view !== "timetable";
+  const showRegisteredCourses = view !== "timetable" && !(student.studentType === "advising" && ["advisor", "coordinator"].includes(ctx.role));
   const canSyncCalendar = !alternatives && !coursesOnly && ["normal_student", "advising_student"].includes(ctx.role);
   const canRequestSlotChange = !alternatives && !coursesOnly && !ctx.demo && student.studentType === "advising" && ctx.role === "advising_student";
   const canValidateSchedule = showTimetable && !alternatives && !ctx.demo && student.studentType === "advising" && ["advisor", "coordinator"].includes(ctx.role);

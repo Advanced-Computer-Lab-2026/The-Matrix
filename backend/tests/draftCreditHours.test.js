@@ -7,6 +7,21 @@ const approval = (extra = {}) => ({ requestStatus: "Approved", settlementStatus:
     eligibilityChecks: { maximumAllowedHours: 34 }, courses: [{ course: "o", hours: 4 }], ...extra });
 const policy = (approvals = [], s = student) => academicPolicy(s, [], [], approvals);
 
+test("saved reservations reduce displayed seats without reducing this student's eligibility capacity", () => {
+    const course = { _id: "c", code: "C", creditHours: 4, prerequisites: [], majors: ["CSEN"] };
+    const context = { student, term: { _id: "term", season: "Winter" }, policy: policy(), records: [],
+        catalogue: [course], offerings: [{ _id: "o", course, slots: [{ _id: "s", maximumCapacity: 2 }] }],
+        occupancy: new Map([["o:s", new Set(["other-student"])]]),
+        schedule: { courses: [{ course: "c", offering: "o", selectedSlots: [] }] } };
+    assert.equal(draftResponse(context).offerings[0].slots[0].remainingSeats, 1);
+    context.schedule.courses[0].selectedSlots = ["s"];
+    const slot = draftResponse(context).offerings[0].slots[0];
+    assert.equal(slot.remainingSeats, 0);
+    assert.equal(slot.remainingCapacity, 1);
+    context.schedule.courses[0].selectedSlots = [];
+    assert.equal(draftResponse(context).offerings[0].slots[0].remainingSeats, 1);
+});
+
 test("73: selected, allowed, extra and remaining hours follow additions and removals", () => {
     assert.deepEqual(calculateCreditHours([], policy()), { selectedCreditHours: 0, allowedCreditHours: 30, extraCreditHours: 0,
         approvedExtraCreditHours: 0, remainingCreditHours: 30, uncoveredCreditHours: 0 });

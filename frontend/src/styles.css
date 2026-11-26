@@ -2001,7 +2001,7 @@ footer span {
 .week-tone-2 { --course-tint: #e8edf5; --course-accent: #49648c; }
 .week-tone-3 { --course-tint: #eee8ec; --course-accent: #7a6074; }
 .academic-summary { display: flex; flex-direction: column; overflow: hidden; }
-.academic-profile-header { display: flex; align-items: center; gap: 14px; padding: 28px 20px; min-height: 156px; color: white; background: linear-gradient(110deg, #152641ed, #254c61b8), url('/campus-courtyard.webp') center / cover; }
+.academic-profile-header { display: flex; align-items: center; gap: 14px; padding: 28px 20px; min-height: 156px; color: white; background: var(--matrix-navy); }
 .academic-profile-avatar { display: grid; place-items: center; flex: 0 0 52px; width: 52px; height: 52px; border: 3px solid #ffffffbd; border-radius: 50%; background: #f8fafc; color: #152641; font: 800 1.05rem "Manrope", system-ui, sans-serif; box-shadow: 0 0 0 3px #ffffff20; }
 .academic-profile-header > div { min-width: 0; }
 .academic-profile-kicker { font-size: var(--text-small); text-transform: uppercase; letter-spacing: .12em; color: #d0dce6; }

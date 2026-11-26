@@ -119,7 +119,9 @@ test("62: create and continue an open advising draft on an isolated database", {
             await Record.create({ student: f.student._id, course: f.courses[0]._id, term: f.otherTerm._id, status: "failed" });
             await Offering.updateMany({}, { $set: { isPublished: false } });
             const created = await save(); assert.equal(created.status, 200, JSON.stringify(created.body));
-            assert.ok(created.body.validationIssues.some(issue => issue.includes("DRAFT101")));
+            // Requirement 63 (Option A): with no published offering, DRAFT101 is a warning, not a blocking issue.
+            assert.ok(created.body.warnings.some(issue => issue.includes("DRAFT101") && issue.includes("cannot be taken this term")));
+            assert.ok(!created.body.validationIssues.some(issue => issue.includes("DRAFT101")));
             assert.equal(created.body.schedule.status, "Draft");
         });
         await t.test("63: candidates match Requirement 61 and mandatory selections persist before optional courses", async () => {

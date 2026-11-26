@@ -23,6 +23,7 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
         app.use("/api/students", require("../routes/studentRoutes"));
         app.use("/api/student-schedules", require("../routes/studentScheduleRoutes"));
         app.use("/api/workflow-requests", require("../routes/workflowRequestRoutes"));
+        app.use("/api/payments", require("../routes/paymentRoutes"));
         await Promise.all(Object.values(mongoose.models).map(model => model.init()));
         server = await new Promise(resolve => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
         const base = `http://127.0.0.1:${server.address().port}/api`;
@@ -83,6 +84,13 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
             }
             f = { users, student, term, past, catalogue, records, offerings };
         }
+        // Since the payment workflow, choosing Next Installment only records the choice;
+        // the student must also confirm the deferral before the hours count as settled.
+        async function deferToNextInstallment(requestPath, requestId) {
+            assert.equal((await api("student", "PATCH", `${requestPath}/settlement`, { settlementOption: "Next Installment" })).status, 200);
+            const confirmed = await api("student", "POST", `/payments/extra-hours/${requestId}/defer`, { confirm: true });
+            assert.equal(confirmed.status, 201, JSON.stringify(confirmed.body));
+        }
         async function requestAndApprove(courseIndexes = [0], settle = false) {
             const created = await api("advisor", "POST", `/workflow-requests/extra-hours/${f.student.studentId}`, {
                 term: String(f.term._id), courses: courseIndexes.map(i => ({ course: String(f.offerings[i].course), hours: f.catalogue.find(c => String(c._id) === String(f.offerings[i].course)).creditHours }))
@@ -91,7 +99,7 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
             const requestPath = `/workflow-requests/extra-hours/request/${created.body.request._id}`;
             const approved = await api("coordinator", "PATCH", requestPath, { status: "Approved", responseNote: "Eligibility and full companion hours confirmed" });
             assert.equal(approved.status, 200, JSON.stringify(approved.body));
-            if (settle) assert.equal((await api("student", "PATCH", `${requestPath}/settlement`, { settlementOption: "Next Installment" })).status, 200);
+            if (settle) await deferToNextInstallment(requestPath, created.body.request._id);
             return { created: created.body.request, approved: approved.body.request, requestPath };
         }
 
@@ -191,7 +199,7 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
             assert.equal((await api("coordinator", "PATCH", workflowPath(), { status: "Ready for Student Review" })).status, 409);
             assert.equal((await api("advisor", "PUT", `/student-schedules/${f.student.studentId}/courses/CSEN701/slots`, { selectedSlots: slotItem.selectedSlots })).status, 409);
             assert.equal((await api("foreign", "PUT", `/student-schedules/${f.student.studentId}/courses/CSEN701/slots`, { selectedSlots: slotItem.selectedSlots })).status, 403);
-            assert.equal((await api("student", "PATCH", `${request.requestPath}/settlement`, { settlementOption: "Next Installment" })).status, 200);
+            await deferToNextInstallment(request.requestPath, request.created._id);
             assert.equal((await getProject()).body.settlements[0].activated, true);
             const saved = await save([slotItem]); assert.equal(saved.status, 200, JSON.stringify(saved.body));
             assert.equal(saved.body.schedule.allowedCreditHours, 4); assert.equal(saved.body.schedule.extraCreditHours, 4);
@@ -280,7 +288,7 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
             assert.equal(created.status, 201);
             const path = `/workflow-requests/extra-hours/request/${created.body.request._id}`;
             assert.equal((await api("coordinator", "PATCH", path, { status: "Approved", responseNote: "Approved full course hours" })).status, 200);
-            assert.equal((await api("student", "PATCH", `${path}/settlement`, { settlementOption: "Next Installment" })).status, 200);
+            await deferToNextInstallment(path, created.body.request._id);
             const added = await add(); assert.equal(added.status, 201, JSON.stringify(added.body));
             assert.deepEqual(added.body.schedule.courses[0].selectedSlots, selected.selectedSlots);
             assert.equal((await Offering.findById(f.offerings[0]._id)).slots[0].assignedStudentCount, 1);

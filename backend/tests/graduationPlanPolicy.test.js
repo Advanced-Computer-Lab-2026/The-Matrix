@@ -188,3 +188,390 @@ test("request bodies are checked and empty terms are dropped", () => {
     ]);
     assert.equal(parsed.length, 1);
 });
+
+test("a course covered by a linked exit-exam request cannot also be assigned to a planned term", () => {
+    const a = course(1, "CSEN501"), failed = course(2, "CSEN601");
+    const ctx = context({ courses: [a, failed], records: [done(failed, "failed")] });
+    const exam = { status: "Approved", course: failed._id, student: student._id };
+    const issues = validatePlan(ctx, plan([winter, 1], [spring, 2]), { requireComplete: true, exitExam: exam });
+    assert.ok(codes(issues).includes("EXIT_EXAM_COURSE_PLANNED"));
+});
+
+test("Controllers End-to-End (Requirements 103–109 and 115): graduation plan lifecycle and exit-exam workflow", async () => {
+    const { createFakeDb } = require("./helpers/fakeDb");
+    const db = createFakeDb({
+        course: "Course",
+        advisor: "User",
+        coordinator: "User",
+        exitExamRequest: "ExitExamRequest"
+    });
+    const M = db.install();
+    for (const mod of [
+        "../services/graduationPlanPolicy",
+        "../services/notify",
+        "../controllers/graduationPlanController",
+        "../controllers/graduationPlanReviewController",
+        "../controllers/exitExamController"
+    ]) {
+        delete require.cache[require.resolve(mod)];
+    }
+
+    const planController = require("../controllers/graduationPlanController");
+    const reviewController = require("../controllers/graduationPlanReviewController");
+    const exitExamController = require("../controllers/exitExamController");
+
+    function call(fn, { user, params = {}, query = {}, body = {}, student: reqStudent } = {}) {
+        const res = {
+            statusCode: 200,
+            status(code) { this.statusCode = code; return this; },
+            json(payload) { this.body = payload; return this; }
+        };
+        return fn({ user, params, query, body, student: reqStudent }, res).then(() => res);
+    }
+
+    // Seed users, terms, courses, offerings, student, and academic records
+    const advisor1 = M.User.seed({ fullName: "Dr. Ahmed", email: "ahmed@guc.edu.eg", role: "advisor", isInAdvisingSystem: true, enrollmentStatus: "active" });
+    const advisor2 = M.User.seed({ fullName: "Dr. Sara", email: "sara@guc.edu.eg", role: "advisor", isInAdvisingSystem: true, enrollmentStatus: "active" });
+    const coord = M.User.seed({ fullName: "Prof. Mariam", email: "mariam@guc.edu.eg", role: "coordinator", enrollmentStatus: "active" });
+    const studentUser = M.User.seed({ fullName: "Fares Student", email: "fares@student.guc.edu.eg", role: "advising_student", enrollmentStatus: "active" });
+    const otherStudentUser = M.User.seed({ fullName: "Other Student", email: "other@student.guc.edu.eg", role: "advising_student", enrollmentStatus: "active" });
+    const normalStudentUser = M.User.seed({ fullName: "Normal Student", email: "normal@student.guc.edu.eg", role: "normal_student", enrollmentStatus: "active" });
+
+    const advisingStudent = M.Student.seed({
+        user: studentUser._id,
+        studentId: "61-10001",
+        studentType: "advising",
+        major: "CSEN",
+        currentSemester: 7,
+        gpa: 2.4,
+        academicStanding: "Good Academic Standing",
+        assignedAdvisor: advisor1._id
+    });
+    M.Student.seed({
+        user: otherStudentUser._id,
+        studentId: "61-10002",
+        studentType: "advising",
+        major: "CSEN",
+        currentSemester: 7,
+        gpa: 2.4,
+        academicStanding: "Good Academic Standing",
+        assignedAdvisor: advisor2._id
+    });
+    M.Student.seed({
+        user: normalStudentUser._id,
+        studentId: "61-99999",
+        studentType: "normal",
+        major: "CSEN",
+        currentSemester: 7
+    });
+
+    const tPast = M.AcademicTerm.seed({ academicYear: "2025/2026", season: "Winter", isActive: false });
+    const tWinter = M.AcademicTerm.seed({ academicYear: "2026/2027", season: "Winter", isActive: true });
+    const tSpring = M.AcademicTerm.seed({ academicYear: "2026/2027", season: "Spring", isActive: false });
+    const tSummer = M.AcademicTerm.seed({ academicYear: "2026/2027", season: "Summer", isActive: false });
+
+    // Seed 4 completed electives so 0 elective slots remain
+    for (let i = 1; i <= 4; i++) {
+        const el = M.Course.seed({
+            code: `ELEC50${i}`,
+            name: `Elective ${i}`,
+            creditHours: 4,
+            courseType: "elective",
+            majors: ["CSEN"],
+            recommendedSemester: 6,
+            offeringSeasons: ["Winter", "Spring", "Summer"],
+            prerequisites: []
+        });
+        M.AcademicRecord.seed({
+            student: advisingStudent._id,
+            course: el._id,
+            term: tPast._id,
+            status: "completed",
+            grade: "B",
+            attemptNumber: 1,
+            assessmentPeriod: "Regular"
+        });
+    }
+
+    // Two remaining core courses + one failed core course that is NOT offered in upcoming terms
+    const c1 = M.Course.seed({
+        code: "CSEN701",
+        name: "Embedded Systems",
+        creditHours: 4,
+        courseType: "core",
+        majors: ["CSEN"],
+        recommendedSemester: 7,
+        offeringSeasons: ["Winter", "Spring"],
+        prerequisites: []
+    });
+    const c2 = M.Course.seed({
+        code: "CSEN702",
+        name: "Microprocessors",
+        creditHours: 4,
+        courseType: "core",
+        majors: ["CSEN"],
+        recommendedSemester: 7,
+        offeringSeasons: ["Spring", "Summer"],
+        prerequisites: [c1._id]
+    });
+    const cFailed = M.Course.seed({
+        code: "CSEN403",
+        name: "Concepts of Programming Languages",
+        creditHours: 4,
+        courseType: "core",
+        majors: ["CSEN"],
+        recommendedSemester: 4,
+        offeringSeasons: ["Winter"],
+        prerequisites: []
+    });
+    M.AcademicRecord.seed({
+        student: advisingStudent._id,
+        course: cFailed._id,
+        term: tPast._id,
+        status: "failed",
+        grade: "F",
+        attemptNumber: 1,
+        assessmentPeriod: "Regular"
+    });
+
+    // Publish c1 in Winter & Spring, c2 in Spring & Summer (cFailed has NO published offering -> eligible for exit exam)
+    M.CourseOffering.seed({ term: tWinter._id, course: c1._id, isPublished: true });
+    M.CourseOffering.seed({ term: tSpring._id, course: c1._id, isPublished: true });
+    M.CourseOffering.seed({ term: tSpring._id, course: c2._id, isPublished: true });
+    M.CourseOffering.seed({ term: tSummer._id, course: c2._id, isPublished: true });
+
+    // --- Req 103 & 106: Create an unfinished graduation plan as a private draft ---
+    // Unassigned advisor (advisor2) cannot create a plan for advisor1's student
+    const forbiddenCreate = await call(planController.createGraduationPlan, {
+        user: advisor2,
+        body: {
+            student: advisingStudent.studentId,
+            plannedTerms: [{ season: "Winter", academicYear: "2026/2027", courses: [c1._id] }]
+        }
+    });
+    assert.equal(forbiddenCreate.statusCode, 403);
+
+    // Assigned advisor creates an unfinished private draft (only c1 assigned so far)
+    const createRes = await call(planController.createGraduationPlan, {
+        user: advisor1,
+        body: {
+            student: advisingStudent.studentId,
+            plannedTerms: [{ season: "Winter", academicYear: "2026/2027", courses: [c1._id] }]
+        }
+    });
+    assert.equal(createRes.statusCode, 201);
+    const draftId = createRes.body.graduationPlan._id;
+    assert.equal(createRes.body.graduationPlan.status, "Draft");
+
+    // Req 106: Private draft is visible ONLY to advisor1, never to Coordinator, student, or advisor2
+    const myDrafts1 = await call(planController.listMyDrafts, { user: advisor1 });
+    assert.equal(myDrafts1.statusCode, 200);
+    assert.equal(myDrafts1.body.drafts.length, 1);
+
+    const myDrafts2 = await call(planController.listMyDrafts, { user: advisor2 });
+    assert.equal(myDrafts2.body.drafts.length, 0);
+
+    for (const viewer of [coord, advisor2, studentUser]) {
+        const viewRes = await call(reviewController.getGraduationPlan, {
+            user: viewer,
+            params: { id: draftId }
+        });
+        assert.equal(viewRes.statusCode, 404, `Draft must remain hidden from ${viewer.role}`);
+    }
+    const coordList = await call(reviewController.listGraduationPlans, { user: coord });
+    assert.equal(coordList.body.plans.length, 0);
+
+    // --- Req 104: Update a graduation plan while it is still a draft ---
+    // Prerequisite violation on update is caught (c2 in Winter together with c1)
+    const badUpdate = await call(planController.updateGraduationPlan, {
+        user: advisor1,
+        params: { id: draftId },
+        body: {
+            plannedTerms: [{ season: "Winter", academicYear: "2026/2027", courses: [c1._id, c2._id] }]
+        }
+    });
+    assert.equal(badUpdate.statusCode, 409);
+
+    // Valid update placing c1 in Winter and c2 in Spring
+    const goodUpdate = await call(planController.updateGraduationPlan, {
+        user: advisor1,
+        params: { id: draftId },
+        body: {
+            plannedTerms: [
+                { season: "Winter", academicYear: "2026/2027", courses: [c1._id] },
+                { season: "Spring", academicYear: "2026/2027", courses: [c2._id] }
+            ]
+        }
+    });
+    assert.equal(goodUpdate.statusCode, 200);
+    assert.equal(goodUpdate.body.graduationPlan.plannedTerms.length, 2);
+
+    // --- Req 107: Cannot submit while cFailed is still unassigned and has no approved exit exam ---
+    const prematureSubmit = await call(planController.submitGraduationPlan, {
+        user: advisor1,
+        params: { id: draftId }
+    });
+    assert.equal(prematureSubmit.statusCode, 409);
+    assert.match(prematureSubmit.body.errors[0], /CSEN403/);
+
+    // --- Req 108: Advisor requests an exit exam for the student's single remaining unplaceable failed course ---
+    // Unassigned advisor cannot request
+    assert.equal(
+        (await call(exitExamController.createExitExamRequest, {
+            user: advisor2,
+            student: advisingStudent,
+            body: { course: cFailed._id, reason: "CSEN403 has no published offering in the upcoming terms" }
+        })).statusCode,
+        403
+    );
+    // Wrong course rejected
+    assert.equal(
+        (await call(exitExamController.createExitExamRequest, {
+            user: advisor1,
+            student: advisingStudent,
+            body: { course: c1._id, reason: "Wrong course" }
+        })).statusCode,
+        409
+    );
+    // Valid exit-exam request for cFailed
+    const examRes = await call(exitExamController.createExitExamRequest, {
+        user: advisor1,
+        student: advisingStudent,
+        body: { course: cFailed._id, reason: "CSEN403 is not offered in Winter, Spring, or Summer 2026/2027" }
+    });
+    assert.equal(examRes.statusCode, 201);
+    const examId = examRes.body.exitExamRequest._id;
+    assert.equal(examRes.body.exitExamRequest.status, "Pending");
+
+    // Link pending exit exam to the draft plan; submission must still be blocked while Pending
+    await call(planController.updateGraduationPlan, {
+        user: advisor1,
+        params: { id: draftId },
+        body: { exitExamRequest: examId }
+    });
+    const pendingSubmit = await call(planController.submitGraduationPlan, {
+        user: advisor1,
+        params: { id: draftId }
+    });
+    assert.equal(pendingSubmit.statusCode, 409);
+    assert.match(pendingSubmit.body.errors[0], /pending/i);
+
+    // --- Req 109: Coordinator approves or rejects an exit-exam request with a response note ---
+    // Blank response note rejected with 400
+    assert.equal(
+        (await call(exitExamController.decideExitExamRequest, {
+            user: coord,
+            params: { id: examId },
+            body: { decision: "Approved", responseNote: "   " }
+        })).statusCode,
+        400
+    );
+
+    // First test Coordinator REJECTION: requires Advisor to place the course in a valid term before submitting
+    const rejectExamRes = await call(exitExamController.decideExitExamRequest, {
+        user: coord,
+        params: { id: examId },
+        body: { decision: "Rejected", responseNote: "A Winter section will be opened; place CSEN403 in Winter." }
+    });
+    assert.equal(rejectExamRes.statusCode, 200);
+    assert.equal(rejectExamRes.body.exitExamRequest.status, "Rejected");
+
+    // Submission with rejected exit exam is blocked
+    const rejectedSubmit = await call(planController.submitGraduationPlan, {
+        user: advisor1,
+        params: { id: draftId }
+    });
+    assert.equal(rejectedSubmit.statusCode, 409);
+    assert.match(rejectedSubmit.body.errors[0], /rejected/i);
+
+    // --- Req 115: Advising student views status and Coordinator response for their exit-exam request ---
+    assert.equal(
+        (await call(exitExamController.getMyExitExamRequests, { user: normalStudentUser })).statusCode,
+        403
+    );
+    const studentExamsAfterReject = await call(exitExamController.getMyExitExamRequests, { user: studentUser });
+    assert.equal(studentExamsAfterReject.statusCode, 200);
+    assert.equal(studentExamsAfterReject.body.requests.length, 1);
+    assert.equal(studentExamsAfterReject.body.requests[0].status, "Rejected");
+    assert.equal(
+        studentExamsAfterReject.body.requests[0].responseNote,
+        "A Winter section will be opened; place CSEN403 in Winter."
+    );
+    // Another advising student does not see advisingStudent's exit-exam request
+    const otherStudentExams = await call(exitExamController.getMyExitExamRequests, { user: otherStudentUser });
+    assert.equal(otherStudentExams.body.requests.length, 0);
+
+    // Now test the Approved exit-exam path (resetting the exit-exam request to Pending and approving it)
+    M.ExitExamRequest.rows[0].status = "Pending";
+    const approveExamRes = await call(exitExamController.decideExitExamRequest, {
+        user: coord,
+        params: { id: examId },
+        body: { decision: "Approved", responseNote: "Confirmed CSEN403 cannot be repeated before graduation." }
+    });
+    assert.equal(approveExamRes.statusCode, 200);
+    assert.equal(approveExamRes.body.exitExamRequest.status, "Approved");
+
+    // Req 115: Advising student sees the Approved status and Coordinator response note
+    const studentExamsAfterApprove = await call(exitExamController.getMyExitExamRequests, { user: studentUser });
+    assert.equal(studentExamsAfterApprove.body.requests[0].status, "Approved");
+    assert.equal(
+        studentExamsAfterApprove.body.requests[0].responseNote,
+        "Confirmed CSEN403 cannot be repeated before graduation."
+    );
+
+    // --- Req 105: Advisor can delete a draft graduation plan, then recreate it ---
+    const deleteDraftRes = await call(planController.deleteGraduationPlan, {
+        user: advisor1,
+        params: { id: draftId }
+    });
+    assert.equal(deleteDraftRes.statusCode, 200);
+    assert.equal(M.GraduationPlan.rows.length, 0);
+
+    // Recreate the draft with c1 in Winter, c2 in Spring, and the approved exit exam replacing cFailed
+    const recreated = await call(planController.createGraduationPlan, {
+        user: advisor1,
+        body: {
+            student: advisingStudent.studentId,
+            exitExamRequest: examId,
+            plannedTerms: [
+                { season: "Winter", academicYear: "2026/2027", courses: [c1._id] },
+                { season: "Spring", academicYear: "2026/2027", courses: [c2._id] }
+            ]
+        }
+    });
+    assert.equal(recreated.statusCode, 201);
+    const finalPlanId = recreated.body.graduationPlan._id;
+
+    // --- Req 107: Advisor submits the finalized graduation plan; it becomes read-only ---
+    const submitRes = await call(planController.submitGraduationPlan, {
+        user: advisor1,
+        params: { id: finalPlanId }
+    });
+    assert.equal(submitRes.statusCode, 200);
+    assert.equal(submitRes.body.graduationPlan.status, "Submitted");
+    assert.ok(submitRes.body.graduationPlan.submittedAt);
+
+    // Req 104, 105, 107: Submitted plan cannot be updated, deleted, or submitted again
+    assert.equal(
+        (await call(planController.updateGraduationPlan, {
+            user: advisor1,
+            params: { id: finalPlanId },
+            body: { plannedTerms: [{ season: "Winter", academicYear: "2026/2027", courses: [c1._id] }] }
+        })).statusCode,
+        409
+    );
+    assert.equal(
+        (await call(planController.deleteGraduationPlan, {
+            user: advisor1,
+            params: { id: finalPlanId }
+        })).statusCode,
+        409
+    );
+    assert.equal(
+        (await call(planController.submitGraduationPlan, {
+            user: advisor1,
+            params: { id: finalPlanId }
+        })).statusCode,
+        409
+    );
+});

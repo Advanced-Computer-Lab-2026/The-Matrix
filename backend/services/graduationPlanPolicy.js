@@ -228,10 +228,14 @@ function validatePlan(context, plannedTerms, { requireComplete = false, exitExam
         }
     }
 
-    if (requireComplete) {
-        if (!plannedAt.size) add("EMPTY_PLAN", "The plan has no courses");
+    if ( exitExam && plannedAt.has(idOf(exitExam.course)) ) {
+        const examCourse = context.courseById.get(idOf(exitExam.course));
+        add("EXIT_EXAM_COURSE_PLANNED", `${examCourse?.code || "The exit-exam course"} is covered by an exit-exam request and cannot also be assigned to a term`);
+    }
 
+    if (requireComplete) {
         const approvedExitCourse = exitExam?.status === "Approved" ? idOf(exitExam.course) : null;
+        if (!plannedAt.size && !approvedExitCourse) add("EMPTY_PLAN", "The plan has no courses");
         const missing = context.remaining.filter(item =>
             !plannedAt.has(idOf(item.course)) && idOf(item.course) !== approvedExitCourse);
         if (missing.length) {

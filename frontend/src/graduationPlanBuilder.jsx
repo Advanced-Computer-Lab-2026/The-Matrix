@@ -105,7 +105,8 @@ function PlanEditor({ ctx, draft, onClose }) {
 
   const courses = data?.remainingCourses || [];
   const electives = data?.electiveChoices || [];
-  const assignedCount = Object.values(assignments).filter(Boolean).length;
+  const assignedCount = Object.entries(assignments)
+    .filter(([id, termId]) => Boolean(termId) && id !== examCourseId).length + (examCourseId ? 1 : 0);
   const missing = courses.filter((c) => !assignments[c._id] && c._id !== examCourseId);
   const plannedElectives = electives.filter((c) => assignments[c._id]).length;
   const missingElectives = Math.max(0, (data?.electiveSlots || 0) - plannedElectives);
@@ -113,11 +114,12 @@ function PlanEditor({ ctx, draft, onClose }) {
   const hours = useMemo(() => {
     const totals = {};
     for (const c of [...courses, ...electives]) {
+      if (c._id === examCourseId) continue;
       const termId = assignments[c._id];
       if (termId) totals[termId] = (totals[termId] || 0) + Number(c.creditHours || 0);
     }
     return totals;
-  }, [courses, electives, assignments]);
+  }, [courses, electives, assignments, examCourseId]);
   const overLimit = (data?.upcomingTerms || []).filter((t) => (hours[t._id] || 0) > t.creditLimit);
 
   const assign = (courseId, termId) => setAssignments((current) => ({ ...current, [courseId]: termId }));
@@ -127,7 +129,9 @@ function PlanEditor({ ctx, draft, onClose }) {
       .map((t) => ({
         season: t.season,
         academicYear: t.academicYear,
-        courses: Object.entries(assignments).filter(([, termId]) => termId === t._id).map(([id]) => id),
+        courses: Object.entries(assignments)
+          .filter(([id, termId]) => termId === t._id && id !== examCourseId)
+          .map(([id]) => id),
       }))
       .filter((t) => t.courses.length),
     exitExamRequest: useExitExam && approvedExam ? approvedExam._id : null,

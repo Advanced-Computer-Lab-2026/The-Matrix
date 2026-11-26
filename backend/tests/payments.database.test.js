@@ -128,6 +128,9 @@ test("extra-hours settlement over HTTP on an isolated MongoDB replica set", { sk
             const record = await FinancialRecord.findOne({ extraHoursRequest: f.id });
             const path = `/payments/financial-records/${record._id}/reverse`;
             assert.equal((await api("other", "POST", path, { reason: "Unauthorized" })).status, 403);
+            assert.equal((await api("coordinator", "POST", path, { reason: "Before cancellation" })).status, 409);
+            const cancel = await api("coordinator", "POST", `/payments/financial-records/${record._id}/cancel-request`, { reason: "Course removed" });
+            assert.equal(cancel.status, 200, JSON.stringify(cancel.body));
             const save = FinancialRecord.prototype.save;
             try {
                 FinancialRecord.prototype.save = async function (...args) {
@@ -137,7 +140,8 @@ test("extra-hours settlement over HTTP on an isolated MongoDB replica set", { sk
                 assert.equal((await api("coordinator", "POST", path, { reason: "Rollback test" })).status, 500);
             } finally { FinancialRecord.prototype.save = save; }
             assert.equal((await Student.findById(f.student._id)).walletBalance, 2600);
-            assert.equal((await ExtraHoursRequest.findById(f.id)).requestStatus, "Approved");
+            assert.equal((await ExtraHoursRequest.findById(f.id)).requestStatus, "Cancelled");
+            assert.equal((await ExtraHoursRequest.findById(f.id)).settlementStatus, "Paid");
             assert.equal(await Notification.countDocuments({ type: "refund_issued" }), 0);
             const outcomes = await Promise.all([1, 2].map(() => api("coordinator", "POST", path, { reason: "Course removed" })));
             assert.deepEqual(outcomes.map(result => result.status).sort(), [200, 400]);
@@ -152,6 +156,8 @@ test("extra-hours settlement over HTTP on an isolated MongoDB replica set", { sk
             await choose("Next Installment");
             await api("student", "POST", `/payments/extra-hours/${f.id}/defer`, { confirm: true });
             const record = await FinancialRecord.findOne({ extraHoursRequest: f.id });
+            const cancel = await api("coordinator", "POST", `/payments/financial-records/${record._id}/cancel-request`, { reason: "Course removed" });
+            assert.equal(cancel.status, 200, JSON.stringify(cancel.body));
             const result = await api("coordinator", "POST", `/payments/financial-records/${record._id}/reverse`, { reason: "Course removed" });
             assert.equal(result.status, 200, JSON.stringify(result.body));
             assert.equal((await Student.findById(f.student._id)).walletBalance, 5000);

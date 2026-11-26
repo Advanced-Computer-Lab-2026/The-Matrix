@@ -177,9 +177,11 @@ function buildDocument(record, request, student) {
         ...common,
         title: "Deferred-Payment Confirmation",
         label: "NOT A PAYMENT RECEIPT",
-        notice: "This confirms that the amount below will be added to your next university installment. No payment has been made.",
+        notice: record.status === "Cancelled"
+            ? "This deferred charge was cancelled and removed from your next university installment."
+            : "This confirms that the amount below will be added to your next university installment. No payment has been made.",
         installment: record.installment,
-        amountDue: money(record.amount),
+        amountDue: record.status === "Cancelled" ? 0 : money(record.amount),
         deferredChargeReference: record.deferredChargeReference,
         confirmedAt: record.confirmedAt,
         status: record.status

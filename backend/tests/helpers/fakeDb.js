@@ -67,7 +67,7 @@ function createFakeDb(refs = {}) {
     let clock = Date.parse("2026-11-01T08:00:00Z");
     const models = {};
     const defaultRefs = {
-        extraHoursRequest: "ExtraHoursRequest", user: "User", student: "Student", term: "AcademicTerm",
+        extraHoursRequest: "ExtraHoursRequest", user: "User", student: "Student", term: "AcademicTerm", assignedAdvisor: "User",
         "courses.course": "Course", "courses.offering": "CourseOffering", decidedBy: "User", syncedTerm: "AcademicTerm",
         relatedExtraHoursRequest: "ExtraHoursRequest", relatedFinancialRecord: "FinancialRecord", ...refs
     };
@@ -200,7 +200,7 @@ function createFakeDb(refs = {}) {
 
     for (const name of ["User", "Student", "AcademicTerm", "Course", "CourseOffering", "Schedule", "ExtraHoursRequest",
         "FinancialRecord", "WalletTransaction", "Notification", "SandboxCheckoutSession", "CalendarConnection",
-        "MandatoryRemovalRequest", "GraduationPlan", "ExitExamRequest", "RevokedToken", "ScheduleTemplate", "SchedulingPreference", "AcademicRecord", "SlotChangeRequest", "SwapRequest", "StudentTermStanding", "ProbationWarning"]) model(name);
+        "MandatoryRemovalRequest", "GraduationPlan", "ExitExamRequest", "RevokedToken", "ScheduleTemplate", "SchedulingPreference", "AcademicRecord", "SlotChangeRequest", "SwapRequest", "StudentTermStanding", "ProbationWarning", "ScheduleActivity"]) model(name);
 
     // Route `require("../models/X")` to the fakes.
     function install() {

@@ -31,6 +31,7 @@ test('118: two consecutive Winter/Spring observations send one warning per proba
   await checkAndSendProbationWarnings({now,mailer:async message=>messages.push(message)});
   assert.equal(messages.length,1); assert.equal(messages[0].to,f.user.email);
   assert.match(messages[0].text,/two consecutive Winter\/Spring semesters/);
+  assert.match(messages[0].text,/following semester, you may be subject to termination/);
   assert.match(messages[0].html,/Student &lt;Example&gt;/);
   assert.equal(M.ProbationWarning.rows[0].status,'Sent');
   f.current.isActive=false;

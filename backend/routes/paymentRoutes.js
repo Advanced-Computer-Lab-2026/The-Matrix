@@ -16,6 +16,7 @@ const {
     listFinancialRecords,
     getFinancialRecordDetails,
     refundOrCancelFinancialRecord,
+    cancelFinancialRecordRequest,
     exportFinancialRecords
 } = require("../controllers/extraHoursPaymentController");
 
@@ -57,9 +58,10 @@ router.get("/financial-records/export", ...coordinatorOrAdmin, exportFinancialRe
 // Requirement 101: View selected financial record details
 router.get("/financial-records/:recordId", ...coordinatorOrAdmin, getFinancialRecordDetails);
 // Requirement 102: Refund paid charge or cancel unpaid deferred charge
+router.post("/financial-records/:recordId/cancel-request", ...coordinatorOrAdmin, cancelFinancialRecordRequest);
 router.post("/financial-records/:recordId/reverse", ...coordinatorOrAdmin, refundOrCancelFinancialRecord);
 
 // Requirement 122: Coordinator Pending-Work Dashboard
-router.get("/pending-work-dashboard", ...coordinatorOrAdmin, getPendingWorkDashboard);
+router.get("/pending-work-dashboard", protect, authorize("coordinator"), getPendingWorkDashboard);
 
 module.exports = router;

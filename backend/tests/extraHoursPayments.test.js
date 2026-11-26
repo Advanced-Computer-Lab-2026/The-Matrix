@@ -48,7 +48,7 @@ function fixture({ wallet = 5000, totalCost = 2400, settlementStatus = "Awaiting
     const other = M.User.seed({ fullName: `Other ${n}`, email: `o${n}@student.guc.edu.eg`, role: "advising_student", enrollmentStatus: "active" });
     const advisorUser = M.User.seed({ fullName: "Dr. Advisor", email: `adv${n}@guc.edu.eg`, role: "advisor", enrollmentStatus: "active" });
     M.User.seed({ fullName: "Coordinator", email: `coord${n}@guc.edu.eg`, role: "coordinator", enrollmentStatus: "active" });
-    const student = M.Student.seed({ user: owner._id, studentId: `61-${String(10000 + n)}`, studentType: "advising", walletBalance: wallet, advisingRevision: 0 });
+    const student = M.Student.seed({ user: owner._id, studentId: `61-${String(10000 + n)}`, studentType: "advising", currentSemester: 7, gpa: 2, walletBalance: wallet, advisingRevision: 0 });
     M.Student.seed({ user: other._id, studentId: `61-${String(20000 + n)}`, studentType: "advising", walletBalance: 0, advisingRevision: 0 });
     const term = M.AcademicTerm.seed({ season, academicYear: "2026/2027" });
     const course = M.Course.seed({ code: "CSEN 701", name: "Embedded System Architecture", creditHours: 3 });
@@ -67,6 +67,79 @@ const recordsOf = f => M.FinancialRecord.rows.filter(r => String(r.extraHoursReq
 const notificationsOf = (user, type) => M.Notification.rows.filter(x => String(x.recipient) === String(user._id) && (!type || x.type === type));
 const choose = (f, option, user = f.user) => call(payments.chooseExtraHoursSettlement, user, { params: { requestId: f.id }, body: { settlementOption: option } });
 
+test("98–101 and 127: list and export use the same literal search and Cairo date range", async () => {
+    const f = fixture();
+    const staff = { role: "administrator" };
+    const paid = M.FinancialRecord.seed({
+        student: f.student._id, extraHoursRequest: f.id, amount: 800, status: "Paid",
+        settlementOption: "wallet", transactionReference: "TEST.[wallet]+"
+    });
+    const deferred = M.FinancialRecord.seed({
+        student: f.student._id, extraHoursRequest: f.id, amount: 800, status: "Deferred",
+        settlementOption: "deferred", deferredChargeReference: "TEST-DEF-123"
+    });
+    paid.createdAt = new Date("2026-11-26T21:59:59.999Z");
+    deferred.createdAt = new Date("2026-11-26T22:00:00.000Z");
+    const list = search => call(payments.listFinancialRecords, staff, { query: { search } });
+    assert.equal((await list(f.student.studentId)).body.total, 2);
+    assert.equal((await list(f.id)).body.total, 2);
+    assert.equal((await list(paid.transactionReference)).body.records[0].id, paid._id);
+    assert.equal((await list(deferred.deferredChargeReference)).body.records[0].id, deferred._id);
+    assert.equal((await list("[not a regex")).body.total, 0);
+    const dateOnly = await call(payments.listFinancialRecords, staff, {
+        query: { search: f.student.studentId, startDate: "2026-11-26", endDate: "2026-11-26" }
+    });
+    assert.deepEqual(dateOnly.body.records.map(record => record.id), [paid._id]);
+    for (const search of [f.student.studentId, "absent-student"]) {
+        const query = { search, startDate: "2026-11-26", endDate: "2026-11-26", settlementOption: "wallet", status: "Paid" };
+        const rows = (await call(payments.listFinancialRecords, staff, { query })).body.records;
+        const csv = (await call(payments.exportFinancialRecords, staff, { query })).text;
+        assert.equal(rows.length, search === f.student.studentId ? 1 : 0);
+        assert.equal(csv.trimEnd().split("\r\n").length, rows.length + 1);
+        rows.forEach(record => assert.ok(csv.includes(record.id)));
+    }
+    const details = await call(payments.getFinancialRecordDetails, staff, { params: { recordId: paid._id } });
+    assert.equal(details.body.record.extraHoursRequest._id, f.id);
+    assert.equal(details.body.record.canReverse, false);
+    assert.equal(details.body.record.canCancelRequest, true);
+    assert.equal((await call(payments.listFinancialRecords, f.user)).statusCode, 403);
+});
+
+test("102: cancelling a settled request removes only its unapplied additions and frees their seats", async () => {
+    const f = fixture();
+    const staff = { _id: M.User.rows.find(user => user.role === "coordinator")._id, role: "coordinator" };
+    await choose(f, "Pay Now");
+    await call(payments.payWithWallet, f.user, { params: { requestId: f.id } });
+    const record = recordsOf(f)[0];
+    const normalCourse = M.Course.seed({ code: "TEST-REGULAR", creditHours: 28 });
+    const slot = db.newId();
+    const offering = M.CourseOffering.seed({ slots: [{ _id: slot, maximumCapacity: 5, assignedStudentCount: 1 }] });
+    const regularOffering = M.CourseOffering.seed({ slots: [] });
+    const draft = M.Schedule.seed({
+        student: f.student._id, term: f.term._id, scheduleType: "advising", status: "Processed", version: 2,
+        selectedCreditHours: 31, allowedCreditHours: 31, extraCreditHours: 3,
+        courses: [
+            { course: normalCourse._id, offering: regularOffering._id, selectedSlots: [], mandatory: true },
+            { course: f.course._id, offering: offering._id, selectedSlots: [slot], extraHours: true }
+        ]
+    });
+    const slotChange = M.SlotChangeRequest.seed({ schedule: draft._id, course: f.course._id, status: "Pending" });
+    const input = { params: { recordId: record._id }, body: { reason: "Test cancellation" } };
+    assert.equal((await call(payments.cancelFinancialRecordRequest, staff, input)).statusCode, 409);
+    assert.equal(requestOf(f).requestStatus, "Approved");
+    draft.status = "Ready for Student Review";
+    const cancelled = await call(payments.cancelFinancialRecordRequest, staff, input);
+    assert.equal(cancelled.statusCode, 200, cancelled.body?.message);
+    assert.equal(requestOf(f).settlementStatus, "Paid");
+    assert.equal(draft.status, "Draft");
+    assert.deepEqual(draft.courses.map(item => item.course), [normalCourse._id]);
+    assert.equal(draft.allowedCreditHours, 28);
+    assert.equal(draft.extraCreditHours, 0);
+    assert.equal(offering.slots[0].assignedStudentCount, 0);
+    assert.equal(slotChange.status, "Withdrawn");
+    assert.equal((await call(payments.refundOrCancelFinancialRecord, staff, input)).statusCode, 200);
+});
+
 test('117: committed refunds and deferred cancellations notify only the owning student, once', async () => {
     for (const deferred of [false,true]) {
         const f=fixture();
@@ -75,7 +148,11 @@ test('117: committed refunds and deferred cancellations notify only the owning s
         const record=recordsOf(f)[0];
         const coordinator=M.User.rows.find(user=>user.role==='coordinator');
         const before=f.student.walletBalance;
-        const response=await call(payments.refundOrCancelFinancialRecord,{_id:coordinator._id,role:'coordinator'},{params:{recordId:record._id},body:{reason:'No longer needed'}});
+        const staff = { _id: coordinator._id, role: "coordinator" };
+        const input = { params: { recordId: record._id }, body: { reason: "No longer needed" } };
+        assert.equal((await call(payments.refundOrCancelFinancialRecord, staff, input)).statusCode, 409);
+        assert.equal((await call(payments.cancelFinancialRecordRequest, staff, input)).statusCode, 200);
+        const response = await call(payments.refundOrCancelFinancialRecord, staff, input);
         assert.equal(response.statusCode,200);
         const type=deferred?'deferred_charge_cancelled':'refund_issued';
         assert.equal(notificationsOf(f.owner,type).length,1);
@@ -84,6 +161,12 @@ test('117: committed refunds and deferred cancellations notify only the owning s
         assert.equal(requestOf(f).requestStatus,'Cancelled');
         assert.equal(requestOf(f).settlementStatus,deferred?'Cancelled':'Refunded');
         assert.equal(f.student.walletBalance,deferred?before:before+f.request.totalCost);
+        assert.equal(recordsOf(f)[0].reversalHistory.length, 1);
+        if (deferred) {
+            const document = policy.buildDocument(recordsOf(f)[0], requestOf(f), f.student);
+            assert.equal(document.amountDue, 0);
+            assert.match(document.notice, /removed from your next university installment/);
+        }
         const repeated=await call(payments.refundOrCancelFinancialRecord,{_id:coordinator._id,role:'coordinator'},{params:{recordId:record._id},body:{reason:'Retry'}});
         assert.equal(repeated.statusCode,400);
         assert.equal(notificationsOf(f.owner,type).length,1);
@@ -94,6 +177,9 @@ test('117: notification storage failure does not undo a completed refund', async
     const f=fixture();
     await choose(f,'Pay Now'); await call(payments.payWithWallet,f.user,{params:{requestId:f.id}});
     const record=recordsOf(f)[0];
+    const staff = { _id: M.User.rows.find(user => user.role === "coordinator")._id, role: "coordinator" };
+    assert.equal((await call(payments.cancelFinancialRecordRequest, staff, { params: { recordId: record._id },
+        body: { reason: "Cancel previously approved request" } })).statusCode, 200);
     const insert=M.Notification.insertMany;
     M.Notification.insertMany=async()=>{throw new Error('Notification storage unavailable');};
     try {

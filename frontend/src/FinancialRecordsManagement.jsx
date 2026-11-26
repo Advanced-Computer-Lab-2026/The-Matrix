@@ -1,155 +1,158 @@
 import React, { useState } from "react";
+import { Button } from "@mui/material";
 import { saveBlob } from "./api.js";
-import { Badge, ErrorBox, Field, FilterBar, Loading, Modal, Notice, Pagination, Panel, Select, Table, date } from "./components.jsx";
+import { Badge, Confirm, ErrorBox, Field, FilterBar, Loading, Modal, Pagination, Panel, Select, Table, idOf, useResource } from "./components.jsx";
 
-const root = "/payments";
-const egp = (value) => new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" }).format(value || 0);
+const root = "/payments/financial-records";
+const pageSize = 10;
+const emptyFilters = { search: "", status: "", settlementOption: "", startDate: "", endDate: "" };
+const methods = { wallet: "Wallet", gateway: "Gateway", deferred: "Deferred" };
+const statuses = ["Pending", "Paid", "Deferred", "Failed", "Cancelled", "Refunded"];
+const currency = new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" });
+const formatter = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo"
+});
+const formatDate = value => value ? formatter.format(new Date(value)) : "—";
+const formatAmount = value => currency.format(value ?? 0);
 
 export function FinancialRecordsManagement({ ctx }) {
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [settlementOption, setSettlementOption] = useState("");
-  const [selectedRecordId, setSelectedRecordId] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [filters, setFilters] = useState(emptyFilters);
+  const [selected, setSelected] = useState(null);
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const pageSize = 10;
-  const changeFilter = (setter, value) => { setter(value); setPage(1); };
 
-  const queryParams = new URLSearchParams(
-    Object.entries({ search, status, settlementOption }).filter(([, v]) => v)
-  ).toString();
-
-  const [recordsData, setRecordsData] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  const fetchRecords = async (signal) => {
-    setLoading(true);
-    try {
-      const res = await ctx.api(`${root}/financial-records?${queryParams ? `${queryParams}&` : ""}page=${page}&limit=${pageSize}`, { signal });
-      if (signal?.aborted) return;
-      setRecordsData(res.records || []);
-      setTotal(res.total || 0);
-      setError(null);
-    } catch (err) {
-      if (!signal?.aborted) setError(err);
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
+  const query = new URLSearchParams(Object.entries({ ...filters, search: filters.search.trim() }).filter(([, value]) => value));
+  const listQuery = new URLSearchParams(query);
+  listQuery.set("page", page);
+  listQuery.set("limit", pageSize);
+  const invalidRange = filters.startDate && filters.endDate && filters.startDate > filters.endDate;
+  const list = useResource(signal => invalidRange ? null : ctx.api(`${root}?${listQuery}`, { signal }), [String(listQuery)]);
+  const change = (key, value) => {
+    setFilters(current => ({ ...current, [key]: value }));
+    setPage(1);
   };
 
-  React.useEffect(() => {
-    const controller = new AbortController();
-    fetchRecords(controller.signal);
-    return () => controller.abort();
-  }, [queryParams, page]);
-
-  const handleExport = async () => {
+  async function exportRecords() {
+    setExporting(true);
     try {
-      const blob = await ctx.api(`${root}/financial-records/export${queryParams ? `?${queryParams}` : ""}`, { binary: true });
+      const blob = await ctx.api(`${root}/export?${query}`, { binary: true });
       saveBlob(blob, "financial-records-export.csv");
-      ctx.notify("Financial records exported successfully.");
-    } catch (err) {
-      ctx.notify("Failed to export financial records.", "error");
+      ctx.notify("Financial records exported.");
+    } catch (error) {
+      ctx.notify(error.message || "Could not export financial records.", "error");
+    } finally {
+      setExporting(false);
     }
-  };
+  }
 
   return (
-    <Panel title="Extra-Hours Financial Records" action={<button type="button" onClick={handleExport}>Export CSV</button>}>
-      <FilterBar label="Financial record filters" activeCount={[search, status, settlementOption].filter(Boolean).length}
-        moreCount={Number(Boolean(settlementOption))}
-        onClear={() => { setSearch(""); setStatus(""); setSettlementOption(""); setPage(1); }}
-        more={<Select label="Settlement option" empty="All options" value={settlementOption} onChange={value => changeFilter(setSettlementOption, value)}
-          options={[{ value: "wallet", label: "Wallet" }, { value: "gateway", label: "Gateway" }, { value: "deferred", label: "Deferred" }]} />}>
+    <Panel action={<Button variant="outlined" disabled={Boolean(invalidRange) || Boolean(list.error)}
+      loading={exporting} onClick={exportRecords}>Export CSV</Button>}>
+      <FilterBar label="Financial record filters" activeCount={Object.values(filters).filter(Boolean).length}
+        moreCount={[filters.settlementOption, filters.startDate, filters.endDate].filter(Boolean).length}
+        onClear={() => { setFilters(emptyFilters); setPage(1); }}
+        more={<>
+          <Select label="Settlement option" empty="All options" value={filters.settlementOption}
+            onChange={value => change("settlementOption", value)}
+            options={Object.entries(methods).map(([value, label]) => ({ value, label }))} />
+          <Field label="From date (Cairo)"><input type="date" value={filters.startDate}
+            onChange={event => change("startDate", event.target.value)} /></Field>
+          <Field label="Through date (Cairo)"><input type="date" value={filters.endDate}
+            onChange={event => change("endDate", event.target.value)} /></Field>
+        </>}>
         <Field label="Search student ID, request ID or reference">
-          <input type="search" value={search} onChange={(e) => changeFilter(setSearch, e.target.value)} placeholder="Search records..." />
+          <input type="search" value={filters.search} maxLength={200} onChange={event => change("search", event.target.value)} />
         </Field>
-        <Select label="Status" empty="All statuses" value={status} onChange={value => changeFilter(setStatus, value)}
-          options={["Pending", "Paid", "Deferred", "Failed", "Cancelled", "Refunded"]} />
+        <Select label="Status" empty="All statuses" value={filters.status} options={statuses}
+          onChange={value => change("status", value)} />
       </FilterBar>
-
-      <ErrorBox error={error} />
-      {loading ? <Loading /> : (
-        <Table paginate={false} onOpenRow={row => setSelectedRecordId(row.id)} rows={recordsData} label="Financial Records" empty="No financial records found." columns={[
-          { label: "Student ID", render: (r) => r.student?.studentId || "—" },
-          { label: "Student Name", render: (r) => r.student?.user?.fullName || "—" },
-          { label: "Amount", render: (r) => egp(r.amount) },
-          { label: "Option", render: (r) => r.settlementOption },
-          { label: "Status", render: (r) => <Badge>{r.status}</Badge> },
-          { label: "Reference", render: (r) => r.transactionRef || r.deferredChargeRef || "—" },
-          { label: "Date", render: (r) => date(r.date) },
-          { label: "Actions", render: (r) => <button type="button" onClick={() => setSelectedRecordId(r.id)}>Details / Reverse</button> }
-        ]} />
-      )}
-
-      {!error && <Pagination page={page} total={total} pageSize={pageSize} onPageChange={setPage}
-        loading={loading} noun="financial records" />}
-
-      {selectedRecordId && (
-        <Modal title="Financial Record Details" onClose={() => setSelectedRecordId(null)}>
-          <FinancialRecordDetails ctx={ctx} recordId={selectedRecordId} onUpdated={() => { setSelectedRecordId(null); fetchRecords(); }} />
-        </Modal>
-      )}
+      {invalidRange ? <ErrorBox error={new Error("The start date must be on or before the end date.")} /> :
+        list.error ? <ErrorBox error={list.error} retry={list.reload} /> :
+        list.loading ? <Loading /> : <>
+          <Table paginate={false} onOpenRow={row => setSelected(row.id)} rows={list.data?.records || []}
+            label="Financial records" empty="No financial records found." columns={[
+              { label: "Student", render: row => <>{row.student?.studentId || "—"}<small>{row.student?.user?.fullName}</small></> },
+              { label: "Request ID", render: row => idOf(row.request) || "—" },
+              { label: "Amount", render: row => formatAmount(row.amount) },
+              { label: "Settlement", render: row => methods[row.settlementOption] || "—" },
+              { label: "Status", render: row => <Badge>{row.status}</Badge> },
+              { label: "Reference", render: row => row.transactionRef || row.deferredChargeRef || "—" },
+              { label: "Date", render: row => formatDate(row.date) },
+              { label: "Actions", render: row => <Button onClick={() => setSelected(row.id)}>Details</Button> }
+            ]} />
+          <Pagination page={page} total={list.data?.total || 0} pageSize={pageSize} onPageChange={setPage}
+            noun="financial records" />
+        </>}
+      {selected && <FinancialRecordDetails key={selected} ctx={ctx} recordId={selected}
+        onClose={() => setSelected(null)} onUpdated={list.reload} />}
     </Panel>
   );
 }
 
-function FinancialRecordDetails({ ctx, recordId, onUpdated }) {
-  const [record, setRecord] = useState(null);
+function FinancialRecordDetails({ ctx, recordId, onClose, onUpdated }) {
+  const detail = useResource(signal => ctx.api(`${root}/${recordId}`, { signal }), [recordId]);
   const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const record = detail.data?.record;
+  const request = record?.extraHoursRequest;
+  const refund = record?.status === "Paid";
+  const action = record?.canReverse ? (refund ? "Refund to wallet" : "Cancel deferred charge")
+    : record?.canCancelRequest ? "Cancel extra-hours request" : "";
 
-  React.useEffect(() => {
-    ctx.api(`${root}/financial-records/${recordId}`).then(res => setRecord(res.record)).catch(setError);
-  }, [recordId]);
+  async function submit() {
+    const operation = record.canReverse ? "reverse" : "cancel-request";
+    await ctx.api(`${root}/${recordId}/${operation}`, { method: "POST", body: { reason: reason.trim() } });
+    setReason("");
+    detail.reload();
+    onUpdated();
+    ctx.notify(record.canReverse ? "Financial record reversed." : "Request cancelled. The financial reversal is now available.");
+  }
 
-  const handleReverse = async () => {
-    if (!window.confirm("Are you sure you want to refund/cancel this record and revoke related extra hours?")) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await ctx.api(`${root}/financial-records/${recordId}/reverse`, { method: "POST", body: { reason } });
-      ctx.notify("Financial record reversed successfully.");
-      onUpdated?.();
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const confirmation = record?.canReverse
+    ? refund ? "The payment will be credited to the student's wallet."
+      : "The charge will be removed from the next installment. The wallet balance stays the same."
+    : "This cancels the request and removes any unapplied extra-hours additions. You can then reverse the charge.";
 
-  if (!record) return <Loading />;
-
-  const canReverse = ["Paid", "Deferred"].includes(record.status);
-
-  return (
-    <div>
-      <ErrorBox error={error} />
-      <div className="detail-grid">
-        <div><small>Student</small><b>{record.student?.user?.fullName} ({record.student?.studentId})</b></div>
-        <div><small>Amount</small><b>{egp(record.amount)}</b></div>
-        <div><small>Status</small><b><Badge>{record.status}</Badge></b></div>
-        <div><small>Settlement Option</small><b>{record.settlementOption}</b></div>
-        <div><small>Reference</small><b>{record.transactionReference || record.deferredChargeReference || "—"}</b></div>
-      </div>
-
-      {canReverse && (
-        <div style={{ marginTop: "20px" }}>
-          <h4>Administrative Reversal (Refund / Cancel)</h4>
-          <p className="muted-text">Refunding a paid charge returns funds to the student wallet. Cancelling a deferred charge removes it from the next installment.</p>
-          <div className="form-group">
-            <label>Reason for reversal</label>
-            <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Enter reason..." />
-          </div>
-          <div className="form-actions">
-            <button type="button" className="primary" disabled={busy} onClick={handleReverse}>
-              {busy ? "Processing..." : record.status === "Paid" ? "Refund to Wallet & Revoke Hours" : "Cancel Deferred Charge & Revoke Hours"}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <>
+    <Modal title="Financial record details" onClose={onClose}>
+      {detail.error ? <ErrorBox error={detail.error} retry={detail.reload} /> : detail.loading ? <Loading /> : record && <>
+        <dl className="extra-hours-record-fields">
+          <div><dt>Student</dt><dd>{record.student?.user?.fullName || "—"}<small>{record.student?.studentId}</small></dd></div>
+          <div><dt>Request ID</dt><dd>{idOf(request) || record.requestId || "—"}</dd></div>
+          <div><dt>Request status</dt><dd>{request?.requestStatus || "—"}</dd></div>
+          <div><dt>Academic term</dt><dd>{request?.term ? `${request.term.season} ${request.term.academicYear}` : "—"}</dd></div>
+          <div><dt>Requested hours</dt><dd>{request?.requestedHours ?? "—"}</dd></div>
+          <div><dt>Amount</dt><dd>{formatAmount(record.amount)}</dd></div>
+          <div><dt>Status</dt><dd><Badge>{record.status}</Badge></dd></div>
+          <div><dt>Settlement option</dt><dd>{methods[record.settlementOption] || "—"}</dd></div>
+          <div><dt>Reference</dt><dd>{record.transactionReference || record.deferredChargeReference || "—"}</dd></div>
+          <div><dt>Recorded (Cairo)</dt><dd>{formatDate(record.createdAt)}</dd></div>
+          {record.paidAt && <div><dt>Paid (Cairo)</dt><dd>{formatDate(record.paidAt)}</dd></div>}
+          {record.confirmedAt && <div><dt>Confirmed (Cairo)</dt><dd>{formatDate(record.confirmedAt)}</dd></div>}
+          {record.installment && <div><dt>Installment</dt><dd>{record.installment}</dd></div>}
+        </dl>
+        {request?.courses?.length > 0 && <Table label="Requested courses" rows={request.courses} columns={[
+          { label: "Course", render: item => item.course?.code || "—" },
+          { label: "Hours", key: "hours" }
+        ]} />}
+        {!!record.reversalHistory?.length && <Panel title="Reversal history">
+          <Table label="Reversal history" rows={record.reversalHistory} columns={[
+            { label: "Action", render: item => item.type === "refund" ? "Refund" : "Deferred cancellation" },
+            { label: "Amount", render: item => formatAmount(item.amount) },
+            { label: "Reason", key: "reason" },
+            { label: "By", render: item => item.performedBy?.fullName || idOf(item.performedBy) || "—" },
+            { label: "Date", render: item => formatDate(item.createdAt) }
+          ]} />
+        </Panel>}
+        {action ? <div className="form-actions">
+          <Field label={record.canReverse ? "Reason for reversal" : "Reason for cancellation"}>
+            <input value={reason} maxLength={5000} onChange={event => setReason(event.target.value)} />
+          </Field>
+          <Button color="error" variant="outlined" disabled={!reason.trim()} onClick={() => setConfirming(true)}>{action}</Button>
+        </div> : record.reversalBlockedReason && <p>{record.reversalBlockedReason}</p>}
+      </>}
+    </Modal>
+    {confirming && record && <Confirm title={action} text={confirmation} confirmLabel={action}
+      onConfirm={submit} onClose={() => setConfirming(false)} />}
+  </>;
 }

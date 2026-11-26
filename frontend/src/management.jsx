@@ -32,8 +32,6 @@ import { DAYS, termsFrom, useTerms } from "./students.jsx";
 import { offeringPayload, slotPayload, remainingCapacity } from "./offeringForm.js";
 import { TEACHING_PERIODS, teachingPeriodForSlot } from "./scheduleDays.js";
 import { OfferingDuplication } from "./OfferingDuplication.jsx";
-import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
-import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 function Choices({ label, options, value, onChange }) {
   return (
     <fieldset className="choices">

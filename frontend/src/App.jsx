@@ -36,6 +36,8 @@ import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 import { NotificationFeed } from "./NotificationFeed.jsx";
 import { useNotifications } from "./useNotifications.js";
 import { PaymentHistory } from "./payments.jsx";
+import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
+import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -78,7 +80,6 @@ const navigation = {
     ["schedule", "My schedule", "▦"],
     ["preferences", "Preferences", "≡"],
     ["history", "Academic history", "▤"],
-    ["wallet", "Wallet", "◉"],
     ["payments", "Payments", "▣"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
@@ -95,6 +96,8 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   coordinator: [
+    ["financial-records", "Financial records", "▣"],
+    ["pending-work", "Pending work", "≡"],
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
     ["graduation-plans", "Graduation plans", "◎"],
@@ -109,6 +112,7 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   administrator: [
+    ["financial-records", "Financial records", "▣"],
     ["home", "Dashboard", "◈"],
     ["students", "Students", "♙"],
     ["schedule-activity", "Schedule activity", "↻"],
@@ -341,9 +345,9 @@ const portalGroups = [
   ["groups", "Groups & swaps", ["alternatives", "swaps"]],
   ["academics", "Academics", ["history", "terms", "courses", "offerings"]],
   ["graduation", "Graduation", ["graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams"]],
-  ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals"]],
+  ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals", "pending-work"]],
   ["people", "Users", ["students", "advisors"]],
-  ["finance", "Finances", ["wallet", "payments"]],
+  ["finance", "Finances", ["payments", "financial-records"]],
 ];
 
 function portalMenus(currentNav) {
@@ -809,6 +813,18 @@ export default function App() {
     ) : (
       <MissingStudent resource={studentsResource} />
     );
+  else if (page === "financial-records") content = (
+    <>
+      <PageTitle title="Financial records" />
+      <FinancialRecordsManagement ctx={ctx} />
+    </>
+  );
+  else if (page === "pending-work") content = (
+    <>
+      <PageTitle title="Pending work" />
+      <PendingWorkDashboard ctx={ctx} />
+    </>
+  );
   else if (page === "payments") content = (
     <>
       <PageTitle title="Payments" description="Review your payment history and the status of each payment." />

@@ -223,14 +223,17 @@ result = {
         };
     } else {
         const settlement = requests.extraHours?.find(item =>
-            ["Awaiting Payment Choice", "Deferred to Next Installment"].includes(item.settlementStatus)
+            (!item.requestStatus || item.requestStatus === "Approved") &&
+            ["Awaiting Payment Choice", "Failed", "Cancelled", "Deferred to Next Installment"].includes(item.settlementStatus)
         );
         if (settlement) {
             result = {
                 workflowStatus: settlement.settlementStatus,
-                blockingStep: settlement.settlementStatus === "Awaiting Payment Choice"
-                    ? "Student payment choice"
-                    : "Next installment",
+                blockingStep: settlement.settlementStatus === "Deferred to Next Installment"
+                    ? "Next installment"
+                    : settlement.settlementStatus === "Awaiting Payment Choice" && (!settlement.settlementOption || settlement.settlementOption === "None")
+                        ? "Student payment choice"
+                        : "Student settlement confirmation",
                 workflowLastUpdated: settlement.updatedAt || settlement.decidedAt || result.workflowLastUpdated
             };
         }
@@ -240,7 +243,7 @@ result = {
     return result;
 }
 
-async function calculate(students, termId = null) {
+async function calculate(students, termId = null, { includeRequests = false } = {}) {
     const term = await resolveTerm(termId);
     const studentIds = students.map(student => student._id);
 
@@ -294,23 +297,18 @@ async function calculate(students, termId = null) {
                 String(swap.completedWith) === String(student._id)
         );
 
+        const requests = {
+            slotChanges: slotChanges.filter(item =>
+                String(item.student) === String(student._id) &&
+                schedule && String(item.schedule) === String(schedule._id)
+            ),
+            extraHours: extraHours.filter(item => String(item.student) === String(student._id)),
+            mandatoryRemovals: mandatoryRemovals.filter(item => String(item.student) === String(student._id))
+        };
         return {
             ...student,
-            ...derive(
-                student,
-                term,
-                schedule,
-                studentSwaps,
-                activities,
-                {
-                    slotChanges: slotChanges.filter(item =>
-                        String(item.student) === String(student._id) &&
-                        schedule && String(item.schedule) === String(schedule._id)
-                    ),
-                    extraHours: extraHours.filter(item => String(item.student) === String(student._id)),
-                    mandatoryRemovals: mandatoryRemovals.filter(item => String(item.student) === String(student._id))
-                }
-            )
+            ...derive(student, term, schedule, studentSwaps, activities, requests),
+            ...(includeRequests ? { requests: { ...requests, swaps: studentSwaps } } : {})
         };
     });
 }

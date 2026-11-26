@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import {
   FilterBar,
   Badge,
+  Confirm,
   DetailScreen,
   Empty,
   ErrorBox,
@@ -49,6 +50,12 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [studentTab, setStudentTab] = useState("new");
+  const [withdrawingId, setWithdrawingId] = useState(null);
+  useEffect(() => {
+    if (isStudent && ctx.notificationTarget &&
+        (ctx.notificationTarget.relatedEntityType === "SlotChangeRequest" ||
+         ctx.notificationTarget.type?.startsWith("slot_change_"))) setStudentTab("history");
+  }, [isStudent, ctx.notificationTarget]);
 
   const query = new URLSearchParams(
     Object.entries({
@@ -126,12 +133,19 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
       ctx.reloadStudents?.();
       onScheduleUpdated?.();
       ctx.notify("Slot-change request withdrawn.");
-    } catch (err) {
-      setError(err);
     } finally {
       setBusy(false);
     }
   }
+
+  const withdrawalConfirmation = withdrawingId && (
+    <Confirm
+      title="Withdraw slot-change request?"
+      text="Are you sure you want to withdraw this slot-change request? Your advisor will no longer review it."
+      onClose={() => setWithdrawingId(null)}
+      onConfirm={() => withdrawRequest(withdrawingId)}
+    />
+  );
 
   async function decideRequest(status) {
     setBusy(true);
@@ -191,7 +205,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                   <div className="slot-change-request-footer"><small>{date(request.submittedAt)}</small>
                     <div className="inline-actions">
                       <Button type="button" size="small" disabled={busy} onClick={() => setSelected(request._id)}>View details</Button>
-                      {request.status === "Pending" && <Button type="button" size="small" color="error" disabled={busy} onClick={() => withdrawRequest(request._id)}>Withdraw</Button>}
+                      {request.status === "Pending" && <Button type="button" size="small" variant="contained" color="error" disabled={busy} onClick={() => setWithdrawingId(request._id)}>Withdraw</Button>}
                     </div>
                   </div>
                 </article>)}
@@ -205,12 +219,14 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
             </>
           ))}
         </div>
+        {withdrawalConfirmation}
       </div>
     );
   }
 
   return (
     <>
+      {withdrawalConfirmation}
       <div hidden={Boolean(selected)}>
         {isStudent && targetStudentId && (
           <SlotChangeRequestForm
@@ -386,13 +402,15 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                         Open request
                       </button>
                       {isStudent && r.status === "Pending" && (
-                        <button
+                        <Button
+                          variant="contained"
+                          color="error"
                           type="button"
                           disabled={busy}
-                          onClick={() => withdrawRequest(r._id)}
+                          onClick={() => setWithdrawingId(r._id)}
                         >
                           Withdraw
-                        </button>
+                        </Button>
                       )}
                     </div>
                   ),
@@ -499,13 +517,15 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
 
                 {isStudent && request.status === "Pending" && (
                   <div className="form-actions" style={{ marginTop: "16px" }}>
-                    <button
+                    <Button
+                      variant="contained"
+                      color="error"
                       type="button"
                       disabled={busy}
-                      onClick={() => withdrawRequest(request._id)}
+                      onClick={() => setWithdrawingId(request._id)}
                     >
                       Withdraw pending request
-                    </button>
+                    </Button>
                   </div>
                 )}
 

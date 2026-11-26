@@ -663,6 +663,7 @@ async function getSlotChangeRequest(req, res) {
 // Requirement 42: Advising student withdraws their own pending slot-change request.
 async function withdrawSlotChangeRequest(req, res) {
     let session;
+    let studentLabel;
     try {
         if (req.user?.role !== "advising_student") {
             return res.status(403).json({ message: "Only advising students can withdraw slot-change requests" });
@@ -682,6 +683,7 @@ async function withdrawSlotChangeRequest(req, res) {
             if (idOf(student.user) !== idOf(req.user)) {
                 fail(403, "You can only withdraw your own slot-change requests");
             }
+            studentLabel = `${req.user.fullName || "Student"} (${student.studentId})`;
             if (existing.status !== "Pending") {
                 fail(409, "Only a Pending slot-change request may be withdrawn");
             }
@@ -705,7 +707,7 @@ async function withdrawSlotChangeRequest(req, res) {
         await notifyAssignedAdvisor(updated.student, {
             type: TYPES.SLOT_CHANGE_WITHDRAWN,
             title: "Slot-change request withdrawn",
-            message: `An assigned student withdrew their ${updated.componentType} slot-change request.`,
+            message: `${studentLabel} withdrew their ${updated.componentType} slot-change request.`,
             relatedEntityType: "SlotChangeRequest",
             relatedEntityId: updated._id,
             dedupeKey: `slot-change-withdrawn:${updated._id}`

@@ -316,7 +316,7 @@ export function Confirm({ title, text, onConfirm, onClose }) {
     }
   }
   return (
-    <Modal title={title} onClose={() => !busy && onClose()}>
+    <Modal className="confirmation-dialog" title={title} onClose={() => !busy && onClose()}>
       <p>{text}</p>
       <ErrorBox error={error} />
       <div className="form-actions">

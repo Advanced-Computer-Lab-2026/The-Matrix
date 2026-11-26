@@ -747,20 +747,22 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
   const [saving, setSaving] = useState(false);
   const [transitionError, setTransitionError] = useState(null);
   const canMarkReady = resource.data?.valid === true && resource.data.issues.length === 0;
+  const issues = [...(resource.data?.issues || []), ...(resource.data?.processingIssues || [])];
+  const allChecksPassed = resource.data?.valid === true && issues.length === 0;
   return (
     <Modal title="Schedule validation" className="schedule-validation-dialog" onClose={onClose} busy={saving}>
     <div id="schedule-validation" className="validation-content">
       <p className="validation-intro">Review all required checks before sharing or processing this schedule.</p>
       <ErrorBox error={resource.error || transitionError} retry={resource.reload} />
       {resource.loading ? <Loading /> : resource.data && <>
-        <div className={`validation-result ${resource.data.valid ? "is-valid" : "has-issues"}`} role="status">
+        <div className={`validation-result ${allChecksPassed ? "is-valid" : "has-issues"}`} role="status">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
-            {resource.data.valid ? <path d="m7.5 12 3 3 6-6" /> : <path d="M12 7v6m0 3v1" />}
+            {allChecksPassed ? <path d="m7.5 12 3 3 6-6" /> : <path d="M12 7v6m0 3v1" />}
           </svg>
           <div className="validation-result-copy">
-            <strong>{resource.data.valid ? "All checks passed" : `${resource.data.issues.length} blocking issue${resource.data.issues.length === 1 ? "" : "s"} to resolve`}</strong>
-            {resource.data.valid ? <p>No blocking validation issues found.</p> :
+            <strong>{allChecksPassed ? "All checks passed" : `${issues.length} blocking issue${issues.length === 1 ? "" : "s"} to resolve`}</strong>
+            {allChecksPassed ? <p>No blocking validation issues found.</p> :
               <ul>{resource.data.issues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul>}
           </div>
           <Badge>{resource.data.status}</Badge>
@@ -770,6 +772,10 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
           <div><dt>Allowed credits</dt><dd>{resource.data.allowedCreditHours} <span>CH</span></dd></div>
           <div><dt>Approved extra hours</dt><dd>{resource.data.approvedExtraCreditHours} <span>CH</span></dd></div>
         </dl>
+        {resource.data.processingIssues?.length > 0 && <Notice kind="error">
+          <strong>Resolve before processing</strong>
+          <ul>{resource.data.processingIssues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul>
+        </Notice>}
         {resource.data.status === "Draft" && <div className="validation-actions">
           <p>{resource.data.valid ? "The schedule can be shared with the student for review." : "Resolve all blocking issues to enable student review."}</p>
           <button className="primary" disabled={saving || !canMarkReady} onClick={async () => {
@@ -785,10 +791,6 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
         </div>}
         {["Ready for Student Review", "Ready to Process"].includes(resource.data.status) && <div className="validation-workflow">
           <p className="validation-help">The student can review this schedule. Processing finalizes it and closes slot-change requests.</p>
-          {resource.data.processingIssues?.length > 0 && <Notice kind="error">
-            <strong>Resolve before processing</strong>
-            <ul>{resource.data.processingIssues.map(issue => <li key={issue.code}>{issue.message}</li>)}</ul>
-          </Notice>}
           <button className="primary" disabled={saving || !resource.data.canProcess} onClick={async () => {
             setSaving(true); setTransitionError(null);
             try {
@@ -928,7 +930,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
         }
         action={
           <div className="schedule-page-actions">
-            {active && canValidateSchedule && (
+            {canValidateSchedule && (
               <Button type="button" variant="contained" className="schedule-action-button schedule-action-primary"
                 aria-haspopup="dialog" onClick={() => setScheduleAction("validation")}
                 startIcon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3 4 6v6c0 4 8 9 8 9s8-5 8-9V6l-8-3Z" /><path d="m8 12 3 3 5-6" /></svg>}>

@@ -1,5 +1,5 @@
 import { Button, Chip, Stack } from "@mui/material";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   FilterBar,
   BackButton,
@@ -1046,7 +1046,29 @@ const preferenceTypes = [
   "preferred_group",
   "desired_day_off",
 ];
+function PreferenceNoteEditor({ value = "", disabled, onChange }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(value);
+  useEffect(() => { setText(value); setEditing(false); }, [value]);
+  return <div className={`preference-note preference-note-editor${editing ? " is-editing" : ""}`}>
+    {editing ? <div className="preference-note-box">
+      <Field label="Optional note"><textarea autoFocus rows={2} maxLength={2000} value={text} disabled={disabled}
+        placeholder="Add any details that help your advisor" onChange={event => setText(event.target.value)} /></Field>
+      <div className="preference-note-actions">
+        <small>Saved with Save preferences.</small>
+        {value && <Button type="button" size="small" color="error" disabled={disabled} onClick={() => { onChange(""); setText(""); setEditing(false); }}>Delete note</Button>}
+        <Button type="button" size="small" disabled={disabled} onClick={() => { setText(value); setEditing(false); }}>Cancel</Button>
+        <Button type="button" size="small" variant="contained" disabled={disabled} onClick={() => { onChange(text.trim()); setEditing(false); }}>Done</Button>
+      </div>
+    </div> : <>
+      {value && <p className="preference-note-preview">{value}</p>}
+      <Button type="button" size="small" disabled={disabled} onClick={() => { setText(value); setEditing(true); }}>{value ? "Edit note" : "+ Add note"}</Button>
+    </>}
+  </div>;
+}
 export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
+  const draggedPreference = useRef(null);
+  const [draggingIndex, setDraggingIndex] = useState(null);
   const terms = useTerms(ctx);
   const [term, setTerm] = useState("");
   const activeTerm =
@@ -1076,8 +1098,16 @@ export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
     new Date(selectedTerm.advisingDeadline) < new Date();
   const update = (i, key, value) =>
     setItems(preferences.map((p, n) => (n === i ? { ...p, [key]: value } : p)));
+  const movePreference = (from, to) => {
+    if (readOnly || expired || busy || from === to || to < 0 || to >= preferences.length) return;
+    setItems(current => {
+      const next = [...(current ?? preferences)];
+      next.splice(to, 0, next.splice(from, 1)[0]);
+      return next;
+    });
+  };
   return (
-    <>
+    <section className="scheduling-preferences">
       <PageTitle
         title="Scheduling preferences"
         description={
@@ -1096,7 +1126,7 @@ export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
           the academic term before submitting preferences.
         </Notice>
       )}
-      <div className="form-grid">
+      <div className="preferences-term-bar">
         <Select
           label="Academic term"
           disabled={!!termId}
@@ -1126,8 +1156,10 @@ export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
         <Loading />
       ) : (
         <Panel
+          className="preferences-list-panel"
           title={readOnly ? "Submitted preferences" : "Your priority list"}
         >
+          {!readOnly && <p className="preferences-order-hint">Drag the handle to reorder. Most important first.</p>}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -1159,9 +1191,56 @@ export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
               }
             }}
           >
-            {preferences.map((p, i) => (
-              <div className="preference-row" key={i}>
-                <span className="priority">{i + 1}</span>
+            {!readOnly && <div className="preferences-action-bar">
+              <Button className="preferences-add-action" variant="outlined" type="button"
+                disabled={busy || expired || !activeTerm}
+                onClick={() => setItems([...preferences, { type: "preferred_day", day: "Sunday", priority: preferences.length + 1 }])}>+ Add preference</Button>
+              <Button className="preferences-save-action" variant="contained" type="submit" disabled={busy || expired || !activeTerm}>
+                {busy ? "Saving…" : "Save preferences"}
+              </Button>
+            </div>}
+            {preferences.map((p, i) => readOnly ? (
+              <article className="preference-summary" key={i}>
+                <span className="preference-rank" aria-label={`Priority ${i + 1}`}>{i + 1}</span>
+                <div className="preference-summary-copy">
+                  <h3>{pretty(p.type)}</h3>
+                  <p>{["preferred_time", "avoided_time"].includes(p.type)
+                    ? `${p.startTime || "—"}–${p.endTime || "—"}`
+                    : p.type === "preferred_group" ? `Group ${p.groupNumber || "—"}` : p.day || "—"}</p>
+                  {p.note && <p className="preference-summary-note">{p.note}</p>}
+                </div>
+              </article>
+            ) : (
+              <div className={`preference-row${draggingIndex === i ? " is-dragging" : ""}`} data-preference-index={i} key={i}>
+                <button type="button" className="preference-drag-handle" disabled={expired || busy}
+                  aria-label={`Reorder preference ${i + 1}. Use arrow up or arrow down to move.`}
+                  title="Drag to reorder, or use the up and down arrow keys"
+                  onKeyDown={event => {
+                    if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+                    event.preventDefault();
+                    const target = i + (event.key === "ArrowUp" ? -1 : 1);
+                    movePreference(i, target);
+                    if (target >= 0 && target < preferences.length) event.currentTarget.closest("form").querySelector(`[data-preference-index="${target}"] .preference-drag-handle`)?.focus();
+                  }}
+                  onPointerDown={event => {
+                    if (event.button !== 0) return;
+                    draggedPreference.current = i; setDraggingIndex(i);
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerMove={event => {
+                    if (draggedPreference.current == null) return;
+                    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-preference-index]");
+                    if (!row || row.closest("form") !== event.currentTarget.closest("form")) return;
+                    const target = Number(row.dataset.preferenceIndex);
+                    movePreference(draggedPreference.current, target);
+                    draggedPreference.current = target; setDraggingIndex(target);
+                  }}
+                  onPointerUp={() => { draggedPreference.current = null; setDraggingIndex(null); }}
+                  onPointerCancel={() => { draggedPreference.current = null; setDraggingIndex(null); }}
+                  onLostPointerCapture={() => { draggedPreference.current = null; setDraggingIndex(null); }}>
+                  <span aria-hidden="true">⠿</span><small>{i + 1}</small>
+                </button>
+                <div className={`preference-edit-fields${["preferred_time", "avoided_time"].includes(p.type) ? " has-time-range" : ""}`}>
                 <Select
                   label="Preference"
                   disabled={readOnly || expired}
@@ -1215,36 +1294,20 @@ export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
                     />
                   </Field>
                 )}
-                {(!readOnly || p.note) && <details className="preference-note" key={`note-${activeTerm}-${i}`}>
-                  <summary>{readOnly ? "View note" : p.note ? "Edit note" : "Add note"} for preference {i + 1}</summary>
-                  {readOnly ? <p>{p.note}</p> : <Field label={`Note for preference ${i + 1}`}>
-                    <textarea rows="2" maxLength={2000} disabled={expired || busy} value={p.note || ""}
-                      onChange={e => update(i, "note", e.target.value)} />
-                  </Field>}
-                </details>}
+                </div>
+                <PreferenceNoteEditor key={`note-${activeTerm}-${i}`} value={p.note || ""}
+                  disabled={expired || busy} onChange={value => update(i, "note", value)} />
                 {!readOnly && (
                   <div className="inline-actions">
-                    <button
+                    <Button className="preferences-remove-action" size="small" variant="outlined" color="error"
                       type="button"
-                      aria-label={`Move preference ${i + 1} up`}
-                      disabled={i === 0 || expired}
-                      onClick={() => {
-                        const next = [...preferences];
-                        [next[i - 1], next[i]] = [next[i], next[i - 1]];
-                        setItems(next);
-                      }}
-                    >
-                      Move up
-                    </button>
-                    <button
-                      type="button"
-                      disabled={expired}
+                      disabled={expired || busy}
                       onClick={() =>
                         setItems(preferences.filter((_, n) => n !== i))
                       }
                     >
                       Remove
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
@@ -1254,41 +1317,14 @@ export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
                 A student can receive a schedule without submitting preferences.
               </Empty>
             )}
-            {!readOnly && (
-              <button
-                type="button"
-                disabled={expired || !activeTerm}
-                onClick={() =>
-                  setItems([
-                    ...preferences,
-                    {
-                      type: "preferred_day",
-                      day: "Sunday",
-                      priority: preferences.length + 1,
-                    },
-                  ])
-                }
-              >
-                Add preference
-              </button>
-            )}
             {currentNote && <details className="preference-note"><summary>Previously submitted general note</summary><p>{currentNote}</p></details>}
-            {readOnly ? (
+            {readOnly && (
               <small>Last updated: {date(resource.data?.lastUpdatedAt)}</small>
-            ) : (
-              <div className="form-actions">
-                <Button variant="contained" type="submit"
-
-                  disabled={busy || expired || !activeTerm}
-                >
-                  {busy ? "Saving…" : "Save preferences"}
-                </Button>
-              </div>
             )}
           </form>
         </Panel>
       )}
-    </>
+    </section>
   );
 }
 function Mandatory({ student, ctx }) {

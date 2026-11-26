@@ -27,6 +27,7 @@ import { MandatoryRemovalRequests } from "./advising.jsx";
 import { ExtraHoursRequests } from "./extraHours.jsx";
 import { SwapCenter } from "./swaps.jsx";
 import { SlotChangeRequests } from "./slotChanges.jsx";
+import { notificationDestination } from "./notificationNavigation.js";
 import { GraduationPlans, MyGraduationPlan } from "./graduationPlans.jsx";
 import { GraduationPlanBuilder } from "./graduationPlanBuilder.jsx";
 import { ExitExams, MyExitExams } from "./exitExams.jsx";
@@ -571,6 +572,7 @@ export default function App() {
   const [demo, setDemo] = useState(null);
   const [page, setPage] = useState("home");
   const [selected, setSelected] = useState(null);
+  const [notificationTarget, setNotificationTarget] = useState(null);
   const [toast, setToast] = useState("");
   const successToast = !/could not|failed|unable|unavailable|error|not saved/i.test(toast)
     && /saved|created|submitted|updated|approved|rejected|withdrawn|deleted|removed|synced|connected|processed|reopened|sent|completed|success/i.test(toast);
@@ -619,6 +621,7 @@ export default function App() {
   const [scheduleView, setScheduleView] = useState("timetable");
   const [historyView, setHistoryView] = useState("completed-courses");
   const go = (p, section) => {
+    setNotificationTarget(null);
     if (p === "schedule") {
       setScheduleView(section === "registered-courses" ? "courses" : "timetable");
     }
@@ -627,7 +630,18 @@ export default function App() {
     setPage(p);
     setSelected(null);
   };
+  const openNotification = (item) => {
+    const destination = notificationDestination(item, role);
+    if (!destination || !navigation[role]?.some(([pageId]) => pageId === destination)) return false;
+    if (!item.isRead) void notifications.markRead(item._id);
+    go(destination);
+    setNotificationTarget(item);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return true;
+  };
   const ctx = {
+    openNotification,
+    notificationTarget,
     notificationSound,
     notifications,
     api,
@@ -817,7 +831,9 @@ export default function App() {
           <div className="topbar-right">
             {demo && <Badge>Sample preview</Badge>}
             <NotificationBell userId={user.id || user._id} notifications={notifications} alerts={notificationSound}
-              active={page === "notifications" && !selected} onOpen={() => go("notifications")} />
+              active={page === "notifications" && !selected} onOpen={item => {
+                if (!item || !openNotification(item)) go("notifications");
+              }} />
             <PortalAccountMenu user={user} page={selected ? null : page} go={go} logout={logout} />
           </div>
         </header>

@@ -5,7 +5,7 @@ import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Moda
 
 const caseOptions = [
   { value: "first_makeup", label: "First makeup eligibility" },
-  { value: "second_makeup", label: "Second makeup: exactly 1 or 2 First Makeup failures" },
+  { value: "second_makeup", label: "Second makeup eligibility" },
   { value: "deferral_hours", label: "Deferral: more than 157 completed hours" },
   { value: "restricted_pair", label: "Deferral: restricted course pair in this term" },
 ];
@@ -85,13 +85,10 @@ export function MandatoryRemovalForm({ course, onSubmit, busy, error, onCancel, 
   const validPair = restrictedPairs.some(pair => pair._id === pairedCourse);
   return <form onSubmit={e => { e.preventDefault(); if (!validCase || busy || !reason.trim() || (removalCase === "restricted_pair" && !validPair)) return; onSubmit({ course: course._id, removalCase, reason: reason.trim(), ...(removalCase === "restricted_pair" ? { pairedCourse } : {}) }); }}>
     <p className="draft-removal-course"><strong>{course.code}</strong><span>{course.name}</span></p>
-    <p>The Coordinator must approve this request before the course is removed. Your current selections stay in place.</p>
-    <p>First Makeup has no subject-count limit. Second Makeup is available only if you failed exactly 1 or 2 courses across all courses taken in the relevant First Makeup attempt.</p>
-    {course.secondMakeupEligibility?.eligible === false && <Notice>{course.secondMakeupEligibility.message}</Notice>}
-    <p role="status">Second Makeup: {secondMakeupCount}/2 subjects pending or approved.{secondMakeupCount >= 2 ? " The limit is reached; another Second Makeup subject cannot be requested." : " You do not have to choose exactly two."}</p>
+    <p>Choose a reason and send it to the Coordinator for approval.</p>
+    {removalCase === "second_makeup" && <p role="status">You can request up to {Math.max(0, 2 - secondMakeupCount)} more second-makeup subjects.</p>}
     {!eligibilityAvailable && <Notice kind="error">Removal eligibility is unavailable. Close this form and reopen the Draft tab.</Notice>}
-    {eligibilityAvailable && !availableCases.length && <Notice>No removal reason currently applies. Check the academic records and completed hours. For a restricted pair, both courses must be mandatory with published offerings in this term, or present in the saved draft. Save any draft changes, then reopen the Draft tab.</Notice>}
-    {eligibilityAvailable && !restrictedPairs.length && <p>No restricted course pair applies in this term.</p>}
+    {eligibilityAvailable && !availableCases.length && <Notice>No removal reason currently applies to this course.</Notice>}
     <Select required label="Reason category" value={validCase ? removalCase : ""} onChange={setRemovalCase} options={availableCases} disabled={busy || !availableCases.length} />
     {restrictedPairs.length > 0 && <p>Restricted with: {restrictedPairs.map(pair => `${pair.code} (${pair.name})`).join(", ")}. You can request postponing this course instead of taking the pair together.</p>}
     {validCase && removalCase === "restricted_pair" && <>
@@ -164,13 +161,13 @@ export function DraftPreferences({ preferences }) {
       <p>Preferences guide scheduling when feasible; academic rules and available teaching groups take priority.</p>
       <p>Last updated: {date(preferences.lastUpdatedAt || preferences.submittedAt)}</p>
       {preferences.note && <p>Student note: {preferences.note}</p>}
-      {items.map((preference, index) => <p key={preference._id || index}>
+      {items.map((preference, index) => <div key={preference._id || index}><p>
         Priority {preference.priority}: {pretty(preference.type)} · {[
           preference.course?.code && `${preference.course.code}${preference.course.name ? ` — ${preference.course.name}` : ""}`,
           preference.day, preference.startTime && `${preference.startTime}–${preference.endTime}`,
           preference.groupNumber && `Group ${preference.groupNumber}`,
         ].filter(Boolean).join(" · ")}
-      </p>)}
+      </p>{preference.note && <details className="preference-note"><summary>View note for preference {preference.priority}</summary><p>{preference.note}</p></details>}</div>)}
     </>}
   </Panel>;
 }
@@ -223,7 +220,7 @@ export function DraftCourseList({ offerings, courses, selected, data, project, e
         </li>;
       })}
     </ul>
-    {!filtered.length && <p className="draft-course-list-empty">{search ? "No matching courses." : "No eligible courses available in this term."}</p>}
+    {!filtered.length && <p className="draft-course-list-empty">{search ? "No matching courses." : project ? "No optional courses match this term’s eligibility rules." : "No eligible courses available in this term."}</p>}
   </div>;
 }
 
@@ -338,7 +335,7 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
               return mandatory && ctx.role === "advisor" ? <CourseRemovalButton course={mandatory} onRequest={openRemoval} pending={pendingRemovals.has(mandatory._id)} disabled={busy} /> : null;
             }} />}
           {data && <div className="draft-sidebar-details">
-            {project && <p>Companion courses: {selected.length}/4 · Core: {coreCount}/2 · Humanities: {humanitiesCount}/2</p>}
+            {project && selected.length > 0 && <p>Optional courses selected: {selected.length}/4 · Core: {coreCount}/2 · Humanities: {humanitiesCount}/2</p>}
             <details><summary>Scheduling preferences</summary><DraftPreferences preferences={data.preferences} /></details>
             <details><summary>Course eligibility</summary><EligibleCoursesInfo offerings={availableOfferings} summary={data.eligibilitySummary} missingMandatory={missingMandatory} /></details>
             {(data.mandatoryCourses || []).some(course => course.eligibilityIssues?.length) && <details><summary>Mandatory course requirements</summary>
@@ -350,7 +347,6 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
         <section className="draft-editor-main" aria-label="Schedule editor">
           <ErrorBox error={terms.error || draft.error || error} retry={draft.reload} />
           {!editable && <Notice>This schedule must be reopened before editing.</Notice>}
-          {project && <Notice>Companion hours require approval and settlement before teaching groups can be selected.</Notice>}
           {!term && !terms.loading && !ctx.demo && !terms.data?.terms?.length && <Notice>No academic terms are configured. An Administrator must create a term.</Notice>}
           <DraftTimetable courses={courses} offerings={offerings} selected={selected} mandatoryIds={mandatoryIds}
             editable={Boolean(data) && editable} busy={busy || draft.loading} project={project} onChange={setCourses} />

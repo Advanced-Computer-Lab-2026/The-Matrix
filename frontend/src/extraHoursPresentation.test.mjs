@@ -9,6 +9,27 @@ import { extraHoursPaymentState, paymentPlanLabel } from "./extraHoursPresentati
 
 const approved = { requestStatus: "Approved", settlementOption: "Pay Now", settlementStatus: "Awaiting Payment Choice" };
 
+test("extra hours opens the list with a create button only for the assigned advisor", async () => {
+  const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), configFile: false,
+    server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
+  try {
+    const { ExtraHoursRequests } = await server.ssrLoadModule("/src/extraHours.jsx");
+    const student = { _id: "student", studentId: "64-12345", assignedAdvisor: { _id: "advisor" } };
+    const render = (role, userId) => renderToStaticMarkup(React.createElement(ExtraHoursRequests, {
+      student, initialTerm: "winter", ctx: { role, user: { _id: userId }, api() {} },
+    }));
+    const own = render("advisor", "advisor");
+    assert.match(own, /Request extra credit hours/);
+    assert.doesNotMatch(own, /Request cost summary|Submit for approval|extra-hours-compose-grid/);
+    assert.match(own, /Extra-hours requests/);
+    const other = render("advisor", "other");
+    assert.doesNotMatch(other, /Request extra credit hours|Request cost summary|Submit for approval/);
+    for (const role of ["coordinator", "advising_student"]) {
+      assert.doesNotMatch(render(role, role), /Request cost summary|Submit for approval/);
+    }
+  } finally { await server.close(); }
+});
+
 test("paid requests describe a completed payment without suggesting another payment", () => {
   const request = { ...approved, settlementStatus: "Paid" };
   const before = JSON.stringify(request);

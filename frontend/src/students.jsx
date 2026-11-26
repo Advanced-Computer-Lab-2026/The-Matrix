@@ -405,11 +405,17 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       </div>
       {tab === "details" && (
         <>
-          <Panel title="Student details">
+          <div className="student-overview-layout">
+          <Panel title="Student details" className="student-profile-details">
             <div className="detail-grid">
               {[
+                ["Full name", current.user?.fullName],
+                ["Student ID", current.studentId],
                 ["GUC email", current.user?.email],
                 ["Student type", pretty(current.studentType)],
+                ["Faculty", current.faculty],
+                ["Major", current.major],
+                ["Current semester", current.currentSemester],
                 ["Academic standing", current.academicStanding],
                 ["GPA", current.gpa],
                 ["Completed credit hours", current.completedCreditHours],
@@ -418,7 +424,6 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
                   current.assignedAdvisor?.fullName || "Not assigned",
                 ],
                 ["Advisor email", current.assignedAdvisor?.email || "—"],
-                ["Blocking step", current.blockingStep || "None"],
                 ["Last update", date(current.workflowLastUpdated)],
                 ["Account status", current.user?.enrollmentStatus],
               ].map(([l, v]) => (
@@ -438,6 +443,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
             <ErrorBox error={terms.error} retry={terms.reload} />
             {!details.loading && !details.error && <AdvisingSummary student={details.data?.student || current} />}
           </>}
+          </div>
           {ctx.role === "administrator" && (
             <Panel title="Account access">
               <p>
@@ -1270,6 +1276,13 @@ export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
                     />
                   </Field>
                 )}
+                {(!readOnly || p.note) && <details className="preference-note" key={`note-${activeTerm}-${i}`}>
+                  <summary>{readOnly ? "View note" : p.note ? "Edit note" : "Add note"} for preference {i + 1}</summary>
+                  {readOnly ? <p>{p.note}</p> : <Field label={`Note for preference ${i + 1}`}>
+                    <textarea rows="2" maxLength={2000} disabled={expired || busy} value={p.note || ""}
+                      onChange={e => update(i, "note", e.target.value)} />
+                  </Field>}
+                </details>}
                 {!readOnly && (
                   <div className="inline-actions">
                     <button
@@ -1320,15 +1333,7 @@ export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
                 Add preference
               </button>
             )}
-            <Field label="Optional note">
-              <textarea
-                rows="3"
-                readOnly={readOnly}
-                disabled={expired && !readOnly}
-                value={currentNote}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </Field>
+            {currentNote && <details className="preference-note"><summary>Previously submitted general note</summary><p>{currentNote}</p></details>}
             {readOnly ? (
               <small>Last updated: {date(resource.data?.lastUpdatedAt)}</small>
             ) : (

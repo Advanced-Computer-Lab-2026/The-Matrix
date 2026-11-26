@@ -49,6 +49,11 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [studentTab, setStudentTab] = useState("new");
+  useEffect(() => {
+    if (isStudent && ctx.notificationTarget &&
+        (ctx.notificationTarget.relatedEntityType === "SlotChangeRequest" ||
+         ctx.notificationTarget.type?.startsWith("slot_change_"))) setStudentTab("history");
+  }, [isStudent, ctx.notificationTarget]);
 
   const query = new URLSearchParams(
     Object.entries({

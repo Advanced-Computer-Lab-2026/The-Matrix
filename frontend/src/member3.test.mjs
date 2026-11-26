@@ -13,7 +13,7 @@ test("Member 3 staff views render with existing shared components", async t => {
     const { Offerings } = await server.ssrLoadModule("/src/management.jsx");
     const { OfferingTable } = await server.ssrLoadModule("/src/offeringUi.jsx");
     const { AdvisingSummary } = await server.ssrLoadModule("/src/AdvisingSummary.jsx");
-    await t.test("Student details UI shows only the binary bachelor-project eligibility status", () => {
+    await t.test("Student details distinguishes eligibility from missing academic information", () => {
       for (const eligible of [true, false, null]) {
         const html = renderToStaticMarkup(React.createElement(AdvisingSummary, { student: {
           allowance: { standard: 34, allowed: 26, probation: true }, bachelorProjectEligibility: {
@@ -21,11 +21,27 @@ test("Member 3 staff views render with existing shared components", async t => {
             remainingCourses: [{ code: "CHEMP102", status: "failed" }], missingInformation: ["Academic results are missing."]
           }
         } }));
-        assert.match(html, eligible === true ? />Eligible</ : />Not eligible</);
-        assert.doesNotMatch(html, /Cannot determine eligibility|View eligibility details|CHEMP102|Academic results are missing|course results to review/);
+        assert.match(html, eligible === true ? />Eligible</ : eligible === false ? />Not eligible</ : />Cannot determine eligibility</);
+        if (eligible == null) assert.match(html, /Academic results are missing/);
+        else assert.doesNotMatch(html, /Academic results are missing/);
+        assert.doesNotMatch(html, /View eligibility details|CHEMP102|course results to review/);
       }
     });
     const { StudentDetail } = await server.ssrLoadModule("/src/students.jsx");
+    await t.test("Advisor student details keeps identity and academic information read-only", () => {
+      const html = renderToStaticMarkup(React.createElement(StudentDetail, {
+        student: { _id: "student", studentId: "64-12345", studentType: "advising", faculty: "MET", major: "CSEN", currentSemester: 5,
+          gpa: 2.35, completedCreditHours: 80, academicStanding: "Good Academic Standing",
+          user: { fullName: "Test Student", email: "test@student.guc.edu.eg", enrollmentStatus: "active" },
+          assignedAdvisor: { _id: "other", fullName: "Other Advisor", email: "other@guc.edu.eg" } },
+        ctx: { role: "advisor", user: { _id: "advisor" }, api() {} }, onBack() {},
+      }));
+      for (const label of ["Full name", "Student ID", "Faculty", "Major", "Current semester", "GPA", "Completed credit hours", "Assigned advisor", "Advisor email", "Advising academic term"])
+        assert.ok(html.includes(label), label);
+      for (const value of ["64-12345", "test@student.guc.edu.eg", "Other Advisor", "other@guc.edu.eg", "2.35", "80"])
+        assert.ok(html.includes(value), value);
+      assert.doesNotMatch(html, /Assign an advisor|Deactivate account|Activate account/);
+    });
     const { BachelorProject } = await server.ssrLoadModule("/src/BachelorProject.jsx");
     const { DraftPreferences, MandatoryDraftCourses, draftCreditBudget, eligibleDraftOfferings, draftAdditionIssue, EligibleCoursesInfo, DraftCreditHours, selectedDraftOfferings, restoredDraftSelections, DraftSaveHelp, MandatoryRemovalForm } = await server.ssrLoadModule("/src/advising.jsx");
     await t.test("Draft UI: removal is attached to each mandatory row and remains Advisor-only", () => {
@@ -186,19 +202,22 @@ test("Member 3 staff views render with existing shared components", async t => {
       } }));
       for (const text of ["Probation, Transfer", "Schedule status (automatic)", "Pending Approval", "30 hours", "23 hours",
         "Not permitted", "Eligible"]) assert.ok(html.includes(text), text);
-      assert.doesNotMatch(html, /one or two failed|CSEN301|View eligibility details/);
+      assert.match(html, /Eligible under the one-or-two-failed-course exception/);
+      assert.match(html, /75% of standard allowance, rounded up/);
+      assert.doesNotMatch(html, /CSEN301|View eligibility details/);
     });
     await t.test("59: missing curriculum data does not mark the student eligible or show detailed results", () => {
       const html = renderToStaticMarkup(React.createElement(AdvisingSummary, { student: {
         workflowStatus: "Draft", allowance: { standard: 34, allowed: 34, probation: false, increaseAllowed: true },
         bachelorProjectEligibility: { eligible: null, status: "Cannot determine eligibility", missingInformation: ["English curriculum data is missing: RPW401."], issues: [], remainingCourses: [] }
       } }));
-      assert.match(html, /Not eligible/); assert.match(html, /34 hours/);
-      assert.doesNotMatch(html, /Cannot determine eligibility|RPW401|View eligibility details/);
+      assert.match(html, /Cannot determine eligibility/); assert.match(html, /34 hours/);
+      assert.match(html, /English curriculum data is missing: RPW401/);
+      assert.doesNotMatch(html, /Not eligible|View eligibility details/);
     });
     await t.test("59: old API payloads show a concrete missing-field error without inventing calculations", () => {
       const html = renderToStaticMarkup(React.createElement(AdvisingSummary, { student: { workflowStatus: "Draft", gpa: 2.35, currentSemester: 3 } }));
-      assert.match(html, /Advising information is unavailable/); assert.match(html, /Not eligible/);
+      assert.match(html, /Advising information is unavailable/); assert.match(html, /Cannot determine eligibility/);
       assert.match(html, /Reload the student&#x27;s profile or contact an administrator/);
       assert.doesNotMatch(html, /34 hours|available when student details are loaded/);
     });

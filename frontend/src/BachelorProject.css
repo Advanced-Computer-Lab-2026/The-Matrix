@@ -78,3 +78,25 @@
   .bp-drawer-body { padding-inline:16px; }
 }
 @media (max-width:360px) { .bp-records { grid-template-columns:1fr; } }
+/* Status, actions and companion courses form one full-width flow. */
+.portal-app .bachelor-project .bp-layout { display:flex; flex-direction:column; gap:18px; }
+.portal-app .bachelor-project .bp-layout > * { width:100%; min-width:0; }
+.portal-app .bachelor-project .bp-layout > .MuiButton-root { width:auto; align-self:flex-start; }
+.portal-app .bachelor-project .bachelor-project-status { margin:0; padding:22px; border-radius:10px; }
+.portal-app .bachelor-project .bachelor-project-status h3 { font-size:1.25rem; margin:6px 0; }
+.portal-app .bachelor-project .bachelor-project-status-copy p { font-size:.83rem; margin:6px 0; }
+.portal-app .bachelor-project .bachelor-companions { padding:20px; border:1px solid var(--border); border-radius:10px; }
+.portal-app .bachelor-project .bachelor-companions-heading h3 { font-size:1rem; }
+.portal-app .bachelor-project .bachelor-companion-counts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; padding:16px 0; }
+.portal-app .bachelor-project .bachelor-companion-counts > span { padding:12px; background:#f4f7fa; border-radius:7px; font-size:.8rem; }
+.bp-companion-cards { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+.bp-companion-cards > li { padding:16px; border:1px solid var(--border); border-radius:8px; min-width:0; }
+.bp-companion-title { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.bp-companion-title b { font-size:.9rem; }
+.bp-companion-title span:not(.MuiChip-label) { display:block; font-size:.8rem; margin-top:5px; color:var(--muted); }
+.bp-companion-cards dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin:16px 0 0; }
+.bp-companion-cards dt { font-size:.7rem; color:var(--muted); }
+.bp-companion-cards dd { margin:5px 0 0; font-size:.8rem; overflow-wrap:anywhere; }
+@media(max-width:650px) {
+ .portal-app .bachelor-project .bachelor-companion-counts,.bp-companion-cards dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

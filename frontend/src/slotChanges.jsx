@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
-  ActionIconButton,
+  FilterBar,
   Badge,
   DetailScreen,
   Empty,
@@ -120,7 +120,6 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
     setPage(1);
   };
 
-  const hasActiveFilters = Object.values(filters).some(Boolean);
 
   async function withdrawRequest(requestId) {
     setBusy(true);
@@ -244,25 +243,9 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
 
           {isStaff && (
             <>
-              <div className="form-grid">
-                {!student && (
-                  <Field label="Search student ID, student name, or course code">
-                    <input
-                      type="search"
-                      maxLength={200}
-                      value={filters.search}
-                      onChange={(e) => changeFilter("search", e.target.value)}
-                      placeholder="e.g. 52-1234, Mariam, or CSEN"
-                    />
-                  </Field>
-                )}
-                <Select
-                  label="Request status"
-                  empty="All statuses"
-                  value={filters.status}
-                  onChange={(v) => changeFilter("status", v)}
-                  options={statusOptions}
-                />
+              <FilterBar label="Slot-change request filters" activeCount={Object.values(filters).filter(Boolean).length}
+                moreCount={[filters.advisor, filters.date, filters.from, filters.to].filter(Boolean).length}
+                onClear={clearFilters} more={<>
                 <Select
                   label="Advisor"
                   empty="All advisors"
@@ -271,16 +254,6 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                   options={(list.data?.advisors || []).map((a) => ({
                     value: a._id,
                     label: `${a.fullName} · ${a.email}`,
-                  }))}
-                />
-                <Select
-                  label="Course"
-                  empty="All courses"
-                  value={filters.course}
-                  onChange={(v) => changeFilter("course", v)}
-                  options={(list.data?.courses || []).map((c) => ({
-                    value: c._id,
-                    label: `${c.code} · ${c.name}`,
                   }))}
                 />
                 <Field label="Submission date (UTC)">
@@ -304,12 +277,36 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                     onChange={(e) => changeFilter("to", e.target.value)}
                   />
                 </Field>
-              </div>
-              {hasActiveFilters && (
-                <div className="form-actions" style={{ marginBottom: "12px" }}>
-                  <ActionIconButton icon="clearFilters" label="Clear filters" onClick={clearFilters} />
-                </div>
-              )}
+                </>}>
+                {!student && (
+                  <Field label="Search student ID, student name, or course code">
+                    <input
+                      type="search"
+                      maxLength={200}
+                      value={filters.search}
+                      onChange={(e) => changeFilter("search", e.target.value)}
+                      placeholder="e.g. 52-1234, Mariam, or CSEN"
+                    />
+                  </Field>
+                )}
+                <Select
+                  label="Request status"
+                  empty="All statuses"
+                  value={filters.status}
+                  onChange={(v) => changeFilter("status", v)}
+                  options={statusOptions}
+                />
+                <Select
+                  label="Course"
+                  empty="All courses"
+                  value={filters.course}
+                  onChange={(v) => changeFilter("course", v)}
+                  options={(list.data?.courses || []).map((c) => ({
+                    value: c._id,
+                    label: `${c.code} · ${c.name}`,
+                  }))}
+                />
+              </FilterBar>
             </>
           )}
 
@@ -318,7 +315,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
           {list.loading ? (
             <Loading />
           ) : !list.error && (
-            <Table paginate={false}
+            <Table onOpenRow={busy ? undefined : row => setSelected(row._id)} paginate={false}
               rows={list.data?.requests || []}
               columns={[
                 ...(!isStudent
@@ -386,9 +383,6 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                   label: "Actions",
                   render: (r) => (
                     <div className="inline-actions">
-                      <button type="button" disabled={busy} onClick={() => setSelected(r._id)}>
-                        Open request
-                      </button>
                       {isStudent && r.status === "Pending" && (
                         <button
                           type="button"

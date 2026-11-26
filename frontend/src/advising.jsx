@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useEffect, useRef, useState } from "react";
 import { DraftTimetable } from "./DraftTimetable.jsx";
-import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Modal, Notice, Pagination, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
+import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, FilterBar, Loading, Modal, Notice, Pagination, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
 
 const caseOptions = [
   { value: "first_makeup", label: "First makeup eligibility" },
@@ -194,7 +194,9 @@ export function DraftCourseList({ offerings, courses, selected, data, project, e
   const filtered = rows.filter(o => `${o.course?.code || ""} ${o.course?.name || "Unavailable course"}`.toLowerCase().includes(search.trim().toLowerCase()));
   return <div className="draft-course-browser">
     <div className="draft-course-browser-heading"><h2>Courses</h2><span>{selectedIds.size} selected</span></div>
-    <label className="draft-course-search"><span className="visually-hidden">Search available courses</span><input type="search" placeholder="Search code or course name" value={search} onChange={event => setSearch(event.target.value)} /></label>
+    <FilterBar label="Available course filters" activeCount={Number(Boolean(search.trim()))} onClear={() => setSearch("")}>
+      <Field label="Search available courses"><input type="search" placeholder="Code or course name" value={search} onChange={event => setSearch(event.target.value)} /></Field>
+    </FilterBar>
     <ul className="draft-course-list" aria-label="Available courses">
       {filtered.map(offering => {
         const key = idOf(offering), checked = selectedIds.has(key), item = courses.find(c => idOf(c.offering) === key);
@@ -384,21 +386,24 @@ export function MandatoryRemovalRequests({ ctx }) {
   return <>
     <div hidden={Boolean(selected)}>
     <Panel title="Mandatory-course removal requests" className="request-list-panel">
-      <div className="form-grid">
-        <Field label="Search student ID, course code, advisor name or GUC email"><input value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} /></Field>
+      <FilterBar label="Mandatory-course removal filters" activeCount={Object.values(filters).filter(Boolean).length}
+        moreCount={[filters.advisor, filters.from, filters.to].filter(Boolean).length}
+        onClear={() => { setFilters({ search: "", advisor: "", status: "", from: "", to: "" }); setPage(1); }}
+        more={<>
         <Select label="Advisor" empty="All advisors" value={filters.advisor} onChange={v => change("advisor", v)} options={(list.data?.advisors || []).map(a => ({ value: a._id, label: `${a.fullName} · ${a.email}` }))} />
-        <Select label="Status" empty="All statuses" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected"]} />
         <Field label="Submitted from (UTC)"><input type="date" value={filters.from} onChange={e => change("from", e.target.value)} /></Field>
         <Field label="Submitted through (UTC)"><input type="date" value={filters.to} onChange={e => change("to", e.target.value)} /></Field>
-      </div>
+        </>}>
+        <Field label="Search student ID, course code, advisor name or GUC email"><input value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} /></Field>
+        <Select label="Status" empty="All statuses" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected"]} />
+      </FilterBar>
       <ErrorBox error={list.error} retry={list.reload} />
-      {list.loading ? <Loading /> : !list.error && <Table paginate={false} rows={list.data?.requests || []} columns={[
+      {list.loading ? <Loading /> : !list.error && <Table onOpenRow={busy ? undefined : row => setSelected(row._id)} paginate={false} rows={list.data?.requests || []} columns={[
         { label: "Student", render: r => r.student?.studentId || "Unavailable" },
         { label: "Course", render: r => r.course?.code || "Unavailable" },
         { label: "Advisor", render: r => <>{r.advisor?.fullName}<small>{r.advisor?.email}</small></> },
         { label: "Status", render: r => <Badge>{r.status}</Badge> },
         { label: "Submitted", render: r => date(r.submittedAt) },
-        { label: "Details", render: r => <button disabled={busy} onClick={() => setSelected(r._id)}>Open request</button> },
       ]} />}
       {!list.error && <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 10} onPageChange={setPage} loading={list.loading} />}
     </Panel>

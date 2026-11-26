@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useState } from "react";
 import {
-  ActionIconButton, Badge, Confirm, DetailScreen, ErrorBox, Field, Loading, Notice, Panel, Select, Table,
+  FilterBar, Badge, Confirm, DetailScreen, ErrorBox, Field, Loading, Notice, Panel, Select, Table,
   date, idOf, useDetailSelection, useResource,
 } from "./components.jsx";
 
@@ -168,18 +168,15 @@ function CoordinatorView({ ctx }) {
     <div hidden={Boolean(selected)}>
       <Panel title="Exit-exam requests">
         {ctx.demo && <Notice>Sign in to review exit-exam requests.</Notice>}
-        <div className="form-grid">
+        <FilterBar label="Exit-exam request filters" activeCount={[search, status].filter(Boolean).length}
+          moreCount={Number(Boolean(status))} onClear={() => { setStatus(""); setSearch(""); }}
+          more={<Select label="Status" empty="All statuses" value={status} onChange={setStatus} options={STATUSES} />}>
           <Field label="Search student ID">
             <input value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
           </Field>
-          <Select label="Status" empty="All statuses" value={status} onChange={setStatus} options={STATUSES} />
-        </div>
-        {(status || search) && <div className="form-actions">
-          <ActionIconButton icon="clearFilters" label="Clear filters"
-            onClick={() => { setStatus(""); setSearch(""); }} />
-        </div>}
+        </FilterBar>
         <ErrorBox error={list.error} retry={list.reload} />
-        {list.loading ? <Loading /> : <Table label="Exit-exam requests" rows={list.data?.requests || []}
+        {list.loading ? <Loading /> : <Table onOpenRow={row => setSelected(row._id)} label="Exit-exam requests" rows={list.data?.requests || []}
           empty={status || search ? "No requests match these filters." : "No exit-exam requests yet."}
           columns={[
             { label: "Student", render: (r) => <>{r.student?.studentId}<small>{r.student?.user?.fullName}</small></> },
@@ -187,8 +184,6 @@ function CoordinatorView({ ctx }) {
             { label: "Advisor", hideOnMobile: true, render: (r) => r.advisor?.fullName || "Unavailable" },
             { label: "Status", render: (r) => <Badge>{r.status}</Badge> },
             { label: "Submitted", render: (r) => date(r.submittedAt) },
-            { label: "Details", render: (r) => <button type="button" onClick={() => setSelected(r._id)}>
-              {r.status === "Pending" ? "Review" : "Open"}</button> },
           ]} />}
       </Panel>
     </div>

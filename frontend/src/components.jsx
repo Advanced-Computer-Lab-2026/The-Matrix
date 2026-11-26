@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  Alert, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle,
+  Alert, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle, Drawer,
   Table as MuiTable, TableBody, TableCell, TableContainer, TableHead,
   TableRow, TextField,
 } from "@mui/material";
@@ -76,6 +76,37 @@ export function ActionIconButton({ icon, label, title = label, count, ...props }
       {count > 0 && <span aria-hidden="true">{count}</span>}
     </Button>
   );
+}
+
+export function FilterBar({ children, more, onClear, activeCount = 0, moreCount = 0, label = "Filters" }) {
+  const [open, setOpen] = useState(false);
+  const headingId = useId();
+  return <>
+    <div className="filter-bar" role="group" aria-label={label}>
+      <div className="filter-bar-fields">{children}</div>
+      {(more || (onClear && activeCount > 0)) && <div className="filter-bar-actions">
+        {more && <ActionIconButton icon="filter" count={moreCount}
+          label={moreCount ? `More filters (${moreCount} active)` : "More filters"}
+          aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? `${headingId}-drawer` : undefined}
+          onClick={() => setOpen(true)} />}
+        {onClear && activeCount > 0 && <ActionIconButton icon="clearFilters" label="Clear all filters" onClick={onClear} />}
+      </div>}
+    </div>
+    {more && <Drawer anchor="right" open={open} onClose={() => setOpen(false)}
+      slotProps={{ paper: { id: `${headingId}-drawer`, className: "filter-drawer", role: "dialog", "aria-modal": true,
+        "aria-labelledby": headingId } }}>
+      <div className="filter-drawer-heading">
+        <h2 id={headingId}>More filters</h2>
+        <p>Results update as you make selections.</p>
+      </div>
+      <div className="filter-drawer-fields">{more}</div>
+      <div className="filter-drawer-actions">
+        {onClear && <ActionIconButton icon="clearFilters" label="Clear all filters"
+          disabled={!activeCount} onClick={onClear} />}
+        <Button type="button" variant="contained" onClick={() => setOpen(false)}>Done</Button>
+      </div>
+    </Drawer>}
+  </>;
 }
 
 export function DetailScreen({ title, backLabel, onBack, busy = false, children }) {
@@ -190,10 +221,10 @@ export function usePagination(items, { pageSize = 10, rowKey = "_id" } = {}) {
     visibleItems: items.slice((currentPage - 1) * pageSize, currentPage * pageSize) };
 }
 
-export function Table({ columns, rows, rowKey = "_id", empty, label, paginate = true }) {
+export function Table({ columns, rows, rowKey = "_id", empty, label, paginate = true, onOpenRow, canOpenRow }) {
   const pagination = usePagination(rows, { rowKey });
   return (
-    <>
+    <div className="table-card">
     <TableContainer className="table-wrap" component="div" tabIndex={0}
       role="region" aria-label={label || "Results table"}>
       <MuiTable size="small" aria-label={label}>
@@ -202,8 +233,21 @@ export function Table({ columns, rows, rowKey = "_id", empty, label, paginate = 
             {column.label}
           </TableCell>
         ))}</TableRow></TableHead>
-        <TableBody>{rows.map((row, i) => (
+        <TableBody>{rows.map((row, i) => {
+          const clickable = onOpenRow && (!canOpenRow || canOpenRow(row));
+          return (
           <TableRow key={row[rowKey] || i}
+            hover={Boolean(clickable)} tabIndex={clickable ? 0 : undefined}
+            sx={clickable ? { cursor: "pointer", "&:focus-visible": { outline: "2px solid currentColor", outlineOffset: "-2px" } } : undefined}
+            onClick={clickable ? event => {
+              if (!event.target.closest("button, a, input, select, textarea, label, [role=button]")) onOpenRow(row);
+            } : undefined}
+            onKeyDown={clickable ? event => {
+              if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                onOpenRow(row);
+              }
+            } : undefined}
             className={paginate && (i < (pagination.page - 1) * pagination.pageSize || i >= pagination.page * pagination.pageSize) ? "table-page-hidden" : undefined}>
             {columns.map((column, index) => (
             <TableCell key={index} component={index === 0 ? "th" : "td"} scope={index === 0 ? "row" : undefined}
@@ -211,13 +255,13 @@ export function Table({ columns, rows, rowKey = "_id", empty, label, paginate = 
               {column.render ? column.render(row) : (row[column.key] ?? "—")}
             </TableCell>
           ))}</TableRow>
-        ))}</TableBody>
+        ); })}</TableBody>
       </MuiTable>
       {!rows.length && <Empty>{empty}</Empty>}
     </TableContainer>
     {paginate && <Pagination page={pagination.page} total={pagination.total} pageSize={pagination.pageSize}
       onPageChange={pagination.setPage} noun="records" label={label ? `${label} pagination` : "Results pagination"} />}
-    </>
+    </div>
   );
 }
 

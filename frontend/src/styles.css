@@ -1443,9 +1443,26 @@ dialog::backdrop {
   border-bottom: 1px solid var(--border);
   padding: 12px 0;
 }
-.swap-option > label {
-  margin-right: 12px;
+.swap-option-heading, .swap-option-heading label { display: flex; align-items: center; }
+.swap-option-heading { flex-wrap: wrap; gap: 8px 18px; }
+.swap-option-heading label { gap: 7px; }
+.swap-option-heading input { margin: 0; }
+.swap-option-heading + div:not([hidden]) { margin-top: 12px; }
+.swap-preview-toggle.MuiButton-root {
+  gap: 9px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--teal);
+  font-size: .8125rem;
+  font-weight: 600;
 }
+.swap-preview-toggle.MuiButton-root:is(:hover, [aria-expanded="true"]) { background: var(--teal-soft); }
+.swap-preview-toggle.MuiButton-root:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.swap-preview-chevron { width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.swap-preview-toggle[aria-expanded="true"] .swap-preview-chevron { transform: translateY(2px) rotate(225deg); }
 .toast {
   position: fixed;
   bottom: 25px;
@@ -2261,21 +2278,21 @@ footer span {
   align-items: center;
   justify-self: start;
   max-width: 100%;
-  padding: 6px clamp(8px, 1vw, 14px);
-  border: 1px solid #627893;
-  border-radius: 9px;
-  background: #233750;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
   color: inherit;
   line-height: 1.2;
   text-align: left;
   text-decoration: none;
 }
 .portal-wordmark:hover {
-  border-color: #8096b0;
-  background: #304663;
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }
-.portal-wordmark:active {
-  background: #3a506c;
+.portal-wordmark:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 .portal-header .portal-wordmark { grid-column: 1; grid-row: 1; }
 .portal-university-short { display: none; text-decoration: none; }

@@ -277,19 +277,22 @@ function NewRequest({ base, student, ctx, revision, onDone }) {
           <>
             {options.map((option) => (
               <div key={option.groupId} className="swap-option">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(option.groupId)}
-                    disabled={!!open || busy}
-                    onChange={() => toggle(option.groupId)}
-                  />{" "}
-                  <b>{option.group}</b>
-                </label>
-                <Button onClick={() => setPreview(preview === option.groupId ? null : option.groupId)}>
-                  {preview === option.groupId ? "Hide timetable" : "View timetable"}
-                </Button>
-                {preview === option.groupId && <Calendar courses={option.courses || []} />}
+                <div className="swap-option-heading">
+                  <label>
+                    <input type="checkbox" checked={chosen.includes(option.groupId)} disabled={!!open || busy}
+                      onChange={() => toggle(option.groupId)} />
+                    <b>{option.group}</b>
+                  </label>
+                  <Button type="button" variant="text" size="small" className="swap-preview-toggle"
+                    aria-expanded={preview === option.groupId} aria-controls={`swap-preview-${option.groupId}`}
+                    onClick={() => setPreview(current => current === option.groupId ? null : option.groupId)}>
+                    {preview === option.groupId ? "Hide timetable" : "View timetable"}
+                    <span className="swap-preview-chevron" aria-hidden="true" />
+                  </Button>
+                </div>
+                <div id={`swap-preview-${option.groupId}`} hidden={preview !== option.groupId}>
+                  {preview === option.groupId && <Calendar courses={option.courses || []} />}
+                </div>
               </div>
             ))}
             <ErrorBox error={error} />

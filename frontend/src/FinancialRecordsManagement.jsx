@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { saveBlob } from "./api.js";
-import { Badge, ErrorBox, Loading, Modal, Notice, Pagination, Panel, Select, Table, date } from "./components.jsx";
+import { Badge, ErrorBox, Field, FilterBar, Loading, Modal, Notice, Pagination, Panel, Select, Table, date } from "./components.jsx";
 
 const root = "/payments";
 const egp = (value) => new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" }).format(value || 0);
@@ -57,16 +57,17 @@ export function FinancialRecordsManagement({ ctx }) {
 
   return (
     <Panel title="Extra-Hours Financial Records" action={<button type="button" onClick={handleExport}>Export CSV</button>}>
-      <div className="form-grid">
-        <div className="form-group">
-          <label>Search (Student ID / Request ID / Ref)</label>
-          <input type="text" value={search} onChange={(e) => changeFilter(setSearch, e.target.value)} placeholder="Search records..." />
-        </div>
+      <FilterBar label="Financial record filters" activeCount={[search, status, settlementOption].filter(Boolean).length}
+        moreCount={Number(Boolean(settlementOption))}
+        onClear={() => { setSearch(""); setStatus(""); setSettlementOption(""); setPage(1); }}
+        more={<Select label="Settlement option" empty="All options" value={settlementOption} onChange={value => changeFilter(setSettlementOption, value)}
+          options={[{ value: "wallet", label: "Wallet" }, { value: "gateway", label: "Gateway" }, { value: "deferred", label: "Deferred" }]} />}>
+        <Field label="Search student ID, request ID or reference">
+          <input type="search" value={search} onChange={(e) => changeFilter(setSearch, e.target.value)} placeholder="Search records..." />
+        </Field>
         <Select label="Status" empty="All statuses" value={status} onChange={value => changeFilter(setStatus, value)}
           options={["Pending", "Paid", "Deferred", "Failed", "Cancelled", "Refunded"]} />
-        <Select label="Settlement Option" empty="All options" value={settlementOption} onChange={value => changeFilter(setSettlementOption, value)}
-          options={[{ value: "wallet", label: "Wallet" }, { value: "gateway", label: "Gateway" }, { value: "deferred", label: "Deferred" }]} />
-      </div>
+      </FilterBar>
 
       <ErrorBox error={error} />
       {loading ? <Loading /> : (

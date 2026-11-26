@@ -12,6 +12,7 @@ import {
   Empty,
   ErrorBox,
   Field,
+  FilterBar,
   Loading,
   Modal,
   Notice,
@@ -147,8 +148,7 @@ export function Courses({ ctx }) {
         }
       />
       <ErrorBox error={r.error} retry={r.reload} />
-      <div className="catalogue-toolbar">
-      <div className="catalogue-search-controls">
+      <FilterBar label="Course catalogue filters" activeCount={Number(Boolean(search.trim()))} onClear={() => setSearch("")}>
       <Field label="Search by course code or name">
         <input
           type="search"
@@ -157,13 +157,11 @@ export function Courses({ ctx }) {
           onChange={(e) => setSearch(e.target.value)}
         />
       </Field>
-      <Button type="button" variant="outlined" disabled={!search} onClick={() => setSearch("")}>Clear search</Button>
-      </div>
+      </FilterBar>
       {!r.loading && <p className="catalogue-result-count" role="status">
         <strong>{filtered.length} {filtered.length === 1 ? "course" : "courses"}</strong>
         {filtered.length > 0 && <span>Showing {(currentCoursePage - 1) * coursePageSize + 1}–{Math.min(currentCoursePage * coursePageSize, filtered.length)}</span>}
       </p>}
-      </div>
       {r.loading ? (
         <Loading />
       ) : (
@@ -551,6 +549,7 @@ export function Offerings({ ctx }) {
       <div hidden={Boolean(editing)} ref={listHeading} tabIndex={-1} aria-label="Course offerings">
       <PageTitle
         title="Course offerings"
+        description="Filter offerings by academic term. Select a course to view its offering details."
         action={
           <Stack className="offering-list-toolbar" direction={{ xs: "column", sm: "row" }} spacing={1}>
             {ctx.role === "administrator" && <Button
@@ -580,7 +579,7 @@ export function Offerings({ ctx }) {
       />
       <OfferingError error={r.error || cr.error || termResource.error || error} retry={() => { r.reload(); cr.reload(); termResource.reload(); }} />
       {publicationMessage && <OfferingNotice severity="success">{publicationMessage}</OfferingNotice>}
-      <Box sx={{ maxWidth: 320, my: 2 }}>
+      <FilterBar label="Course offering filters" activeCount={Number(Boolean(filter))} onClear={() => setFilter("")}>
         <OfferingSelect
           label="Academic term"
           empty="All terms"
@@ -591,7 +590,7 @@ export function Offerings({ ctx }) {
             label: t.season + " " + t.academicYear,
           }))}
         />
-      </Box>
+      </FilterBar>
       {r.loading ? (
         <Stack direction="row" spacing={1.5} alignItems="center" role="status" sx={{ py: 3 }}>
           <CircularProgress size={20} aria-hidden="true" />
@@ -1052,6 +1051,7 @@ export function Terms({ ctx }) {
     <>
       <PageTitle
         title="Academic terms"
+        description="Create a term or use the edit action to update its dates and deadlines."
         action={
           <Button variant="contained" type="submit"
             
@@ -1229,6 +1229,7 @@ export function Templates({ ctx }) {
     <>
       <PageTitle
         title="Standard schedule groups"
+        description="Review schedule groups and their assigned classes."
         action={
           <Button variant="contained" type="submit"
             

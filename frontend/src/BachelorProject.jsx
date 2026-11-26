@@ -14,13 +14,13 @@ export function BachelorProjectStatus({ data, busy, onAdd, onOpenDraft, onOpenEx
         <p className="bachelor-project-term">{termLabel}</p>
         {assigned && <p>Added to this term’s schedule. Additional courses are optional.</p>}
       </div>
-      {!assigned && <button type="button" className="primary" disabled={busy || !data.canAdd} onClick={onAdd}>{busy ? "Adding…" : "Add bachelor project"}</button>}
+      {!assigned && <button type="button" className="portal-add-button primary" disabled={busy || !data.canAdd} onClick={onAdd}>{busy ? "Adding…" : "Add bachelor project"}</button>}
     </section>
     <ProjectEligibilityDetails data={data} />
     {assigned && <section className="bachelor-companions" aria-labelledby="bachelor-companions-title">
       <header className="bachelor-companions-heading">
         <div><span className="bachelor-project-eyebrow">Optional</span><h3 id="bachelor-companions-title">Courses alongside the project</h3></div>
-        <button type="button" disabled={busy} onClick={onOpenDraft}>{data.companions.total ? "Manage courses" : "Add optional courses"}</button>
+        <button className={data.companions.total ? undefined : "portal-add-button"} type="button" disabled={busy} onClick={onOpenDraft}>{data.companions.total ? "Manage courses" : "Add optional courses"}</button>
       </header>
       {data.companions.total > 0 ? <>
         <div className="bachelor-companion-counts">

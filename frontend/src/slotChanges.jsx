@@ -212,9 +212,6 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                 </article>)}
               </div> : <div className="slot-change-empty"><h3>No requests yet</h3><p>Your slot-change requests and your advisor’s decisions will appear here.</p>
                 <Button type="button" variant="outlined" onClick={() => setStudentTab("new")}>Create a request</Button></div>}
-              <div className="slot-change-pagination">
-                <Button type="button" variant="outlined" onClick={list.reload}>Refresh requests</Button>
-              </div>
               <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 10}
                 onPageChange={setPage} loading={list.loading} />
             </>
@@ -246,12 +243,11 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
 
         <Panel
           className="request-list-panel"
-          action={<Button type="button" variant="outlined" size="small" disabled={list.loading} onClick={list.reload}>Refresh</Button>}
           title={
             isStudent
               ? "My slot-change requests"
               : student
-                ? `Slot-change requests · ${student.studentId}`
+                ? `Slot-change requests`
                 : "Advising-student slot-change requests"
           }
         >
@@ -663,7 +659,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
               </>
             ) : (
               <Empty title="Slot-change request not found">
-                Return to the list and refresh your requests.
+                Return to the request list.
               </Empty>
             )}
           </Panel>

@@ -102,14 +102,14 @@ test("request views render clear payment labels, costs and eligibility without a
       "Submitted", "25 Nov 2026", "Eligible for extra hours", "Approved for graduation",
       "Status and decision history", "Test Coordinator",
     ]) assert.ok(html.includes(content), content);
-    assert.match(html, /<details[^>]*open[^>]*><summary>Eligibility at submission/);
+    assert.match(html, /<details class="extra-hours-disclosure"><summary>Eligibility at submission/);
     assert.doesNotMatch(html, /advisor@example\.edu|Payment arrangement|No further payment|Decision recorded|Go to payment options/);
     const legacy = renderToStaticMarkup(React.createElement(ExtraHoursRequestOverview, {
       request: { ...request, statusHistory: [] }, role: "advisor",
     }));
     assert.match(legacy, /Decision recorded<\/strong> by Test Coordinator · 27 Nov 2026/);
     const pending = renderToStaticMarkup(React.createElement(ExtraHoursRequestOverview, { request: { ...request, requestStatus: "Pending", settlementStatus: "Pending", settlementOption: "None" }, role: "coordinator" }));
-    assert.match(pending, /<details[^>]*open/);
+    assert.doesNotMatch(pending, /<details[^>]*open/);
     assert.match(pending, /Not due yet/);
   } finally { await server.close(); }
 });

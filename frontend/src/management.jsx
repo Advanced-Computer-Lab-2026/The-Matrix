@@ -147,8 +147,7 @@ export function Courses({ ctx }) {
           <Button variant="outlined" type="button" aria-haspopup="dialog" onClick={() => setImportOpen(true)}>
             Import CSV
           </Button>
-          <Button variant="contained" type="button"
-            startIcon={<span aria-hidden="true">+</span>}
+          <Button className="portal-add-button" variant="contained" type="button"
             onClick={() => setEditing({ ...courseBlank })}
           >
             Add course
@@ -578,7 +577,7 @@ export function Offerings({ ctx }) {
             >
               Duplicate offerings from previous term
             </Button>}
-            <Button
+            <Button className="portal-add-button"
               variant="contained"
               onClick={() =>
                 setEditing({
@@ -853,7 +852,7 @@ function OfferingEditor({ record, courses, terms, onClose, onSave, onEditSlot, o
         </Panel>
 
         <Panel title="Instructors" className="offering-form-section" action={
-          <Button type="button" size="small" onClick={() => set("instructors", [...o.instructors, { name: "", email: "" }])}>
+          <Button className="portal-add-button" type="button" size="small" onClick={() => set("instructors", [...o.instructors, { name: "", email: "" }])}>
             Add instructor
           </Button>
         }>
@@ -903,7 +902,7 @@ function OfferingEditor({ record, courses, terms, onClose, onSave, onEditSlot, o
         </>}
         <div className="inline-actions offering-slot-actions">
           {["lecture", "tutorial", "lab"].map(type => (
-            <Button key={type} type="button" size="small"
+            <Button className="portal-add-button" key={type} type="button" size="small"
               onClick={() => editing ? onAddSlot(type) : set("slots", [...o.slots, blankSlot(type)])}>
               Add {type} slot
             </Button>

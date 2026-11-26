@@ -27,9 +27,8 @@ function prepareExtraHours({ student, catalogue, records, schedule, reservations
         if (!(course.majors || []).includes(student.major)) fail(409, "A requested course is unavailable for this major");
         const creditHours = Number(course.creditHours);
         if (!Number.isInteger(creditHours) || creditHours < 1) fail(409, "Requested courses must have positive whole credit hours");
-        const hours = item.hours === undefined ? creditHours : item.hours;
-        if (!Number.isInteger(hours) || hours < 1 || hours > creditHours) fail(400, "Requested hours must be a positive whole number within the course credit hours");
-        if (schedule?.bachelorProject && hours !== creditHours) fail(400, "Request all credit hours of each bachelor-project companion course");
+        const hours = creditHours;
+        if (item.hours !== undefined && item.hours !== creditHours) fail(400, "Requested hours must equal the course credit hours");
         const category = repeated.has(id) ? "repeated" : "new";
         if (item.courseCategory !== undefined && item.courseCategory !== category) fail(400, "Course category must match the academic record");
         const rate = category === "repeated" ? 1000 : 800;

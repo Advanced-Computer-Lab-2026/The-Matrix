@@ -301,6 +301,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .portal-app .completed-courses-table .table-wrap .MuiTableBody-root tr:hover { background: transparent; }
 .portal-app .academic-history-tables .table-wrap .MuiTableBody-root tr:hover { background: transparent; }
 .portal-app .schedule-activity-history .table-wrap .MuiTableBody-root tr:hover { background: transparent; }
+.extra-hours-costs .table-wrap .MuiTableBody-root tr:hover { background: transparent; }
 .portal-app :is(.metrics, .profile-metrics, .settlement-summary, .draft-credit-grid) {
   background: linear-gradient(100deg, #e7f3ef80, #eef3f650 65%, transparent);
   border-top-color: #c6dbd9;
@@ -322,6 +323,11 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .portal-app :is(.text-button, .student-name-button, .student-link):hover { color: var(--teal); }
 .portal-app button.primary:hover,
 .portal-app .MuiButton-containedPrimary:hover { background: var(--teal); border-color: var(--teal); }
+.portal-app .extra-hours-compose .MuiButton-root.Mui-disabled {
+  background: #edf2f1;
+  border: 1px solid #d3dddb;
+  color: #637370;
+}
 
 @media (max-width: 700px) {
   .filter-bar { flex-wrap: wrap; gap: 14px; padding: 18px 16px; }
@@ -452,10 +458,6 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 }
 
 .student-record-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
-.portal-app .student-record .page-heading:not(.student-record-heading) h1 {
-  font-size: 1.5rem;
-  line-height: 1.3;
-}
 .portal-app .student-record .page-heading:not(.student-record-heading) h1::after { display: none; }
 
 /* Text roles stay consistent across pages and dialogs. */
@@ -478,3 +480,71 @@ small, dt, label, summary { line-height: 1.5; }
 .MuiFormHelperText-root { font-size: var(--text-small); line-height: 1.5; }
 .MuiChip-root { height: auto; min-height: 28px; }
 .MuiChip-root .MuiChip-label { font-size: var(--text-small); line-height: 1.5; padding-block: 3px; }
+
+/* Keep recurring actions recognizable in tables, toolbars and forms. */
+button:is(.back-button, .portal-add-button, .action-icon-delete) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+button.back-button.MuiButton-root:not(:disabled) {
+  background: #eaf0f6;
+  color: var(--accent, #172944);
+  border-color: #adbdce;
+}
+button.back-button.MuiButton-root:not(:disabled):hover { background: #dce6ef; }
+button.portal-add-button { gap: .45rem; }
+button.portal-add-button::before { content: "+"; font-size: 1.15em; line-height: 1; }
+
+.portal-app button.action-icon-delete.MuiButton-root:not(:disabled) {
+  background: #fcf0f1;
+  color: #933449;
+  border: 1px solid #d9afb7;
+}
+.portal-app button.action-icon-delete.MuiButton-root:not(:disabled):hover { background: #f6dce1; }
+
+.wallet-page .wallet-account-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(20px, 3vw, 36px);
+  margin-block: 1rem 1.5rem;
+  border-radius: 12px;
+  background: linear-gradient(105deg, #152b40, #174c50);
+  color: white;
+  border-inline-start: 5px solid var(--gold);
+}
+.wallet-account-card p { margin: 0 0 .5rem; color: #dcebe9; }
+.wallet-account-card strong { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.wallet-account-card small { font-size: 1rem; color: #dcebe9; }
+.wallet-card-icon { width: 44px; flex: 0 0 auto; color: #e6d0a8; }
+.wallet-history .MuiTableCell-root:nth-last-child(-n+2) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wallet-history td small, .wallet-history th small { display: block; color: var(--muted); }
+.wallet-credit { color: var(--teal); }
+
+/* Use the same section heading for each view within a student record. */
+.portal-app .student-record :is(
+  .student-tab-title,
+  .page-heading:not(.student-record-heading) h1,
+  .student-profile-details > .panel-heading h2,
+  .request-list-panel > .panel-heading h2,
+  .extra-hours-compose > .panel-heading h2,
+  .student-record > .panel > .panel-heading h2,
+  .draft-editor-header h2
+) {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--teal);
+  font-family: var(--font-heading);
+  font-size: var(--text-section);
+  font-weight: 750;
+  line-height: 1.5;
+  letter-spacing: normal;
+  color: var(--mui-palette-text-primary);
+}
+.portal-app .student-record .page-heading:not(.student-record-heading) h1 { margin: 0; }
+.portal-app .student-record .page-heading:not(.student-record-heading) { margin-bottom: 20px; }
+.portal-app .student-record .page-heading:not(.student-record-heading) p { margin-top: 6px; }
+.portal-app .student-record > .student-tab-title { margin-block: 24px 20px; }

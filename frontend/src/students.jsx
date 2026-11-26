@@ -393,7 +393,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
             className={tab === t ? "active" : ""}
             onClick={() => setTab(t)}
           >
-            {t === "schedule-activity" ? "Schedule activity" : pretty(t)}
+            {t.charAt(0).toUpperCase() + t.slice(1).replaceAll("-", " ")}
           </button>
         ))}
       </div>
@@ -587,6 +587,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
         </>
       )}
       {tab === "schedule" && <Schedule student={current} ctx={ctx} />}{" "}
+      {tab === "bachelor project" && <h2 className="student-tab-title">Bachelor project</h2>}
       {tab === "bachelor project" && <BachelorProject student={current} ctx={ctx} terms={terms}
         onOpenHistory={() => setTab("history")}
         onOpenDraft={term => { setWorkTerm(term); setTab("draft"); }}
@@ -598,6 +599,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       {tab === "draft" && <AdvisingDraft student={current} ctx={ctx} initialTerm={workTerm} />}
       {tab === "extra-hours" && <ExtraHoursRequests student={current} ctx={ctx} initialTerm={workTerm} />}
       {tab === "slot-changes" && <SlotChangeRequests student={current} ctx={ctx} onScheduleUpdated={details.reload} />}
+      {tab === "history" && !ctx.demo && <h2 className="student-tab-title">Academic history</h2>}
       {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
       {tab === "schedule-activity" && <ScheduleActivityHistory student={current} ctx={ctx} />}
       {confirm && (
@@ -1347,7 +1349,7 @@ function Mandatory({ student, ctx }) {
       {r.loading ? (
         <Loading />
       ) : (
-        <Panel title="Mandatory candidates">
+        <Panel title="">
           <Table
             rows={r.data?.mandatoryCourseCandidates || []}
             rowKey="courseCode"

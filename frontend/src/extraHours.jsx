@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Button } from "@mui/material";
 import { PageTitle } from "./App.jsx";
-import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, FilterBar, Loading, Notice, Pagination, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
+import { ActionIconButton, DetailScreen, useDetailSelection, Badge, ErrorBox, Field, FilterBar, Loading, Notice, Pagination, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
 import { SettlementPanel } from "./payments.jsx";
 import { extraHoursPaymentState, paymentPlanLabel } from "./extraHoursPresentation.js";
 import { ExtraHoursForm } from "./ExtraHoursForm.jsx";
@@ -27,47 +27,44 @@ export function ExtraHoursRequestOverview({ request, role, standalone, children 
   const checks = request.eligibilityChecks || {};
   const yesNo = value => value == null ? "Unavailable" : value ? "Yes" : "No";
   const Heading = standalone ? "h1" : "h2";
-  const pendingReview = role === "coordinator" && request.requestStatus === "Pending";
   const statusHistory = request.statusHistory || [];
   const decisionInHistory = statusHistory.some(event =>
     (event.status === "Approved" || event.status === "Rejected") && event.changedBy?.fullName && event.changedAt
   );
   const showDecisionDetails = !decisionInHistory && (request.decidedBy?.fullName || request.decidedAt);
-  const eligibility = <details className="extra-hours-disclosure" open>
+  const eligibility = <details className="extra-hours-disclosure">
     <summary>Eligibility at submission</summary>
-    <dl className="extra-hours-record-fields">
+    <dl className="removal-detail-facts">
       <div><dt>On probation</dt><dd>{yesNo(checks.isOnProbation)}</dd></div>
-      <div><dt>Graduating within one year</dt><dd>{yesNo(checks.graduatingWithinOneYear)}<small>Advisor declaration</small></dd></div>
+      <div><dt>Graduating within one year</dt><dd>{yesNo(checks.graduatingWithinOneYear)}</dd></div>
       <div><dt>Standard credit-hour allowance</dt><dd>{checks.standardAllowance ?? "Unavailable"}</dd></div>
       <div><dt>Maximum allowed hours</dt><dd>{checks.maximumAllowedHours ?? "Unavailable"}</dd></div>
       <div><dt>Selected hours when checked</dt><dd>{checks.currentSelectedHours ?? "Unavailable"}</dd></div>
       <div><dt>Eligible for extra hours</dt><dd>{yesNo(checks.eligible)}</dd></div>
     </dl>
   </details>;
-  return <div className="extra-hours-overview">
-    <header className="extra-hours-summary">
-      <div>
-        <Heading>Extra-hours request details</Heading>
-        <dl className="extra-hours-status-summary">
-          <div><dt>Coordinator decision</dt><dd><Badge>{request.requestStatus}</Badge></dd></div>
-          <div><dt>Payment status</dt><dd><Badge>{payment.label}</Badge></dd></div>
-        </dl>
-        {request.settlementStatus !== "Paid" && payment.message && <p>{payment.message}</p>}
+  return <Panel className="removal-request-detail extra-hours-detail">
+    <header className="removal-detail-heading">
+      <Heading>Extra-hours request</Heading>
+      <span aria-label="Coordinator decision"><Badge>{request.requestStatus}</Badge></span>
+    </header>
+    <div className="detail-grid">
+      <div><small>Student</small><b>{[request.student?.studentId, request.student?.user?.fullName].filter(Boolean).join(" \u00b7 ") || "Unavailable"}</b></div>
+      <div><small>Requesting advisor</small><b>{request.advisor?.fullName || "Unavailable"}</b></div>
+      <div><small>Term</small><b>{request.term ? `${request.term.season} ${request.term.academicYear}` : "Unavailable"}</b></div>
+      <div><small>Submitted at</small><b>{date(request.submittedAt)}</b></div>
+      <div><small>Payment status</small><b>{payment.label}</b></div>
+      {request.decidedBy?.fullName && <div><small>Decided by</small><b>{request.decidedBy.fullName}{request.decidedAt && <> &middot; {date(request.decidedAt)}</>}</b></div>}
+    </div>
         {role === "advising_student" && request.requestStatus === "Approved" && payment.needsAction && (
           <Button component="a" href="#settlement" variant="contained" className="extra-hours-payment-link">Go to payment options</Button>
         )}
-      </div>
-      <dl className="extra-hours-amount">
-        <div><dt>Total cost</dt><dd>{egp(request.totalCost)}</dd></div>
-        <div><dt>Extra credit hours</dt><dd>{request.requestedHours}</dd></div>
-      </dl>
-    </header>
-    <div className="extra-hours-detail-grid">
-      <div className="extra-hours-main">
-        <Panel title="Courses and cost breakdown" className="extra-hours-costs">
+        <section className="extra-hours-costs" aria-label="Courses and cost">
           <Table label="Extra-hours course costs" rows={request.courses || []} columns={itemColumns} />
-        </Panel>
-        {pendingReview && eligibility}
+          <p className="extra-hours-bill-total">Total cost <strong>{egp(request.totalCost)}</strong></p>
+        </section>
+        {eligibility}
+        {request.responseNote && <section className="removal-detail-reason"><h3>Coordinator response</h3><p>{request.responseNote}</p></section>}
         {children}
         <details className="extra-hours-disclosure"><summary>Status and decision history</summary>
           {showDecisionDetails && <p>
@@ -80,20 +77,7 @@ export function ExtraHoursRequestOverview({ request, role, standalone, children 
             { label: "Note", key: "note" }, { label: "Date", render: h => date(h.changedAt) },
           ]} empty="No recorded history for this request." />
         </details>
-      </div>
-      <aside className="extra-hours-information" aria-label="Request information">
-        <h2>Request information</h2>
-        <dl className="extra-hours-record-fields">
-          <div><dt>Student</dt><dd>{request.student?.user?.fullName || "Unavailable"}<small>{request.student?.studentId}</small></dd></div>
-          <div><dt>Requesting advisor</dt><dd>{request.advisor?.fullName || "Unavailable"}</dd></div>
-          <div><dt>Academic term</dt><dd>{request.term ? `${request.term.season} ${request.term.academicYear}` : "Unavailable"}</dd></div>
-          <div><dt>Submitted</dt><dd>{date(request.submittedAt)}</dd></div>
-        </dl>
-        {request.responseNote && <div className="extra-hours-response"><h3>Coordinator response</h3><p>{request.responseNote}</p></div>}
-        {!pendingReview && eligibility}
-      </aside>
-    </div>
-  </div>;
+  </Panel>;
 }
 
 export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone = false }) {
@@ -117,15 +101,15 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
   const showSettlement = ctx.role === "advising_student" && visibleRequest?.requestStatus === "Approved";
   const change = (key, value) => { setFilters(current => ({ ...current, [key]: value })); setPage(1); };
   useEffect(() => { setNote(""); setConfirmed(false); setError(null); }, [selected]);
-  async function act(action, body = {}) {
+  async function act(action, body = {}, requestId = selected) {
     setBusy(true); setError(null);
     try {
-      await ctx.api(`${root}/request/${selected}${action === "withdraw" ? "/withdraw" : ""}`, { method: "PATCH", body });
+      await ctx.api(`${root}/request/${requestId}${action === "withdraw" ? "/withdraw" : ""}`, { method: "PATCH", body });
       list.reload(); detail.reload(); ctx.reloadStudents(); ctx.notify(action === "withdraw" ? "Request withdrawn." : `Request ${body.status.toLowerCase()}.`);
       setConfirmed(false); setNote("");
     } catch (e) { setError(e); } finally { setBusy(false); }
   }
-  const canWithdraw = request && ctx.role === "advisor" && idOf(request.advisor) === idOf(ctx.user) && request.requestStatus === "Pending" && request.settlementStatus === "Pending";
+  const canWithdraw = row => ctx.role === "advisor" && idOf(row.advisor) === idOf(ctx.user) && row.requestStatus === "Pending" && row.settlementStatus === "Pending";
   return <>
     <div hidden={Boolean(selected)}>
     {standalone && <PageTitle title="Extra-hours requests" description="Track extra credit hours, decisions, and payment arrangements." />}
@@ -144,7 +128,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
         {!student && ctx.role !== "advising_student" && <Field label="Search student ID"><input placeholder="e.g. 61-10004" maxLength={100} value={filters.studentId} onChange={e => change("studentId", e.target.value)} /></Field>}
         <Select label="Coordinator decision" empty="All decisions" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"]} />
       </FilterBar>
-      <ErrorBox error={list.error} retry={list.reload} />
+      <ErrorBox error={list.error || error} retry={list.reload} />
       {list.loading ? <Loading /> : !list.error && <Table onOpenRow={busy ? undefined : row => setSelected(row._id)} paginate={false} rows={list.data?.requests || []} columns={[
         { label: "Student", render: r => <>{r.student?.studentId}<small>{r.student?.user?.fullName}</small></> },
         { label: "Advisor", render: r => r.advisor?.fullName || "Unavailable" },
@@ -153,6 +137,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
         { label: "Decision", render: r => <Badge>{r.requestStatus}</Badge> },
         { label: "Payment status", render: r => <ExtraHoursPaymentStatus request={r} role={ctx.role} /> },
         { label: "Submitted", render: r => date(r.submittedAt) },
+        ...(ctx.role === "advisor" ? [{ label: "Actions", render: r => canWithdraw(r) && <ActionIconButton icon="delete" label={`Withdraw extra-hours request for ${r.student?.studentId || "student"}`} disabled={busy} onClick={event => { event.stopPropagation(); act("withdraw", {}, r._id); }} /> }] : []),
       ]} />}
       {!list.error && <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 10} onPageChange={setPage} loading={list.loading} />}
     </Panel>
@@ -166,12 +151,14 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
       <ErrorBox error={detail.error || error} retry={detail.reload} />
       {!visibleRequest && detail.loading && <Loading />}
       {visibleRequest && <ExtraHoursRequestOverview request={visibleRequest} role={ctx.role} standalone={standalone}>
-        {ctx.role === "coordinator" && request?.requestStatus === "Pending" && <Panel title="Review request" className="extra-hours-review">
-          <Field label="Response note (required)"><textarea required maxLength={5000} value={note} onChange={e => setNote(e.target.value)} disabled={busy} /></Field>
+        {ctx.role === "coordinator" && request?.requestStatus === "Pending" && <section className="extra-hours-review" aria-label="Review request">
+          <Field label="Response note"><textarea required rows={2} placeholder="Tell the student which hours you approved or why the request was rejected." maxLength={5000} value={note} onChange={e => setNote(e.target.value)} disabled={busy} /></Field>
           <label className="checkbox"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={busy} /> I confirm the eligibility rules, graduation proximity and itemized cost.</label>
-          <div className="form-actions"><button className="primary" disabled={busy || !note.trim() || !confirmed} onClick={() => act("decide", { status: "Approved", responseNote: note })}>Approve</button><button disabled={busy || !note.trim()} onClick={() => act("decide", { status: "Rejected", responseNote: note })}>Reject</button></div>
-        </Panel>}
-        {canWithdraw && <button disabled={busy} onClick={() => act("withdraw")}>Withdraw request</button>}
+          <div className="form-actions removal-detail-actions">
+            <Button variant="outlined" color="error" disabled={busy || !note.trim()} onClick={() => act("decide", { status: "Rejected", responseNote: note })}>Reject</Button>
+            <Button variant="contained" color="success" disabled={busy || !note.trim() || !confirmed} onClick={() => act("decide", { status: "Approved", responseNote: note })}>Approve</Button>
+          </div>
+        </section>}
         {showSettlement && <SettlementPanel key={visibleRequest._id} ctx={ctx} requestId={visibleRequest._id}
           onChanged={() => { list.reload(); detail.reload(); ctx.reloadStudents(); }} />}
       </ExtraHoursRequestOverview>}

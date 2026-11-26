@@ -226,11 +226,11 @@ test("Member 3 staff views render with existing shared components", async t => {
       for (const role of ["advisor", "coordinator", "administrator"]) {
         const html = renderToStaticMarkup(React.createElement(StudentDetail, { student, onBack() {},
           ctx: { role, user: { _id: "advisor" }, api() {} } }));
-        if (role === "administrator") assert.doesNotMatch(html, />Bachelor Project<|>Draft<|>Extra-Hours</);
-        else { assert.match(html, />Bachelor Project</); assert.match(html, />Draft</); assert.match(html, />Extra-Hours</); }
+        if (role === "administrator") assert.doesNotMatch(html, />Bachelor project<|>Draft<|>Extra hours</);
+        else { assert.match(html, />Bachelor project</); assert.match(html, />Draft</); assert.match(html, />Extra hours</); }
       }
       const html = renderToStaticMarkup(React.createElement(StudentDetail, { student, onBack() {}, ctx: { role: "advisor", user: { _id: "other" }, api() {} } }));
-      assert.doesNotMatch(html, />Bachelor Project</);
+      assert.doesNotMatch(html, />Bachelor project</);
     });
     await t.test("60: project season selector offers Winter/Spring and existing matching terms", () => {
       const html = renderToStaticMarkup(React.createElement(BachelorProject, { student: { studentId: "99-00001" }, ctx: { api() {} },
@@ -239,9 +239,10 @@ test("Member 3 staff views render with existing shared components", async t => {
       assert.match(html, /value="Winter"/); assert.match(html, /value="Spring"/); assert.match(html, /Winter 2090\/2091/);
       assert.doesNotMatch(html, /value="Summer"/);
     });
-    await t.test("62: no-preference state explicitly allows creating and editing a draft", () => {
+    await t.test("62: no-preference state displays an informational notice", () => {
       const html = renderToStaticMarkup(React.createElement(DraftPreferences, { preferences: { preferences: [], note: "", lastUpdatedAt: null } }));
-      assert.match(html, /No scheduling preferences submitted/); assert.match(html, /create and edit this draft without them/);
+      assert.match(html, /No scheduling preferences submitted/);
+      assert.match(html, /role="status"/); assert.doesNotMatch(html, /role="alert"/);
     });
     await t.test("62: submitted preferences display priorities, course context, note and update time", () => {
       const html = renderToStaticMarkup(React.createElement(DraftPreferences, { preferences: { note: "Prefer early groups", lastUpdatedAt: "2026-11-09T10:30:00Z",

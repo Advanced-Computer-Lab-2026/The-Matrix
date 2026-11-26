@@ -26,7 +26,7 @@ export function GraduationPlanBuilder({ ctx }) {
   }
   return (
     <Panel title="My private drafts"
-      action={<Button variant="contained" disabled={ctx.demo} onClick={() => setEditor({})}>New graduation plan</Button>}>
+      action={<Button className="portal-add-button" variant="contained" disabled={ctx.demo} onClick={() => setEditor({})}>New graduation plan</Button>}>
       <p className="muted">
         Only you can view drafts.
       </p>

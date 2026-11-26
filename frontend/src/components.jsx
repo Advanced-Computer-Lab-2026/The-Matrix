@@ -71,7 +71,7 @@ const actionIconPaths = {
 
 export function ActionIconButton({ icon, label, title = label, count, ...props }) {
   return (
-    <Button type="button" {...props} className="action-icon-button" aria-label={label} title={title}>
+    <Button type="button" {...props} className={`action-icon-button action-icon-${icon}`} aria-label={label} title={title}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
         <path d={actionIconPaths[icon]} />
@@ -146,10 +146,10 @@ export function Notice({ children, kind = "info", action }) {
   );
 }
 
-export function ErrorBox({ error, retry }) {
+export function ErrorBox({ error }) {
   if (!error) return null;
   return (
-    <Notice kind="error" action={retry && <Button type="button" color="inherit" onClick={retry}>Try again</Button>}>
+    <Notice kind="error">
       <strong>{error.message || error}</strong>
       {error.details?.length > 0 && (
         <ul>

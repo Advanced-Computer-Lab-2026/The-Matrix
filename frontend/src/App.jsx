@@ -6,6 +6,7 @@ import { OtpInput } from "./OtpInput.jsx";
 import { request, saveBlob, setToken } from "./api.js";
 import { createDemo } from "./demo.js";
 import {
+  ActionIconButton,
   BackButton,
   Badge,
   Empty,
@@ -1254,7 +1255,7 @@ function Advisors({ ctx }) {
             <b>{found.fullName}</b> · {found.email}
           </p>
         )}
-        <Button variant="contained" type="submit"
+        <Button className="portal-add-button" variant="contained" type="submit"
           
           disabled={busy || !found || found.isInAdvisingSystem}
           onClick={() => saveMembership("/advisors/add", "Advisor added to the advising system.")}
@@ -1278,15 +1279,13 @@ function Advisors({ ctx }) {
             {
               label: "",
               render: (a) => (
-                <button
+                <ActionIconButton icon="delete" label={`Remove ${a.email} from advising`}
                   disabled={busy || !a.isInAdvisingSystem}
                   onClick={() => {
                     setEmail(a.email);
                     saveMembership("/advisors/remove", "Advisor removed from the advising system.", a.email);
                   }}
-                >
-                  Remove
-                </button>
+                 />
               ),
             },
           ]}
@@ -1296,13 +1295,18 @@ function Advisors({ ctx }) {
   );
 }
 export function AcademicHistory({ student, ctx, view }) {
-  return ctx.demo
-    ? <SampleAcademicHistory student={student} ctx={ctx} />
-    : <LiveAcademicHistory student={student} ctx={ctx} view={view} />;
+  const title = portalSections.history.find(([id]) => id === view)?.[1];
+  return <>
+    {title && <PageTitle title={title} />}
+    {ctx.demo
+      ? <SampleAcademicHistory student={student} ctx={ctx} view={view} />
+      : <LiveAcademicHistory student={student} ctx={ctx} view={view} />}
+  </>;
 }
-function SampleAcademicHistory({ student, ctx }) {
+function SampleAcademicHistory({ student, ctx, view }) {
   const [year, setYear] = useState("2025/2026");
-  const [tab, setTab] = useState("completed");
+  const [selectedTab, setTab] = useState("completed");
+  const tab = view?.endsWith("-courses") ? view.replace("-courses", "") : selectedTab;
   const sample =
     ctx.demo?.db.courses.slice(
       tab === "completed" ? 0 : tab === "current" ? 3 : 6,
@@ -1310,11 +1314,10 @@ function SampleAcademicHistory({ student, ctx }) {
     ) || [];
   return (
     <>
-      <PageTitle
+      {!view && <><PageTitle
         title="Academic history"
         description={[student?.user?.fullName, "Review completed, current, and remaining courses."].filter(Boolean).join(" · ")}
       />
-      <>
           <div className="metrics">
             {[
               [student?.major, "Major"],
@@ -1339,7 +1342,8 @@ function SampleAcademicHistory({ student, ctx }) {
               </button>
             ))}
           </div>
-          <Panel title={pretty(tab) + " courses"}>
+          </>}
+          {view !== "transcript" && <Panel title={view ? undefined : pretty(tab) + " courses"}>
             <Table
               rows={sample}
               columns={[
@@ -1371,8 +1375,8 @@ function SampleAcademicHistory({ student, ctx }) {
                     : []),
               ]}
             />
-          </Panel>
-          <Panel title="Transcript" id="transcript">
+          </Panel>}
+          {(!view || view === "transcript") && <Panel title={view ? undefined : "Transcript"} id="transcript">
             <div className="form-grid">
               <Select
                 label="Attended academic year"
@@ -1396,14 +1400,13 @@ function SampleAcademicHistory({ student, ctx }) {
               Sign in to download your official transcript. This is a sample.
             </Notice>
             <button disabled>Download transcript PDF</button>
-          </Panel>
-      </>
+          </Panel>}
     </>
   );
 }
 
 function HistorySection({ title, id, count, view, children }) {
-  if (view) return view === id ? <Panel title={title}><div className="academic-history-tables">{children}</div></Panel> : null;
+  if (view) return view === id ? <Panel id={id}><div className="academic-history-tables">{children}</div></Panel> : null;
   return (
     <details className="history-disclosure" id={id} tabIndex={-1}>
       <summary>
@@ -1557,74 +1560,46 @@ function LiveAcademicHistory({ student, ctx, view }) {
     </>
   );
 }
+const walletAmount = new Intl.NumberFormat("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function WalletSummary({ balance, transactions, sample = false }) {
+  return <>
+    <section className="wallet-account-card" id="wallet-balance" aria-label="Available balance" tabIndex={-1}>
+      <div>
+        <p>Available balance{sample && " (sample)"}</p>
+        <strong>{walletAmount.format(balance)} <small>EGP</small></strong>
+      </div>
+      <svg className="wallet-card-icon" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M5 10V8a2 2 0 0 1 2-2l16-3v7M5 10h21a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/>
+        <path d="M28 15h-6a3 3 0 0 0 0 6h6"/>
+      </svg>
+    </section>
+    <Panel title="Transaction history" id="transaction-history" className="wallet-history">
+      <Table label="Wallet transactions" rows={transactions} columns={[
+        { label: "Transaction", render: t => <><b>{pretty(t.reason)}</b><small>{pretty(t.type)}</small></> },
+        { label: "Date", render: t => date(t.date) },
+        { label: "Amount", render: t => {
+          const credit = t.type?.toLowerCase() === "credit";
+          return <strong className={credit ? "wallet-credit" : undefined}>{credit ? "+" : "\u2212"}{walletAmount.format(Math.abs(t.amount))} EGP</strong>;
+        } },
+        { label: "Balance after", render: t => `${walletAmount.format(t.balanceAfter)} EGP` },
+      ]} empty={sample ? "No transactions in this sample account." : "No wallet transactions found."} />
+    </Panel>
+  </>;
+}
+
 export function Wallet({ student, ctx }) {
-  return (
-    <>
-      <PageTitle
-        title="Wallet"
-        description="Check your available balance and recent transactions."
-      />
-      {ctx.demo ? (
-        <>
-          <div className="wallet-balance" id="wallet-balance" tabIndex={-1}>
-            <span>AVAILABLE BALANCE · SAMPLE</span>
-            <strong>
-              {Number(student?.walletBalance || 0).toFixed(2)}{" "}
-              <small>EGP</small>
-            </strong>
-          </div>
-          <Panel title="Transaction history" id="transaction-history">
-            <Table
-              rows={[]}
-              columns={[
-                { label: "Type" },
-                { label: "Amount" },
-                { label: "Date" },
-                { label: "Related request / payment" },
-                { label: "Balance after" },
-              ]}
-              empty="No transactions in this sample account."
-            />
-          </Panel>
-        </>
-      ) : (
-        <LiveWallet ctx={ctx} />
-      )}
-    </>
-  );
+  return <div className="wallet-page">
+    <PageTitle title="Wallet" />
+    {ctx.demo ? <WalletSummary balance={student?.walletBalance || 0} transactions={[]} sample /> : <LiveWallet ctx={ctx} />}
+  </div>;
 }
 
 function LiveWallet({ ctx }) {
-  const resource = useResource((signal) => ctx.api("/wallet/me", { signal }), [ctx.api]);
-  const transactions = resource.data?.transactions || [];
-  return (
-    <>
-      <ErrorBox error={resource.error} retry={resource.reload} />
-      {resource.loading ? (
-        <Loading />
-      ) : resource.error ? null : resource.data ? (
-        <>
-          <div className="wallet-balance">
-            <span>AVAILABLE BALANCE</span>
-            <strong>{Number(resource.data?.walletBalance || 0).toFixed(2)} <small>EGP</small></strong>
-          </div>
-          <Panel title="Transaction history" id="transaction-history">
-            <Table
-              rows={transactions}
-              columns={[
-                { label: "Type", render: (t) => pretty(t.type) },
-                { label: "Reason", render: (t) => pretty(t.reason) },
-                { label: "Amount", render: (t) => `${Number(t.amount || 0).toFixed(2)} EGP` },
-                { label: "Date", render: (t) => date(t.date) },
-                { label: "Balance after", render: (t) => `${Number(t.balanceAfter || 0).toFixed(2)} EGP` },
-              ]}
-              empty="No wallet transactions found."
-            />
-          </Panel>
-        </>
-      ) : null}
-    </>
-  );
+  const resource = useResource(signal => ctx.api("/wallet/me", { signal }), [ctx.api]);
+  if (resource.loading) return <Loading />;
+  if (resource.error) return <ErrorBox error={resource.error} retry={resource.reload} />;
+  return resource.data && <WalletSummary balance={resource.data.walletBalance || 0} transactions={resource.data.transactions || []} />;
 }
 function Checklist({ go, role }) {
   const [filter, setFilter] = useState("");

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Button } from "@mui/material";
-import { ErrorBox, Field, Loading, Notice, Panel, Select, idOf, useResource } from "./components.jsx";
+import { ActionIconButton, ErrorBox, Loading, Notice, Panel, Select, idOf, useResource } from "./components.jsx";
 
 const root = "/workflow-requests/extra-hours";
 const egp = value => new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" }).format(value);
@@ -73,18 +73,18 @@ export function ExtraHoursForm({ ctx, student, onCreated, onBusyChange, initialT
             <Select label="Add a course" value={course} onChange={setCourse} disabled={blocked}
               empty={data.courses.length ? "Choose a course…" : "No courses available"}
               options={data.courses.filter(c => !selected.some(item => item.course === c._id)).map(c => ({ value: c._id, label: `${c.code} · ${c.name} (${c.creditHours} hours)` }))} />
-            <Button variant="outlined" type="button" disabled={blocked || !course} onClick={() => {
+            <Button className="portal-add-button" variant="outlined" type="button" disabled={blocked || !course} onClick={() => {
               const value = data.courses.find(c => c._id === course);
               if (!value || selected.some(item => item.course === course)) return;
-              setSelected([...selected, { course, hours: data.bachelorProject ? value.creditHours : Math.min(3, value.creditHours) }]); setCourse("");
+              setSelected([...selected, { course, hours: value.creditHours }]); setCourse("");
             }}>Add course</Button>
           </div>
           {!items.length ? <div className="extra-hours-course-empty">No courses added yet.<small>Choose a course above to see its requested hours and cost.</small></div>
             : <ul className="extra-hours-course-items">{items.map(item => <li key={item._id}>
               <div className="extra-hours-course-name"><b>{item.code}</b><span>{item.name}</span><small>{item.courseCategory === "repeated" ? "Repeated course" : "New course"} · {egp(item.pricePerHour)} / hour</small></div>
-              <Field label={`Extra hours for ${item.code}`}><input type="number" min={data.bachelorProject ? item.creditHours : 1} max={item.creditHours} step="1" required
-                readOnly={Boolean(data.bachelorProject)} disabled={busy} value={item.hours} onChange={e => setSelected(selected.map(c => c.course === item._id ? { ...c, hours: e.target.value === "" ? "" : Number(e.target.value) } : c))} /></Field>
-              <div className="extra-hours-course-subtotal"><b>{egp(Number(item.hours) * item.pricePerHour)}</b><Button type="button" size="small" disabled={busy} aria-label={`Remove ${item.code}`} onClick={() => setSelected(selected.filter(c => c.course !== item._id))}>Remove</Button></div>
+              <div className="extra-hours-course-value"><small>Credit hours</small><b>{item.creditHours}</b></div>
+              <div className="extra-hours-course-value"><small>Subtotal</small><b>{egp(Number(item.hours) * item.pricePerHour)}</b></div>
+              <ActionIconButton icon="delete" label={`Remove ${item.code}`} disabled={busy} onClick={() => setSelected(selected.filter(c => c.course !== item._id))} />
             </li>)}</ul>}
         </>}
         {!term && !terms.loading && !terms.error && <p className="extra-hours-intro">Select an academic term to load eligible courses and the student's allowance.</p>}
@@ -92,9 +92,9 @@ export function ExtraHoursForm({ ctx, student, onCreated, onBusyChange, initialT
       <aside className="extra-hours-request-summary" aria-label="Request cost summary">
         <h3>Request summary</h3>
         <dl><div><dt>Courses</dt><dd>{items.length}</dd></div><div><dt>Requested extra hours</dt><dd>{hours}</dd></div><div className="extra-hours-request-total"><dt>Estimated total</dt><dd>{egp(total)}</dd></div></dl>
-        {overLimit && <Notice kind="error">This request exceeds the {limit}-hour request limit. Reduce the requested hours.</Notice>}
+        {overLimit && <Notice kind="error">This request exceeds the {limit}-hour request limit. Remove a course to reduce the requested hours.</Notice>}
         <Button variant="contained" fullWidth type="submit" disabled={blocked || !items.length || overLimit || invalid}>{busy ? "Submitting…" : "Submit for approval"}</Button>
-        <p>The coordinator reviews eligibility and cost. After approval, the student chooses payment or deferral to the next installment.</p>
+        <p></p>
         <details><summary>Rates and credit-hour rules</summary><p>New courses: EGP 800/hour. Repeated courses: EGP 1,000/hour. Normally, extra hours are limited to three above the base allowance, with a maximum of 34 total hours. Probation students cannot receive extra hours. Existing requests also count toward the limits and are checked on submission.</p></details>
       </aside>
     </form>

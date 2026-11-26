@@ -70,13 +70,17 @@ test("83: pending and approved requests reserve hours and block duplicate-course
     f.reservations = [{ courses: [{ course: ids.course }] }];
     assert.throws(() => prepareExtraHours(f), /already includes/);
 });
-test("83: the advisor may request only the extra portion of a course, priced by the requested hours", () => {
-    const f = fixture(); f.catalogue[2].creditHours = 27; f.catalogue[0].creditHours = 6;
-    const result = prepareExtraHours(f);
-    assert.equal(result.requestedHours, 3); assert.equal(result.totalCost, 2400);
-    f.inputCourses[0].hours = 4;
-    assert.throws(() => prepareExtraHours(f), /at most 3 hours above/);
+test("83: requests use full catalogue hours and reject partial-course hours", () => {
+    const f = fixture();
+    assert.equal(prepareExtraHours(f).requestedHours, 3);
+    for (const hours of [0, 1, 2, 4, 1.5]) {
+        f.inputCourses[0].hours = hours;
+        assert.throws(() => prepareExtraHours(f), /must equal the course credit hours/);
+    }
+    delete f.inputCourses[0].hours;
+    assert.equal(prepareExtraHours(f).totalCost, 2400);
 });
+
 test("83: a requested course already selected in the draft counts only once", () => {
     const f = fixture(); f.schedule.courses.push({ course: ids.course });
     assert.equal(prepareExtraHours(f).eligibilityChecks.currentSelectedHours, 33);
@@ -92,8 +96,8 @@ test("87: approval alone, failed, cancelled and refunded settlements never incre
         assert.equal(academicPolicy(f.student, [], [], [{ ...approved, settlementStatus }]).extraByCourse.get(ids.course), 3);
     }
 });
-test("87: final schedule validation rejects approved unpaid hours and accepts a settled partial-course allowance", async () => {
-    const f = fixture(); f.catalogue[2].creditHours = 27; f.catalogue[0].creditHours = 6;
+test("87: final schedule validation rejects approved unpaid hours and accepts a settled full-course allowance", async () => {
+    const f = fixture();
     const approval = { ...prepareExtraHours(f), requestStatus: "Approved", settlementStatus: "Awaiting Payment Choice" };
     const schedule = { courses: [{ course: f.catalogue[2] }, { course: f.catalogue[0] }] };
     const original = ExtraHoursRequest.find;

@@ -143,7 +143,7 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
 
   if (ctx.demo) return <Notice>Sign in to pay or defer an approved extra-hours request.</Notice>;
   if (resource.loading && !data) return <Loading />;
-  if (resource.error && !data) return <ErrorBox error={resource.error} retry={resource.reload} />;
+  if (resource.error && !data) return <ErrorBox error={resource.error} />;
   if (!request) return null;
 
   const optionCards = [
@@ -352,7 +352,7 @@ export function PaymentDocument({ ctx, recordId }) {
     }
   }
   if (resource.loading) return <Loading />;
-  if (resource.error) return <ErrorBox error={resource.error} retry={resource.reload} />;
+  if (resource.error) return <ErrorBox error={resource.error} />;
   if (!doc) return null;
   const receipt = doc.type === "receipt";
   const fields = receipt
@@ -424,7 +424,7 @@ export function PaymentHistory({ ctx }) {
             </>}>
             <Select label="Status" empty="All statuses" value={status} onChange={setStatus} options={recordStatuses} />
           </FilterBar>
-          <ErrorBox error={resource.error} retry={resource.reload} />
+          <ErrorBox error={resource.error} />
           {resource.loading ? <Loading /> : (
             <Table onOpenRow={row => setSelected(row._id)} rows={records} label="Payment history" empty={status || option ? "No records match these filters." : "You have no extra-hours payments or deferred charges yet."} columns={[
               { label: "Request", render: (r) => <>{r.request?.term ? `${r.request.term.season} ${r.request.term.academicYear}` : "—"}<small className="cell-note">{(r.request?.courses || []).map((c) => c.code).join(", ")}</small></> },

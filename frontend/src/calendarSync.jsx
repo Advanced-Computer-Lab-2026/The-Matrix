@@ -188,7 +188,7 @@ export function CalendarSync({ ctx, scheduleStatus }) {
 
   return (
     <Panel title="Calendar sync" id="calendar-sync" action={data?.connected ? <Badge>Connected</Badge> : null}>
-      <ErrorBox error={error || (status.error && !data ? status.error : null)} retry={status.error ? status.reload : undefined} />
+      <ErrorBox error={error || (status.error && !data ? status.error : null)} />
       {status.loading && !data ? <Loading /> : data && (
         <>
           {!data.configured ? (

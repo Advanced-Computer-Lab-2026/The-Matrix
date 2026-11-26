@@ -31,7 +31,7 @@ export function GraduationPlanBuilder({ ctx }) {
         Only you can view drafts.
       </p>
       {ctx.demo && <Notice>Sign in to create a graduation plan.</Notice>}
-      <ErrorBox error={drafts.error} retry={drafts.reload} />
+      <ErrorBox error={drafts.error} />
       {drafts.loading ? <Loading /> : <Table label="My graduation plan drafts" onOpenRow={setEditor}
         rows={drafts.data?.drafts || []}
         empty="You have no drafts. Choose New graduation plan to start one."
@@ -187,7 +187,7 @@ function PlanEditor({ ctx, draft, onClose }) {
         {myStudents.length === 0 && !planId && <Notice>No advising students are assigned to you.</Notice>}
       </Panel>
 
-      <ErrorBox error={context.error} retry={context.reload} />
+      <ErrorBox error={context.error} />
       {studentId && context.loading && <Loading />}
 
       {data && <>

@@ -53,8 +53,8 @@ export function ExtraHoursForm({ ctx, student, onCreated, onBusyChange, initialT
       <div className="extra-hours-compose-main">
         <Select label="Academic term" value={term} onChange={changeTerm} disabled={busy || terms.loading || Boolean(ctx.demo)}
           options={(terms.data?.terms || []).map(t => ({ value: t._id, label: `${t.season} ${t.academicYear}` }))} />
-        <ErrorBox error={terms.error} retry={terms.reload} />
-        <ErrorBox error={context.error} retry={context.reload} />
+        <ErrorBox error={terms.error} />
+        <ErrorBox error={context.error} />
         <ErrorBox error={error} />
         {(terms.loading || context.loading) && <Loading />}
         {data && <>

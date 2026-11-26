@@ -6,6 +6,7 @@ import {
 } from "./components.jsx";
 
 const root = "/graduation-plans";
+const reviewTabs = ["Graduation plan", "Planned terms", "Exit exam", "Coordinator decisions"];
 const SEASONS = { Winter: 0, Spring: 1, Summer: 2 };
 const termIndex = ({ academicYear, season }) => {
   const match = /^(\d{4})\/(\d{4})$/.exec(academicYear || "");
@@ -75,11 +76,11 @@ function PlanTerms({ plan }) {
   ));
 }
 
-function ExitExam({ plan }) {
+function ExitExam({ plan, showHeading = true }) {
   const exam = plan.exitExamRequest;
   if (!exam) return null;
   return (
-    <Panel title="Exit exam">
+    <Panel title={showHeading ? "Exit exam" : undefined}>
       <div className="detail-grid">
         <div><small>Course</small><b>{exam.course?.code} · {exam.course?.name}</b></div>
         <div><small>Status</small><b><Badge>{exam.status}</Badge></b></div>
@@ -93,14 +94,12 @@ function ExitExam({ plan }) {
 function DecisionHistory({ plan }) {
   if (!plan.decisionHistory?.length) return null;
   return (
-    <Panel title="Coordinator decisions">
       <Table label="Coordinator decisions" rows={[...plan.decisionHistory].reverse()} columns={[
         { label: "Decision", render: d => <Badge>{d.decision}</Badge> },
         { label: "Response note", render: d => d.responseNote || "—" },
         { label: "Coordinator", render: d => d.coordinator?.fullName || "—" },
         { label: "Decided", render: d => date(d.decidedAt) },
       ]} />
-    </Panel>
   );
 }
 
@@ -123,7 +122,7 @@ function DecisionForm({ ctx, plan, onDecided }) {
     onDecided();
   }
   return (
-    <Panel title="Accept or reject this plan">
+    <>
       {blockers.map(text => <Notice key={text} kind="warning">{text}</Notice>)}
       <Field label="Response note (required)" hint="Sent to the advisor with your decision.">
         <textarea required rows={3} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} />
@@ -146,7 +145,7 @@ function DecisionForm({ ctx, plan, onDecided }) {
           : `The plan for ${plan.student?.studentId} returns to ${plan.advisor?.fullName || "its advisor"} as a private draft to be corrected and resubmitted.`}
         onConfirm={() => decide(pending)}
         onClose={() => setPending("")} />}
-    </Panel>
+    </>
   );
 }
 
@@ -155,6 +154,7 @@ export function GraduationPlans({ ctx }) {
   const [filters, setFilters] = useState({ search: "", status: "", advisor: "", from: "", to: "" });
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useDetailSelection("");
+  const [activeTab, setActiveTab] = useState(0);
   const query = new URLSearchParams(Object.entries({ ...filters, page }).filter(([, v]) => v)).toString();
   const list = useResource(signal => ctx.demo
     ? Promise.resolve({ plans: [], total: 0, advisors: [] })
@@ -192,7 +192,7 @@ export function GraduationPlans({ ctx }) {
           </Field>
           <Select label="Status" empty="All statuses" value={filters.status} onChange={v => change("status", v)} options={statusOptions} />
         </FilterBar>
-        <ErrorBox error={list.error} retry={list.reload} />
+        <ErrorBox error={list.error} />
         {list.loading ? <Loading /> : !list.error && (list.data?.plans?.length ? <Table onOpenRow={row => setSelected(row._id)} paginate={false} label="Graduation plans" rows={list.data.plans}
           empty={Object.values(filters).some(Boolean) ? "No graduation plans match these filters." : "No submitted graduation plans yet."}
           columns={[
@@ -208,19 +208,43 @@ export function GraduationPlans({ ctx }) {
         {!list.error && <Pagination page={page} total={total} pageSize={pageSize} onPageChange={setPage} loading={list.loading} noun="plans" />}
       </Panel>
     </div>
-    {selected && <DetailScreen title="Graduation plan" backLabel="Back to graduation plans" onBack={() => setSelected("")}>
-      <ErrorBox error={detail.error} retry={detail.reload} />
+    {selected && <DetailScreen title="Graduation plan" backLabel="Back to graduation plans" onBack={() => { setActiveTab(0); setSelected(""); }}>
+      <ErrorBox error={detail.error} />
       {detail.loading ? <Loading /> : plan && <>
-        <Panel title="Graduation plan"><PlanSummary plan={plan} /></Panel>
+        <div className="tabs" role="tablist" aria-label="Graduation plan sections">
+          {reviewTabs.map((label, index) => <button type="button" key={label} role="tab" id={`plan-tab-${index}`}
+            aria-controls={`plan-section-${index}`} aria-selected={activeTab === index}
+            tabIndex={activeTab === index ? 0 : -1} className={activeTab === index ? "active" : ""}
+            onClick={() => setActiveTab(index)} onKeyDown={event => {
+              const last = reviewTabs.length - 1;
+              const next = { Home: 0, End: last, ArrowRight: (index + 1) % reviewTabs.length,
+                ArrowLeft: (index + last) % reviewTabs.length }[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              setActiveTab(next);
+              event.currentTarget.parentElement.children[next].focus();
+            }}>{label}</button>)}
+        </div>
+        <section role="tabpanel" id="plan-section-0" aria-labelledby="plan-tab-0" hidden={activeTab !== 0}>
+        <PlanSummary plan={plan} />
         {!coordinator && plan.displayStatus === "Rejected" && <Notice kind="warning">
           The coordinator rejected this plan and returned it to your private drafts. Correct it and submit it again.
           {plan.lastDecision?.responseNote && <> Note: “{plan.lastDecision.responseNote}”</>}
         </Notice>}
-        <Panel title="Planned terms"><PlanTerms plan={plan} /></Panel>
-        <ExitExam plan={plan} />
+        </section>
+        <section role="tabpanel" id="plan-section-1" aria-labelledby="plan-tab-1" hidden={activeTab !== 1}>
+        <PlanTerms plan={plan} />
+        </section>
+        <section role="tabpanel" id="plan-section-2" aria-labelledby="plan-tab-2" hidden={activeTab !== 2}>
+          {plan.exitExamRequest ? <ExitExam plan={plan} showHeading={false} /> : <Notice>No exit exam requested.</Notice>}
+        </section>
+        <section role="tabpanel" id="plan-section-3" aria-labelledby="plan-tab-3" hidden={activeTab !== 3}>
         {coordinator && plan.status === "Submitted" &&
           <DecisionForm ctx={ctx} plan={plan} onDecided={() => { detail.reload(); list.reload(); }} />}
         <DecisionHistory plan={plan} />
+        {!plan.decisionHistory?.length && !(coordinator && plan.status === "Submitted") &&
+          <Notice>{plan.lastDecision?.responseNote || (plan.status === "Submitted" ? "Awaiting coordinator decision." : statusLabel(plan.displayStatus))}</Notice>}
+        </section>
       </>}
     </DetailScreen>}
   </>;
@@ -232,7 +256,7 @@ export function MyGraduationPlan({ ctx }) {
     : ctx.api(`${root}/my`, { signal }), [ctx.api, ctx.demo]);
   const plan = resource.data?.graduationPlan;
   if (resource.loading) return <Loading />;
-  if (resource.error) return <ErrorBox error={resource.error} retry={resource.reload} />;
+  if (resource.error) return <ErrorBox error={resource.error} />;
   if (!plan) return (
     <Panel title="My graduation plan">
       <Empty title="No accepted graduation plan yet">

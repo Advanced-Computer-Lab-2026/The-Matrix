@@ -88,10 +88,6 @@ export function Students({
     setSearch("");
     setFilters({});
   };
-  const retryDirectory = () => {
-    resource.reload();
-    pendingResource.reload();
-  };
   const pendingResource = useResource(
     (signal) =>
       filters.pendingRequestType
@@ -148,7 +144,6 @@ export function Students({
       />
       <ErrorBox
         error={resource.error || pendingResource.error}
-        retry={retryDirectory}
       />
       <FilterBar label="Student filters" activeCount={applied.length + Number(Boolean(search.trim()))}
         moreCount={extraCount} onClear={clearFilters} more={<>
@@ -384,7 +379,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
           <p>{current.studentId} · {current.major} · Semester {current.currentSemester}</p>
         </div>
       </header>
-      <ErrorBox error={details.error} retry={details.reload} />
+      <ErrorBox error={details.error} />
       {details.loading && <Loading />}
       <div className="tabs">
         {tabs.map((t) => (
@@ -434,7 +429,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
                 empty="Current active term" disabled={terms.loading}
                 options={terms.terms.map(term => ({ value: term._id, label: `${term.season} ${term.academicYear}` }))} />
             </div>
-            <ErrorBox error={terms.error} retry={terms.reload} />
+            <ErrorBox error={terms.error} />
             {!details.loading && !details.error && <AdvisingSummary student={details.data?.student || current} />}
           </>}
           </div>
@@ -657,7 +652,7 @@ export function Calendar({ courses = [], overview = false }) {
   );
   return (
     <Panel title="Available lecture, tutorial and lab slots" className="course-slot-panel">
-      <ErrorBox error={resource.error} retry={resource.reload} />
+      <ErrorBox error={resource.error} />
       <p className="course-slot-guidance">To assign, change or remove teaching groups, use the Draft editor and save your changes.</p>
       {resource.loading ? <Loading /> : resource.data ? (
         resource.data.slots.length ? <Table
@@ -704,7 +699,7 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
   return (
     <Modal title="Schedule validation" className="schedule-validation-dialog" onClose={onClose} busy={saving}>
     <div id="schedule-validation" className="validation-content">
-      <ErrorBox error={resource.error || transitionError} retry={resource.reload} />
+      <ErrorBox error={resource.error || transitionError} />
       {resource.loading ? <Loading /> : resource.data && <>
         <div className={`validation-result ${checksPassed ? "is-valid" : "has-issues"}`} role="status">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -826,7 +821,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
       {assignmentMessage && <Notice kind="success" action={<button onClick={() => setAssignmentMessage("")}>Dismiss</button>}>
         {assignmentMessage}
       </Notice>}
-      <ErrorBox error={resource.error || error} retry={resource.reload} />
+      <ErrorBox error={resource.error || error} />
       {resource.loading ? <Loading /> : courses.some(course => course.courseCode === selected) ? (
         <Panel title={`${selected} · Course details`}>
 
@@ -928,7 +923,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
           </button>
         </Notice>
       )}
-      <ErrorBox error={resource.error || error} retry={resource.reload} />
+      <ErrorBox error={resource.error || error} />
       {resource.loading ? (
         <Loading />
       ) : active ? (
@@ -1122,7 +1117,6 @@ export function Preferences({ student, ctx, readOnly = false, termId = "" }) {
       />
       <ErrorBox
         error={terms.error || resource.error || error}
-        retry={resource.reload}
       />
       {!terms.loading && !activeTerm && (
         <Notice>
@@ -1345,7 +1339,7 @@ function Mandatory({ student, ctx }) {
         title="Mandatory course candidates"
         description="Failed and unattended courses, excluding approved removals and completed courses."
       />
-      <ErrorBox error={r.error} retry={r.reload} />
+      <ErrorBox error={r.error} />
       {r.loading ? (
         <Loading />
       ) : (

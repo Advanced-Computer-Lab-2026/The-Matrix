@@ -33,6 +33,15 @@ body { font-family: var(--font-body); }
 h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .portal-app, .portal-app .workspace { background: var(--paper); }
 .portal-app .page-heading { margin-bottom: 32px; }
+.portal-app .pending-work-page > .page-heading { margin-bottom: 16px; }
+.pending-work-page > .filter-bar { padding: 14px 16px; margin: 0 0 16px; }
+.pending-work-page > .panel { padding: 0; margin: 0 0 18px; border: 0; }
+.pending-work-page .panel-heading { margin-bottom: 8px; }
+.pending-work-group { border-bottom: 1px solid var(--border); }
+.pending-work-group > summary { padding: 10px 8px; color: var(--navy); font-weight: 600; cursor: pointer; }
+.pending-work-group > summary:hover { background: var(--surface-subtle); }
+.pending-work-group > summary:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.pending-work-group[open] { padding-bottom: 8px; }
 .portal-app .page-heading h1 {
   inline-size: fit-content;
   max-inline-size: 100%;
@@ -55,6 +64,40 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .panel .panel { margin-bottom: 0; }
 .panel-heading { flex-wrap: wrap; gap: 12px 24px; }
 .panel-heading h2 { font-size: var(--text-section); line-height: 1.5; }
+.panel-heading > .csv-export-button.MuiButton-root {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding-inline: 20px;
+  white-space: nowrap;
+}
+.financial-record-summary { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px 24px; padding-bottom: 20px; }
+.financial-record-summary h3 { margin: 4px 0; font-size: var(--text-section); }
+.financial-record-summary p { margin: 0; font-size: var(--text-small); line-height: 1.6; }
+.financial-record-summary span { color: var(--muted); font-size: var(--text-small); }
+.financial-record-summary-payment { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin-inline-start: auto; }
+.financial-record-summary-payment strong { font-size: var(--text-section); }
+.financial-record-disclosure { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+.financial-record-disclosure > summary { width: fit-content; color: var(--navy); font-weight: 700; cursor: pointer; }
+.financial-record-disclosure > summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; }
+.financial-record-disclosure[open] > summary { margin-bottom: 16px; }
+.financial-record-actions { margin: 0; padding: 16px 0 0; border-top: 1px solid var(--border); }
+.financial-action-steps { list-style: none; }
+.financial-action-step { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; }
+.financial-step-number { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #c8cfd5; border-radius: 50%; color: var(--muted); font-size: var(--text-small); font-weight: 700; }
+.financial-step-label { font-size: var(--text-small); font-weight: 600; line-height: 1.5; }
+.financial-step-next { color: var(--muted); font-size: var(--text-small); }
+.financial-action-step.is-current .financial-step-number { background: #152641; border-color: #152641; color: #fff; }
+.financial-action-step.is-complete .financial-step-number { background: var(--teal-soft); border-color: #b6d8cc; color: #195b55; }
+.financial-action-step.is-upcoming .financial-step-label { color: var(--muted); font-weight: 400; }
+.financial-action-step > .MuiButton-root { min-height: 40px; padding: 8px 16px; line-height: 1.5; white-space: nowrap; }
+.financial-action-single { display: flex; justify-content: flex-end; }
+.financial-action-unavailable { margin: 0; color: var(--muted); font-size: var(--text-small); line-height: 1.5; }
+@media (max-width: 480px) {
+  .financial-action-step { grid-template-columns: 28px minmax(0, 1fr); }
+  .financial-action-step > .MuiButton-root, .financial-step-next { grid-column: 2; justify-self: start; }
+}
+.financial-action-dialog form { padding-top: 8px; }
 /* Full-page editors use the same title, sections, and actions as the rest of the portal. */
 .offering-editor {
   max-width: 72rem;

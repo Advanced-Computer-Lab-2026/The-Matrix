@@ -34,7 +34,11 @@ export function ScheduleActivityHistory({ ctx, student }) {
 
   return (
     <Panel className="schedule-activity-history" title={student ? "Schedule activity history" : "All advising students"}
-      action={<Button variant="outlined" disabled={exporting || list.loading || !total || ctx.demo} onClick={exportCsv}>
+      action={<Button className="csv-export-button" variant="contained" size="large"
+        startIcon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" />
+        </svg>} disabled={exporting || list.loading || !total || ctx.demo} onClick={exportCsv}>
         {exporting ? "Exporting…" : `Export CSV (${total})`}
       </Button>}>
       {ctx.demo && <Notice>Sign in to view schedule activity.</Notice>}
@@ -50,7 +54,7 @@ export function ScheduleActivityHistory({ ctx, student }) {
         </Field>
         <Select label="Action type" empty="All actions" value={filters.action} onChange={v => change("action", v)} options={["Processed", "Reopened"]} />
       </FilterBar>
-      <ErrorBox error={list.error || exportError} retry={list.error ? list.reload : undefined} />
+      <ErrorBox error={list.error || exportError} />
       {list.loading ? <Loading /> : <Table paginate={false} label="Schedule activity history" rows={list.data?.activities || []}
         empty={filtered ? "No history entries match these filters." : "No schedules have been processed or reopened yet."}
         columns={[

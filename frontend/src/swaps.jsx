@@ -91,7 +91,7 @@ function OpenRequests({ base, ctx, revision, onDone }) {
   if (resource.loading) return <Loading />;
   return (
     <>
-      <ErrorBox error={resource.error} retry={resource.reload} />
+      <ErrorBox error={resource.error} />
       {data && (
         <p className="muted">
           {data.myGroup ? `You are in ${data.myGroup}. ` : ""}
@@ -156,7 +156,7 @@ function MyRequests({ base, ctx, revision, onDone, goNew }) {
   if (resource.loading) return <Loading />;
   return (
     <>
-      <ErrorBox error={resource.error} retry={resource.reload} />
+      <ErrorBox error={resource.error} />
       {resource.data && !requests.length && (
         <Empty title="No swap requests yet">
           <Button onClick={goNew}>Create a swap request</Button>

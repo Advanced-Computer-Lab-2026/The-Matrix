@@ -186,7 +186,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
             aria-selected={studentTab === "history"} onClick={() => setStudentTab("history")}>My requests <span>{list.data?.total || 0}</span></button>
         </div>
         <div id="slot-change-tab-panel" role="tabpanel" aria-labelledby={studentTab === "new" ? "slot-change-new-tab" : "slot-change-history-tab"}>
-          <ErrorBox error={list.error || error} retry={list.reload} />
+          <ErrorBox error={list.error || error} />
           {list.loading ? <Loading /> : !list.error && (studentTab === "new" ? (
             <SlotChangeRequestForm compact ctx={ctx} studentId={targetStudentId}
               activeSchedule={list.data?.activeSchedule} requests={requests} onCreated={() => {
@@ -322,7 +322,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
             </>
           )}
 
-          <ErrorBox error={list.error || error} retry={list.reload} />
+          <ErrorBox error={list.error || error} />
 
           {list.loading ? (
             <Loading />
@@ -427,7 +427,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
           onBack={() => setSelected("")}
         >
           <Panel className="slot-request-detail">
-            <ErrorBox error={detail.error || error} retry={detail.reload} />
+            <ErrorBox error={detail.error || error} />
             {detail.loading ? (
               <Loading />
             ) : request ? (

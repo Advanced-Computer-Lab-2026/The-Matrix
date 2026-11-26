@@ -820,10 +820,10 @@ export default function App() {
     </>
   );
   else if (page === "pending-work") content = (
-    <>
+    <div className="pending-work-page">
       <PageTitle title="Pending work" />
       <PendingWorkDashboard ctx={ctx} />
-    </>
+    </div>
   );
   else if (page === "payments") content = (
     <>
@@ -907,7 +907,7 @@ function MissingStudent({ resource }) {
     <Loading />
   ) : (
     <>
-      <ErrorBox error={resource.error} retry={resource.reload} />
+      <ErrorBox error={resource.error} />
       {!resource.error && (
         <Empty title="Student profile not found">
           Your account is not linked to a student profile. Contact an administrator.
@@ -932,7 +932,7 @@ function Overview({ ctx, go, resource }) {
       {!studentRole && (
         <div className="staff-overview-grid staff-overview-full">
           <div className="staff-overview-main">
-          <ErrorBox error={resource.error} retry={resource.reload} />
+          <ErrorBox error={resource.error} />
           <dl className="staff-status-strip" aria-label="Schedule progress">
             {[
               [
@@ -969,7 +969,7 @@ function Overview({ ctx, go, resource }) {
           </div>
         </div>
       )}
-      {studentRole && <ErrorBox error={resource.error} retry={resource.reload} />}
+      {studentRole && <ErrorBox error={resource.error} />}
       {studentRole && resource.loading && <Loading />}
       {studentRole && ctx.own && <StudentOverview ctx={ctx} go={go} />}
       {ctx.role !== "coordinator" && (
@@ -1056,7 +1056,7 @@ function StudentOverview({ ctx, go }) {
             </div>
             <Button type="button" variant="outlined" onClick={() => go("schedule")}>Open timetable <span aria-hidden="true">↗</span></Button>
           </header>
-          <ErrorBox error={schedule.error} retry={schedule.reload} />
+          <ErrorBox error={schedule.error} />
           {schedule.loading && <Loading />}
           {!schedule.loading && !schedule.error && (hasSessions ? (
             <Calendar courses={courses} overview />
@@ -1091,7 +1091,7 @@ function Profile({ ctx, go }) {
   const s = ctx.own;
   if (ctx.profileResource.loading) return <Loading />;
   if (ctx.profileResource.error)
-    return <ErrorBox error={ctx.profileResource.error} retry={ctx.profileResource.reload} />;
+    return <ErrorBox error={ctx.profileResource.error} />;
   const isStudent = studentRoles.has(ctx.role);
   const profile = ctx.profileResource.data?.user || ctx.profileResource.data;
   const account = { ...ctx.user, ...(ctx.demo ? ctx.user : profile), ...s };
@@ -1240,7 +1240,7 @@ function Advisors({ ctx }) {
         title="Advisors"
         description="Use a GUC email address to manage advisor membership."
       />
-      <ErrorBox error={resource.error || error} retry={resource.reload} />
+      <ErrorBox error={resource.error || error} />
       <Panel title="Advisor membership">
         <Field label="Advisor GUC email">
           <input
@@ -1473,7 +1473,7 @@ function LiveAcademicHistory({ student, ctx, view }) {
   };
   return (
     <>
-      <ErrorBox error={history.error || yearsResource.error} retry={history.reload} />
+      <ErrorBox error={history.error || yearsResource.error} />
       {history.loading ? (
         <Loading />
       ) : (
@@ -1530,7 +1530,7 @@ function LiveAcademicHistory({ student, ctx, view }) {
                 </Button>
               </div>
             </div>
-            <ErrorBox error={transcript.error || downloadError} retry={transcript.reload} />
+            <ErrorBox error={transcript.error || downloadError} />
             {transcript.loading ? (
               <Loading />
             ) : transcript.data ? (
@@ -1598,7 +1598,7 @@ export function Wallet({ student, ctx }) {
 function LiveWallet({ ctx }) {
   const resource = useResource(signal => ctx.api("/wallet/me", { signal }), [ctx.api]);
   if (resource.loading) return <Loading />;
-  if (resource.error) return <ErrorBox error={resource.error} retry={resource.reload} />;
+  if (resource.error) return <ErrorBox error={resource.error} />;
   return resource.data && <WalletSummary balance={resource.data.walletBalance || 0} transactions={resource.data.transactions || []} />;
 }
 function Checklist({ go, role }) {

@@ -159,8 +159,8 @@ function LiveBachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHour
         empty="Choose an academic term" onChange={value => { setTermId(value); setError(null); }}
         options={choices.map(t => ({ value: t._id, label: `${t.season} ${t.academicYear}${t.isActive ? " (active)" : ""}` }))} />
     </div>
-    <ErrorBox error={terms.error} retry={terms.reload} />
-    <ErrorBox error={resource.error} retry={resource.reload} />
+    <ErrorBox error={terms.error} />
+    <ErrorBox error={resource.error} />
     {!terms.loading && !terms.error && !selectedTermId && <Notice>No {season} term is configured. Ask an administrator to create one, or choose another season.</Notice>}
     {resource.loading || terms.loading ? <Loading /> : data && <div className="bp-layout" aria-busy={busy}>
       <BachelorProjectStatus data={data} busy={busy} onAdd={addProject}

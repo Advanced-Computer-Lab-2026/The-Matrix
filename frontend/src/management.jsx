@@ -155,7 +155,7 @@ export function Courses({ ctx }) {
           </div>
         }
       />
-      <ErrorBox error={r.error} retry={r.reload} />
+      <ErrorBox error={r.error} />
       <FilterBar label="Course catalogue filters" activeCount={Number(Boolean(search.trim()))} onClear={() => setSearch("")}>
       <Field label="Search by course code or name">
         <input
@@ -595,7 +595,7 @@ export function Offerings({ ctx }) {
           </Stack>
         }
       />
-      <OfferingError error={r.error || cr.error || termResource.error || error} retry={() => { r.reload(); cr.reload(); termResource.reload(); }} />
+      <OfferingError error={r.error || cr.error || termResource.error || error} />
       {publicationMessage && <OfferingNotice severity="success">{publicationMessage}</OfferingNotice>}
       <FilterBar label="Course offering filters" activeCount={Number(Boolean(filter))} onClear={() => setFilter("")}>
         <OfferingSelect
@@ -738,7 +738,7 @@ export function Offerings({ ctx }) {
           title={`${detail.course?.code} · ${detail.course?.name || "Offering details"}`}
           onClose={() => setDetail(null)}
         >
-          <OfferingError error={detailResource.error} retry={detailResource.reload} />
+          <OfferingError error={detailResource.error} />
           {detailResource.loading && <p role="status">Refreshing offering details…</p>}
           <dl className="offering-slot-capacity offering-details-summary">
             <div><dt>Academic term</dt><dd>{detail.term?.season} {detail.term?.academicYear}</dd></div>
@@ -959,7 +959,7 @@ export function Terms({ ctx }) {
           </Button>
         }
       />
-      <ErrorBox error={r.error} retry={r.reload} />
+      <ErrorBox error={r.error} />
       {last && (
         <Notice kind="success">
           Term saved: {last.season} {last.academicYear}.{" "}
@@ -1147,10 +1147,6 @@ export function Templates({ ctx }) {
       />
       <ErrorBox
         error={r.error || templateResource.error}
-        retry={() => {
-          r.reload();
-          templateResource.reload();
-        }}
       />
       <Panel title="Schedule templates">
         <Table label="Schedule templates" onOpenRow={setEditing}

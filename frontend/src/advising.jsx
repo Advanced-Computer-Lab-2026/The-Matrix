@@ -350,8 +350,8 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
           {!data && !draft.loading && <p className="draft-course-list-empty">{ctx.demo ? "Sign in to edit advising schedules." : "Select an academic term to load available courses."}</p>}
         </aside>
         <section className="draft-editor-main" aria-label="Schedule editor">
-          <ErrorBox error={terms.error} retry={terms.reload} />
-          <ErrorBox error={draft.error} retry={draft.reload} />
+          <ErrorBox error={terms.error} />
+          <ErrorBox error={draft.error} />
           <ErrorBox error={error} />
           {!editable && <Notice>This schedule must be reopened before editing.</Notice>}
           {!term && !terms.loading && !ctx.demo && !terms.data?.terms?.length && <Notice>No academic terms are configured. An Administrator must create a term.</Notice>}
@@ -419,7 +419,7 @@ export function MandatoryRemovalRequests({ ctx }) {
         <Field label="Search student ID, course code, advisor name or GUC email"><input value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} /></Field>
         <Select label="Status" empty="All statuses" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected"]} />
       </FilterBar>
-      <ErrorBox error={list.error} retry={list.reload} />
+      <ErrorBox error={list.error} />
       {list.loading ? <Loading /> : !list.error && <Table onOpenRow={busy ? undefined : row => setSelected(row._id)} paginate={false} rows={list.data?.requests || []} columns={[
         { label: "Student", render: r => r.student?.studentId || "Unavailable" },
         { label: "Course", render: r => r.course?.code || "Unavailable" },
@@ -433,7 +433,7 @@ export function MandatoryRemovalRequests({ ctx }) {
     {selected && <DetailScreen title="Removal request details" backLabel="Back to removal requests"
       busy={busy} onBack={() => setSelected("")}>
     <Panel className="removal-request-detail">
-      <ErrorBox error={detail.error || error || terms.error} retry={detail.reload} />
+      <ErrorBox error={detail.error || error || terms.error} />
       {detail.loading ? <Loading /> : request && <>
         <header className="removal-detail-heading">
           <div><h2>{request.course?.code} · {request.course?.name}</h2><p>Student {request.student?.studentId}</p></div>

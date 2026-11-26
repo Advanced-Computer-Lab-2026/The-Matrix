@@ -81,7 +81,7 @@ function AdvisorView({ ctx }) {
       <Select label="Advising student" empty="Select one of your students" value={studentId}
         onChange={(value) => { setStudentId(value); setError(null); }}
         options={myStudents.map((s) => ({ value: s.studentId, label: `${s.studentId} · ${s.user?.fullName || "Unnamed"}` }))} />
-      <ErrorBox error={context.error} retry={context.reload} />
+      <ErrorBox error={context.error} />
       {studentId && context.loading && <Loading />}
       {exitExam && (existing
         ? <Notice kind={existing.status === "Approved" ? "success" : "info"}>
@@ -108,7 +108,7 @@ function AdvisorView({ ctx }) {
     </Panel>
 
     <Panel title="My exit-exam requests">
-      <ErrorBox error={requests.error} retry={requests.reload} />
+      <ErrorBox error={requests.error} />
       {requests.loading ? <Loading /> : <Table label="My exit-exam requests" rows={requests.data?.requests || []}
         empty="You have not requested any exit exams."
         columns={[
@@ -177,7 +177,7 @@ function CoordinatorView({ ctx }) {
             <input value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
           </Field>
         </FilterBar>
-        <ErrorBox error={list.error} retry={list.reload} />
+        <ErrorBox error={list.error} />
         {list.loading ? <Loading /> : <Table onOpenRow={row => setSelected(row._id)} label="Exit-exam requests" rows={list.data?.requests || []}
           empty={status || search ? "No requests match these filters." : "No exit-exam requests yet."}
           columns={[
@@ -211,7 +211,7 @@ export function MyExitExams({ ctx }) {
         Your advisor can request an exit exam when one failed course cannot be repeated before graduation.
         The coordinator's decision and response appear here.
       </p>
-      <ErrorBox error={resource.error} retry={resource.reload} />
+      <ErrorBox error={resource.error} />
       {resource.loading ? <Loading /> : <Table label="My exit-exam requests" rows={resource.data?.requests || []}
         empty="No exit-exam request has been submitted for you."
         columns={[

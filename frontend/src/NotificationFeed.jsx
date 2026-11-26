@@ -57,7 +57,7 @@ export function NotificationFeed({ ctx, onExpand }) {
         </div>
       </header>
       {!compact && <p>Select a notification to read its details.</p>}
-      <ErrorBox error={resource.error || error} retry={resource.error ? resource.reload : undefined} />
+      <ErrorBox error={resource.error || error} />
       {resource.loading ? <Loading /> : !resource.error && (
         !items.length ? <Empty title="No notifications yet">Updates about schedules and requests will appear here.</Empty> :
         <div className="coordinator-inbox-feed">
@@ -104,7 +104,7 @@ export function NotificationFeed({ ctx, onExpand }) {
           <span>{selected.isRead ? "Read" : "Unread"}</span>
         </div>
         <p className="notification-full-message">{selected.message}</p>
-        {details.loading ? <Loading /> : details.error ? <ErrorBox error={details.error} retry={details.reload} /> : details.data?.length > 0 && <section className="notification-related-details">
+        {details.loading ? <Loading /> : details.error ? <ErrorBox error={details.error} /> : details.data?.length > 0 && <section className="notification-related-details">
           <h3>Related details</h3>
           <p className="notification-details-caption">Current information from the related record.</p>
           <dl>{details.data.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

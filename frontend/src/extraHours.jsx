@@ -128,7 +128,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
         {!student && ctx.role !== "advising_student" && <Field label="Search student ID"><input placeholder="e.g. 61-10004" maxLength={100} value={filters.studentId} onChange={e => change("studentId", e.target.value)} /></Field>}
         <Select label="Coordinator decision" empty="All decisions" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"]} />
       </FilterBar>
-      <ErrorBox error={list.error || error} retry={list.reload} />
+      <ErrorBox error={list.error || error} />
       {list.loading ? <Loading /> : !list.error && <Table onOpenRow={busy ? undefined : row => setSelected(row._id)} paginate={false} rows={list.data?.requests || []} columns={[
         { label: "Student", render: r => <>{r.student?.studentId}<small>{r.student?.user?.fullName}</small></> },
         { label: "Advisor", render: r => r.advisor?.fullName || "Unavailable" },
@@ -148,7 +148,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
     </DetailScreen>}
     {selected && !creating && <DetailScreen title="Extra-hours request details" backLabel="Back to extra-hours requests"
       busy={busy} onBack={() => setSelected("")}>
-      <ErrorBox error={detail.error || error} retry={detail.reload} />
+      <ErrorBox error={detail.error || error} />
       {!visibleRequest && detail.loading && <Loading />}
       {visibleRequest && <ExtraHoursRequestOverview request={visibleRequest} role={ctx.role} standalone={standalone}>
         {ctx.role === "coordinator" && request?.requestStatus === "Pending" && <section className="extra-hours-review" aria-label="Review request">

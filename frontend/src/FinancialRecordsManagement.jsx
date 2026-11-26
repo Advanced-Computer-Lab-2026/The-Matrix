@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Button } from "@mui/material";
 import { saveBlob } from "./api.js";
-import { Badge, Confirm, ErrorBox, Field, FilterBar, Loading, Modal, Pagination, Panel, Select, Table, idOf, useResource } from "./components.jsx";
+import { Badge, ErrorBox, Field, FilterBar, Loading, Modal, Pagination, Panel, Select, Table, idOf, useResource } from "./components.jsx";
+import { FinancialRecordActions, FinancialRecordActionDialog } from "./FinancialRecordActions.jsx";
 
 const root = "/payments/financial-records";
 const pageSize = 10;
@@ -46,7 +47,11 @@ export function FinancialRecordsManagement({ ctx }) {
   }
 
   return (
-    <Panel action={<Button variant="outlined" disabled={Boolean(invalidRange) || Boolean(list.error)}
+    <Panel action={<Button className="csv-export-button" variant="contained" size="large"
+      startIcon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" />
+      </svg>} disabled={Boolean(invalidRange) || Boolean(list.error)}
       loading={exporting} onClick={exportRecords}>Export CSV</Button>}>
       <FilterBar label="Financial record filters" activeCount={Object.values(filters).filter(Boolean).length}
         moreCount={[filters.settlementOption, filters.startDate, filters.endDate].filter(Boolean).length}
@@ -67,7 +72,7 @@ export function FinancialRecordsManagement({ ctx }) {
           onChange={value => change("status", value)} />
       </FilterBar>
       {invalidRange ? <ErrorBox error={new Error("The start date must be on or before the end date.")} /> :
-        list.error ? <ErrorBox error={list.error} retry={list.reload} /> :
+        list.error ? <ErrorBox error={list.error} /> :
         list.loading ? <Loading /> : <>
           <Table paginate={false} onOpenRow={row => setSelected(row.id)} rows={list.data?.records || []}
             label="Financial records" empty="No financial records found." columns={[
@@ -90,31 +95,39 @@ export function FinancialRecordsManagement({ ctx }) {
 
 function FinancialRecordDetails({ ctx, recordId, onClose, onUpdated }) {
   const detail = useResource(signal => ctx.api(`${root}/${recordId}`, { signal }), [recordId]);
-  const [reason, setReason] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  const [selectedAction, setSelectedAction] = useState(null);
   const record = detail.data?.record;
   const request = record?.extraHoursRequest;
-  const refund = record?.status === "Paid";
-  const action = record?.canReverse ? (refund ? "Refund to wallet" : "Cancel deferred charge")
-    : record?.canCancelRequest ? "Cancel extra-hours request" : "";
 
-  async function submit() {
-    const operation = record.canReverse ? "reverse" : "cancel-request";
-    await ctx.api(`${root}/${recordId}/${operation}`, { method: "POST", body: { reason: reason.trim() } });
-    setReason("");
+  async function submit(action, reason) {
+    const operation = action === "cancel-request" ? "cancel-request" : "reverse";
+    await ctx.api(`${root}/${recordId}/${operation}`, { method: "POST", body: { reason } });
+    setSelectedAction(null);
     detail.reload();
     onUpdated();
-    ctx.notify(record.canReverse ? "Financial record reversed." : "Request cancelled. The financial reversal is now available.");
+    ctx.notify(action === "cancel-request"
+      ? `Extra-hours request cancelled. ${record.status === "Paid" ? "You can now refund the payment to the student's wallet." : "You can now cancel the deferred charge."}`
+      : action === "refund" ? "Payment refunded to the student's wallet." : "Deferred charge cancelled and removed from the next installment.");
   }
-
-  const confirmation = record?.canReverse
-    ? refund ? "The payment will be credited to the student's wallet."
-      : "The charge will be removed from the next installment. The wallet balance stays the same."
-    : "This cancels the request and removes any unapplied extra-hours additions. You can then reverse the charge.";
 
   return <>
     <Modal title="Financial record details" onClose={onClose}>
-      {detail.error ? <ErrorBox error={detail.error} retry={detail.reload} /> : detail.loading ? <Loading /> : record && <>
+      {detail.error ? <ErrorBox error={detail.error} /> : detail.loading ? <Loading /> : record && <>
+        <div className="financial-record-summary">
+          <div>
+            <span>Student</span>
+            <h3>{record.student?.user?.fullName || "Student unavailable"}</h3>
+            <p>{record.student?.studentId || "Student ID unavailable"}{request?.term && ` · ${request.term.season} ${request.term.academicYear}`}</p>
+          </div>
+          <div className="financial-record-summary-payment">
+            <Badge>{record.status}</Badge>
+            <strong>{formatAmount(record.amount)}</strong>
+            <span>{methods[record.settlementOption] || record.settlementOption}</span>
+          </div>
+        </div>
+        <FinancialRecordActions record={record} onAction={setSelectedAction} />
+        <details className="financial-record-disclosure">
+          <summary>View full record details</summary>
         <dl className="extra-hours-record-fields">
           <div><dt>Student</dt><dd>{record.student?.user?.fullName || "—"}<small>{record.student?.studentId}</small></dd></div>
           <div><dt>Request ID</dt><dd>{idOf(request) || record.requestId || "—"}</dd></div>
@@ -134,6 +147,7 @@ function FinancialRecordDetails({ ctx, recordId, onClose, onUpdated }) {
           { label: "Course", render: item => item.course?.code || "—" },
           { label: "Hours", key: "hours" }
         ]} />}
+        </details>
         {!!record.reversalHistory?.length && <Panel title="Reversal history">
           <Table label="Reversal history" rows={record.reversalHistory} columns={[
             { label: "Action", render: item => item.type === "refund" ? "Refund" : "Deferred cancellation" },
@@ -143,15 +157,9 @@ function FinancialRecordDetails({ ctx, recordId, onClose, onUpdated }) {
             { label: "Date", render: item => formatDate(item.createdAt) }
           ]} />
         </Panel>}
-        {action ? <div className="form-actions">
-          <Field label={record.canReverse ? "Reason for reversal" : "Reason for cancellation"}>
-            <input value={reason} maxLength={5000} onChange={event => setReason(event.target.value)} />
-          </Field>
-          <Button color="error" variant="outlined" disabled={!reason.trim()} onClick={() => setConfirming(true)}>{action}</Button>
-        </div> : record.reversalBlockedReason && <p>{record.reversalBlockedReason}</p>}
       </>}
     </Modal>
-    {confirming && record && <Confirm title={action} text={confirmation} confirmLabel={action}
-      onConfirm={submit} onClose={() => setConfirming(false)} />}
+    {selectedAction && record && <FinancialRecordActionDialog key={selectedAction} action={selectedAction} record={record}
+      onSubmit={reason => submit(selectedAction, reason)} onClose={() => setSelectedAction(null)} />}
   </>;
 }

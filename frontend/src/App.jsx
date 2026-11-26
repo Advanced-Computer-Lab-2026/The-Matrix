@@ -342,7 +342,7 @@ const portalGroups = [
   ["academics", "Academics", ["history", "terms", "courses", "offerings"]],
   ["graduation", "Graduation", ["graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams"]],
   ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals"]],
-  ["people", "Directory", ["students", "advisors"]],
+  ["people", "Users", ["students", "advisors"]],
   ["finance", "Finances", ["wallet", "payments"]],
 ];
 

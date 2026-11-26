@@ -343,3 +343,18 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   .portal-app .table-wrap .MuiTableCell-body { font-size: 10pt; }
   .portal-app :is(.panel, .coordinator-inbox, .profile-metrics) { break-inside: avoid; }
 }
+
+.student-record > .back-button.MuiButton-root {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.student-record > .back-button.MuiButton-root:hover { text-decoration: underline; }
+.student-record-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.portal-app .student-record .page-heading:not(.student-record-heading) h1 {
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+.portal-app .student-record .page-heading:not(.student-record-heading) h1::after { display: none; }

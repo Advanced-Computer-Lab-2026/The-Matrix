@@ -85,7 +85,7 @@ export function MandatoryRemovalForm({ course, onSubmit, busy, error, onCancel, 
   const validPair = restrictedPairs.some(pair => pair._id === pairedCourse);
   return <form onSubmit={e => { e.preventDefault(); if (!validCase || busy || !reason.trim() || (removalCase === "restricted_pair" && !validPair)) return; onSubmit({ course: course._id, removalCase, reason: reason.trim(), ...(removalCase === "restricted_pair" ? { pairedCourse } : {}) }); }}>
     <p className="draft-removal-course"><strong>{course.code}</strong><span>{course.name}</span></p>
-    <p>Choose a reason and send it to the Coordinator for approval.</p>
+    <p>Choose a reason for removal. The Coordinator must approve the request before the course can be removed.</p>
     {removalCase === "second_makeup" && <p role="status">You can request up to {Math.max(0, 2 - secondMakeupCount)} more second-makeup subjects.</p>}
     {!eligibilityAvailable && <Notice kind="error">Removal eligibility is unavailable. Close this form and reopen the Draft tab.</Notice>}
     {eligibilityAvailable && !availableCases.length && <Notice>No removal reason currently applies to this course.</Notice>}

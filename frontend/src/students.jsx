@@ -371,15 +371,19 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       ? ["bachelor project"] : []),
   ];
   return (
-    <>
+    <section className="student-record">
       <BackButton onClick={onBack} aria-label="Back to student directory">
-        Back to student directory
+        Student directory
       </BackButton>
-      <PageTitle
-        title={current.user?.fullName || current.studentId}
-        description={`${current.studentId} · ${current.major} · Semester ${current.currentSemester} · Choose a tab to explore this student record.`}
-        action={<Badge>{current.workflowStatus}</Badge>}
-      />
+      <header className="page-heading student-record-heading">
+        <div>
+          <div className="student-record-identity">
+            <h1>{current.user?.fullName || current.studentId}</h1>
+            <Badge>{current.workflowStatus}</Badge>
+          </div>
+          <p>{current.studentId} · {current.major} · Semester {current.currentSemester}</p>
+        </div>
+      </header>
       <ErrorBox error={details.error} retry={details.reload} />
       {details.loading && <Loading />}
       <div className="tabs">
@@ -619,7 +623,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
           }}
         />
       )}
-    </>
+    </section>
   );
 }
 

@@ -2273,7 +2273,9 @@ footer span {
   min-height: 72px;
   padding: 10px 24px;
 }
-.portal-wordmark {
+.portal-header .portal-wordmark {
+  grid-column: 1;
+  grid-row: 1;
   display: flex;
   align-items: center;
   justify-self: start;
@@ -2294,7 +2296,6 @@ footer span {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
-.portal-header .portal-wordmark { grid-column: 1; grid-row: 1; }
 .portal-university-short { display: none; text-decoration: none; }
 .portal-wordmark .brand-mark { flex: 0 0 auto; background: #304663; color: white; border-color: #526783; }
 .portal-wordmark b { font: 400 1.35rem "Manrope", system-ui, sans-serif; }

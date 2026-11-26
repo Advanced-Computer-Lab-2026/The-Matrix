@@ -286,16 +286,6 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                     onChange={(e) => changeFilter("to", e.target.value)}
                   />
                 </Field>
-<<<<<<< Updated upstream
-              </div>
-              {hasActiveFilters && (
-                <div className="form-actions" style={{ marginBottom: "12px" }}>
-                  <button type="button" onClick={clearFilters}>
-                    Clear filters
-                  </button>
-                </div>
-              )}
-=======
                 </>}>
                 {!student && (
                   <Field label="Search student ID, student name, or course code">
@@ -316,7 +306,6 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                   options={statusOptions}
                 />
               </FilterBar>
->>>>>>> Stashed changes
             </>
           )}
 

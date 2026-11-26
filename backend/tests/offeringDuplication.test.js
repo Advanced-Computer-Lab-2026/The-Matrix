@@ -96,6 +96,16 @@ test("conflicts between two copied offerings and within a copied offering are fl
     const a = source({ _id: id(11) });
     const b = source({ _id: id(12) });
     assert.deepEqual(duplicationConflicts([a, b], [id(11), id(12)]).map(c => c.type).sort(), ["Instructor", "Room"]);
+    // Inside one offering only a shared room is a real clash; instructors belong to the whole offering.
     a.slots.push({ ...a.slots[0], type: "lab", groupNumber: "B1" });
-    assert.deepEqual(duplicationConflicts([a], [id(11)]).map(c => c.type).sort(), ["Instructor", "Room"]);
+    assert.deepEqual(duplicationConflicts([a], [id(11)]).map(c => c.type).sort(), ["Room"]);
+});
+
+test("parallel groups of one offering in different rooms are not reported as instructor conflicts", () => {
+    const a = source({ _id: id(11) });
+    a.slots.push({ ...a.slots[0], groupNumber: "T2", room: "D4.01" });
+    assert.deepEqual(duplicationConflicts([a], [id(11)]), []);
+    // The same teacher in another offering at that time is still flagged.
+    const other = source({ _id: id(12), course: { _id: id(20), code: "MATH601" }, slots: [{ ...a.slots[0], room: "C7.02" }] });
+    assert.ok(duplicationConflicts([a, other], [id(11)]).some(c => c.type === "Instructor" && c.right.courseCode === "MATH601"));
 });

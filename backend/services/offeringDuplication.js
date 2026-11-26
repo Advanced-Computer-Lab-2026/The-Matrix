@@ -63,7 +63,11 @@ function duplicationConflicts(offerings, copiedIds) {
                 if (email) sharedInstructors.set(email, instructor.email);
             }
             const rightEmails = new Set((rightOffering.instructors || []).map(item => normalized(item.email)));
-            const instructors = [...sharedInstructors.keys()].filter(email => rightEmails.has(email));
+            // Instructors are stored for the whole offering, not per teaching group, so two
+            // overlapping groups of the same offering (parallel groups) cannot show that one
+            // instructor is needed in two places. Only compare instructors across offerings.
+            const instructors = leftIndex === rightIndex ? []
+                : [...sharedInstructors.keys()].filter(email => rightEmails.has(email));
             const leftSlots = leftOffering.slots || [];
             const rightSlots = rightOffering.slots || [];
             for (let leftSlotIndex = 0; leftSlotIndex < leftSlots.length; leftSlotIndex += 1) {

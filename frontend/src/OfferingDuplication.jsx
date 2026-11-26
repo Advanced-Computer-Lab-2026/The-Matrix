@@ -92,7 +92,7 @@ export function OfferingDuplication({ ctx, terms, onComplete, onReview, onClose 
         {!!conflicts.length && <Box>
           <Typography component="h3" variant="h6">Conflicts requiring review ({conflicts.length})</Typography>
           <Typography variant="body2" paragraph>
-            Instructor flags are potential conflicts because instructors are assigned to the whole offering.
+            Instructor flags are potential conflicts between different offerings because instructors are assigned to the whole offering. Groups of the same offering are only checked for room clashes.
           </Typography>
           <OfferingTable label="Duplication conflicts" rows={conflicts} columns={[
             { label: "Conflict", render: (conflict) => `${conflict.type}: ${conflict.resource}` },

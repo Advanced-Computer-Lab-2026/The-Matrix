@@ -78,7 +78,6 @@ export function FinancialRecordsManagement({ ctx }) {
               { label: "Status", render: row => <Badge>{row.status}</Badge> },
               { label: "Reference", render: row => row.transactionRef || row.deferredChargeRef || "—" },
               { label: "Date", render: row => formatDate(row.date) },
-              { label: "Actions", render: row => <Button onClick={() => setSelected(row.id)}>Details</Button> }
             ]} />
           <Pagination page={page} total={list.data?.total || 0} pageSize={pageSize} onPageChange={setPage}
             noun="financial records" />

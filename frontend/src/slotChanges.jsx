@@ -392,14 +392,9 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                   label: "Submitted",
                   render: (r) => date(r.submittedAt),
                 },
-                {
+                ...(isStudent ? [{
                   label: "Actions",
-                  render: (r) => (
-                    <div className="inline-actions">
-                      <button type="button" disabled={busy} onClick={() => setSelected(r._id)}>
-                        Open request
-                      </button>
-                      {isStudent && r.status === "Pending" && (
+                  render: (r) => r.status === "Pending" && (
                         <Button
                           variant="contained"
                           color="error"
@@ -409,10 +404,8 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                         >
                           Withdraw
                         </Button>
-                      )}
-                    </div>
                   ),
-                },
+                }] : []),
               ]}
               empty={
                 isStudent

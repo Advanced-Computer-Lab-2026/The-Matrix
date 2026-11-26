@@ -167,7 +167,7 @@ function MyRequests({ base, ctx, revision, onDone, goNew }) {
           <Table
             rowKey="id"
             label="Your swap requests"
-            onOpenRow={row => setSelected(row.id)}
+            onOpenRow={row => setSelected(selected === row.id ? null : row.id)}
             rows={requests}
             columns={[
               { label: "Date", render: (r) => date(r.submittedAt) },
@@ -183,9 +183,6 @@ function MyRequests({ base, ctx, revision, onDone, goNew }) {
                 label: "Actions",
                 render: (r) => (
                   <div className="inline-actions">
-                    <Button onClick={() => setSelected(selected === r.id ? null : r.id)}>
-                      {selected === r.id ? "Hide details" : "Details"}
-                    </Button>
                     {r.canWithdraw && (
                       <Button color="error" onClick={() => setWithdrawing(r)}>Withdraw</Button>
                     )}

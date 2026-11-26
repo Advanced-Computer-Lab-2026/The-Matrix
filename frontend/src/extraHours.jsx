@@ -129,12 +129,10 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
   return <>
     <div hidden={Boolean(selected)}>
     {standalone && <PageTitle title="Extra-hours requests" description="Track extra credit hours, decisions, and payment arrangements." />}
-    {!student && ctx.role === "advisor" && <Notice>To request extra hours, open a student's profile and select Extra-Hours.</Notice>}
     {student && ctx.role === "coordinator" && <Notice>The student's assigned advisor submits extra-hours requests.</Notice>}
     <Panel title={standalone ? undefined : "Extra-hours requests"} className="request-list-panel"
       action={canCreate && <Button variant="contained" onClick={() => setSelected("new")}>Request extra credit hours</Button>}>
       {ctx.demo && <Notice>Sign in to use extra-hours requests.</Notice>}
-      {!student && ctx.role === "advisor" && <Notice>To submit a request, open a student's profile and select Extra-hours.</Notice>}
       <FilterBar label="Extra-hours request filters" activeCount={Object.values(filters).filter(Boolean).length}
         moreCount={[filters.requester, filters.settlementOption, filters.settlementStatus].filter(Boolean).length}
         onClear={() => { setFilters({ studentId: "", requester: "", status: "", settlementOption: "", settlementStatus: "" }); setPage(1); }}
@@ -143,7 +141,7 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
         <Select label="Payment arrangement" empty="All arrangements" value={filters.settlementOption} onChange={v => change("settlementOption", v)} options={["None", "Pay Now", "Next Installment"].map(value => ({ value, label: paymentPlanLabel(value) }))} />
         <Select label="Payment status" empty="All payment statuses" value={filters.settlementStatus} onChange={v => change("settlementStatus", v)} options={settlementStatuses.map(value => ({ value, label: value === "Pending" ? "Not due yet" : value === "Deferred to Next Installment" ? "Deferred to next installment" : value }))} />
         </>}>
-        {!student && ctx.role !== "advising_student" && <Field label="Search student ID"><input maxLength={100} value={filters.studentId} onChange={e => change("studentId", e.target.value)} /></Field>}
+        {!student && ctx.role !== "advising_student" && <Field label="Search student ID"><input placeholder="e.g. 61-10004" maxLength={100} value={filters.studentId} onChange={e => change("studentId", e.target.value)} /></Field>}
         <Select label="Coordinator decision" empty="All decisions" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"]} />
       </FilterBar>
       <ErrorBox error={list.error} retry={list.reload} />

@@ -2,12 +2,12 @@ const TEACHING_DAYS = Object.freeze([
     "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"
 ]);
 
-const formatScheduleCourses = (schedule) => {
+const formatScheduleCourses = (schedule, { allowMissingReferences = false } = {}) => {
     const formattedCourses = [];
 
-    for (const item of schedule.courses) {
+    for (const [index, item] of schedule.courses.entries()) {
 
-        if (!item.course || !item.offering) {
+        if ((!item.course || !item.offering) && !allowMissingReferences) {
             throw new Error(
                 "Schedule references a missing course or offering"
             );
@@ -17,14 +17,14 @@ const formatScheduleCourses = (schedule) => {
             id.toString()
         );
 
-        const selectedSlots = item.offering.slots.filter(slot =>
+        const selectedSlots = (item.offering?.slots || []).filter(slot =>
             selectedIds.includes(slot._id.toString())
         );
 
         formattedCourses.push({
-            courseCode: item.course.code,
-            courseName: item.course.name,
-            creditHours: item.course.creditHours,
+            courseCode: item.course?.code || `Unavailable course ${index + 1}`,
+            courseName: item.course?.name || "Course catalogue information is unavailable",
+            creditHours: item.course?.creditHours ?? null,
             slots: selectedSlots.map(slot => ({
                 type: slot.type,
                 groupNumber: slot.groupNumber,

@@ -141,6 +141,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
   const withdrawalConfirmation = withdrawingId && (
     <Confirm
       title="Withdraw slot-change request?"
+      confirmLabel="Withdraw request"
       text="Are you sure you want to withdraw this slot-change request? Your advisor will no longer review it."
       onClose={() => setWithdrawingId(null)}
       onConfirm={() => withdrawRequest(withdrawingId)}
@@ -330,7 +331,8 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
           {list.loading ? (
             <Loading />
           ) : !list.error && (
-            <Table paginate={false}
+            <Table paginate={false} label="Slot-change requests"
+              onOpenRow={busy ? undefined : row => setSelected(row._id)}
               rows={list.data?.requests || []}
               columns={[
                 ...(!isStudent

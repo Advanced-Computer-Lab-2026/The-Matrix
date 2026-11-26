@@ -275,7 +275,7 @@ export function Students({
         <Loading />
       ) : resource.error || pendingResource.error ? null : (
         <Panel title={"Student directory · " + shown.length + (shown.length === 1 ? " student" : " students")}>
-          <Table
+          <Table label="Student directory" onOpenRow={onSelect}
             rows={shown}
             columns={[
               {
@@ -373,7 +373,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
   return (
     <section className="student-record">
       <BackButton onClick={onBack} aria-label="Back to student directory">
-        Student directory
+        Back to student directory
       </BackButton>
       <header className="page-heading student-record-heading">
         <div>
@@ -603,6 +603,8 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       {confirm && (
         <Confirm
           title="Change account access?"
+          confirmLabel={current.user?.enrollmentStatus === "active" ? "Deactivate account" : "Activate account"}
+          color={current.user?.enrollmentStatus === "active" ? "error" : "primary"}
           text={`Change ${current.user?.fullName}'s account to ${current.user?.enrollmentStatus === "active" ? "inactive" : "active"}?`}
           onClose={() => setConfirm(false)}
           onConfirm={async () => {
@@ -871,7 +873,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
         }
         action={
           <div className="schedule-page-actions">
-            {active && canValidateSchedule && (
+            {canValidateSchedule && (
               <Button type="button" variant="contained" className="schedule-action-button schedule-action-primary"
                 aria-haspopup="dialog" onClick={() => setScheduleAction("validation")}
                 startIcon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3 4 6v6c0 4 8 9 8 9s8-5 8-9V6l-8-3Z" /><path d="m8 12 3 3 5-6" /></svg>}>

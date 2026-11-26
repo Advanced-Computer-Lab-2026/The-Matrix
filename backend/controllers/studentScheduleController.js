@@ -48,6 +48,9 @@ const getStudentSchedule = async (req, res) => {
         }
         const isStaff = ["advisor", "coordinator", "administrator"]
             .includes(req.user?.role);
+        const canInspectDraft = student.studentType === "advising" &&
+            schedule.status === "Draft" &&
+            ["advisor", "coordinator"].includes(req.user?.role);
 
         if (!isStaff && student.studentType === "normal" &&
             schedule.status !== "Processed") {
@@ -88,13 +91,17 @@ const getStudentSchedule = async (req, res) => {
                 throw new Error("Invalid schedule credit hours");
             }
         } catch (error) {
-            return res.status(isStaff ? (error.status || 409) : 403).json({
-                message: isStaff
-                    ? error.message
-                    : "Schedule is not ready for student review"
-            });
+            // Invalid drafts must remain inspectable so staff can open the full
+            // validation report. Review, processing and student reads stay strict.
+            if (!canInspectDraft || error.status !== 409) {
+                return res.status(isStaff ? (error.status || 409) : 403).json({
+                    message: isStaff
+                        ? error.message
+                        : "Schedule is not ready for student review"
+                });
+            }
         }
-        const formattedCourses = formatScheduleCourses(schedule);
+        const formattedCourses = formatScheduleCourses(schedule, { allowMissingReferences: canInspectDraft });
 
         const selectedCourseCode = req.query.courseCode;
 

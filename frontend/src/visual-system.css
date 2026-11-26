@@ -19,9 +19,9 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   inline-size: fit-content;
   max-inline-size: 100%;
   overflow-wrap: anywhere;
-  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+  font-size: var(--text-page);
 }
-.portal-app .page-heading p { font-size: 1rem; line-height: 1.65; }
+.portal-app .page-heading p { font-size: var(--text-body); line-height: 1.65; }
 
 /* A section is no longer a card. Nested sections keep their own heading, not another box. */
 .panel {
@@ -36,8 +36,97 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 }
 .panel .panel { margin-bottom: 0; }
 .panel-heading { flex-wrap: wrap; gap: 12px 24px; }
-.panel-heading h2 { font-size: 1.125rem; line-height: 1.5; }
-.offering-editor-section { border-top: 1px solid var(--border); }
+.panel-heading h2 { font-size: var(--text-section); line-height: 1.5; }
+/* Full-page editors use the same title, sections, and actions as the rest of the portal. */
+.offering-editor {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+.portal-app .offering-editor .page-heading { margin-bottom: 24px; }
+.offering-editor .page-heading p { max-width: 72ch; }
+.offering-form-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 24px 40px;
+}
+.offering-editor .offering-form-section { margin: 0; padding: 20px 0 24px; }
+.offering-form-section .panel-heading { min-height: 36px; margin-bottom: 16px; }
+.offering-form-section .form-grid { padding-block-start: 6px; margin-bottom: 0; }
+.offering-choices {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.offering-choices + .offering-choices { margin-top: 16px; }
+.offering-choices legend { margin-bottom: 8px; color: var(--muted); }
+.offering-choice-options { flex-wrap: wrap; gap: 6px; }
+.offering-choice-options .MuiFormControlLabel-root {
+  gap: 3px;
+  margin: 0;
+  padding-inline: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--button-radius);
+}
+.offering-choice-options .MuiCheckbox-root { padding: 5px; }
+.offering-choice-options .MuiTypography-root { font-size: var(--text-small); }
+.offering-choice-options [data-selected="true"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.offering-instructors { display: grid; gap: 16px; padding-top: 6px; }
+.offering-instructors:empty { display: none; }
+.offering-instructor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.offering-instructor-row .field-control { margin: 0; min-width: 0; }
+.offering-field-help { max-width: 68ch; margin: 0 0 16px; color: var(--muted); font-size: var(--text-small); line-height: 1.55; }
+.table-wrap small.offering-slot-mobile { display: none; }
+.offering-slot-actions { flex-wrap: wrap; margin-top: 16px; }
+.offering-slot-actions + .offering-field-help { margin: 12px 0 0; }
+.offering-slot-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.offering-slot-heading h3 { margin: 0; font-size: var(--text-body); }
+.offering-slot-capacity {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--button-radius);
+  background: var(--surface-subtle);
+}
+.offering-details-summary { margin-bottom: 20px; }
+.offering-detail-instructors { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.offering-detail-instructors li { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.offering-detail-instructors span { color: var(--muted); font-size: var(--text-small); }
+.offering-slot-capacity dt { color: var(--muted); font-size: var(--text-small); }
+.offering-slot-capacity dd { margin: 4px 0 0; font-weight: 700; }
+.offering-editor .offering-editor-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  justify-content: stretch;
+  justify-items: end;
+  margin-top: 0;
+  padding-block: 12px;
+  background: var(--paper);
+}
+.offering-editor-actions > .MuiAlert-root { justify-self: stretch; margin: 0; }
+@media (width < 900px) {
+  .offering-form-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .table-wrap small.offering-slot-mobile { display: block; }
+}
+@media (max-width: 560px) {
+  .offering-instructor-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .offering-instructor-row > :first-child { grid-column: 1 / -1; }
+  .offering-editor .offering-editor-actions { position: static; }
+  .offering-editor-actions .MuiButton-root { width: 100%; }
+}
 /* One quiet card treatment for data tables and weekly timetables. */
 .table-card,
 :is(.calendar-scroll, .draft-week-scroll):has(> .schedule-grid) {
@@ -61,7 +150,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   font-weight: 700;
 }
 .table-card .table-wrap .MuiTableCell-body { padding: 18px 20px; line-height: 1.6; }
-.table-card .table-wrap .MuiTableCell-body small { color: var(--muted); font-size: .875rem; }
+.table-card .table-wrap .MuiTableCell-body small { color: var(--muted); font-size: var(--text-small); }
 .table-card .table-wrap .MuiTableBody-root tr:hover { background: #f0f7f5; }
 .table-card .table-wrap .MuiTableBody-root tr:last-child > * { border-bottom: 0; }
 .table-card > .list-pagination {
@@ -70,7 +159,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   background: #f8fafb;
   border-top: 1px solid var(--border);
 }
-.table-card > .list-pagination > span { font-size: .8125rem; }
+.table-card > .list-pagination > span { font-size: var(--text-small); }
 .table-card .empty { padding: 40px 24px; }
 .schedule-grid thead th { background: #eef5f4; }
 
@@ -103,7 +192,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   color: var(--mui-palette-text-primary);
 }
 .filter-drawer-heading h2 { margin: 0 0 24px; font-size: 1.5rem; line-height: 1.4; }
-.filter-drawer-heading p { margin: 0 0 20px; color: var(--muted); font-size: .875rem; line-height: 1.6; }
+.filter-drawer-heading p { margin: 0 0 20px; color: var(--muted); font-size: var(--text-small); line-height: 1.6; }
 .filter-drawer-fields { display: flex; flex-direction: column; gap: 28px; }
 .filter-drawer-fields > * { width: 100%; margin: 0; }
 .filter-drawer-actions { display: flex; align-items: center; gap: 12px; margin-top: 32px; padding-bottom: 8px; }
@@ -223,7 +312,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   .filter-bar-actions { margin-left: auto; }
   .portal-app .page-heading { gap: 16px; margin-bottom: 24px; }
   .panel { padding-block: 20px; }
-  .portal-app .table-wrap .MuiTableCell-body { font-size: .875rem; }
+  .portal-app .table-wrap .MuiTableCell-body { font-size: var(--text-body); }
   .table-card .table-wrap :is(.MuiTableCell-head, .MuiTableCell-body) { padding: 14px; }
   .table-card > .list-pagination { padding: 12px 14px; }
   .portal-app :is(.profile-metrics, .draft-credit-grid) > div { padding-inline: 12px; }
@@ -264,7 +353,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   border-radius: var(--popup-radius);
   background: var(--accent);
   color: #fff;
-  font-size: .875rem;
+  font-size: var(--text-small);
   line-height: 1.6;
 }
 .feedback-check { flex: 0 0 24px; width: 24px; height: 24px; color: #a7ded1; }
@@ -283,13 +372,13 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   font-family: var(--font-body);
 }
 .notification-preview-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.notification-preview-top > span { color: var(--teal); font-size: .75rem; font-weight: 700; }
+.notification-preview-top > span { color: var(--teal); font-size: var(--text-small); font-weight: 700; }
 .notification-preview-top button { min-height: 28px; width: 28px; padding: 0; border: 0; background: transparent; font-size: 1.3rem; color: var(--muted); }
-.notification-preview > strong { display: block; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
-.notification-preview p { margin: 6px 0 10px; color: var(--muted); font-size: .8125rem; line-height: 1.6; overflow-wrap: anywhere; }
+.notification-preview > strong { display: block; font-size: var(--text-body); line-height: 1.5; overflow-wrap: anywhere; }
+.notification-preview p { margin: 6px 0 10px; color: var(--muted); font-size: var(--text-small); line-height: 1.6; overflow-wrap: anywhere; }
 .notification-preview .text-button { color: var(--teal); }
 .otp-field { border: 0; padding: 0; margin: 24px 0; min-width: 0; }
-.otp-field legend { padding: 0; margin-bottom: 12px; color: var(--accent); font-size: .875rem; font-weight: 600; }
+.otp-field legend { padding: 0; margin-bottom: 12px; color: var(--accent); font-size: var(--text-small); font-weight: 600; }
 .otp-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .otp-digits input {
   width: 100%; min-width: 0; height: 58px; padding: 8px 0;
@@ -297,7 +386,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   border: 1px solid #a8b7c3; border-radius: 6px; background: var(--paper); color: var(--accent);
 }
 .otp-digits input:focus { outline: 2px solid var(--teal); outline-offset: 2px; border-color: var(--teal); }
-.otp-field p, .reset-email { color: var(--muted); font-size: .875rem; line-height: 1.6; }
+.otp-field p, .reset-email { color: var(--muted); font-size: var(--text-small); line-height: 1.6; }
 .otp-field p { margin: 12px 0 0; }
 .reset-email { overflow-wrap: anywhere; }
 .reset-email strong { color: var(--accent); font-weight: 600; }
@@ -344,17 +433,30 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   .portal-app :is(.panel, .coordinator-inbox, .profile-metrics) { break-inside: avoid; }
 }
 
-.student-record > .back-button.MuiButton-root {
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.student-record > .back-button.MuiButton-root:hover { text-decoration: underline; }
 .student-record-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
 .portal-app .student-record .page-heading:not(.student-record-heading) h1 {
   font-size: 1.5rem;
   line-height: 1.3;
 }
 .portal-app .student-record .page-heading:not(.student-record-heading) h1::after { display: none; }
+
+/* Text roles stay consistent across pages and dialogs. */
+body { font-size: var(--text-body); line-height: 1.6; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.3; }
+h2 { font-size: var(--text-section); }
+h3, h4 { font-size: var(--text-subheading); }
+small, dt, label, summary { line-height: 1.5; }
+.detail-grid b, .advising-summary dd, .extra-hours-record-fields dd {
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+.advising-summary :is(.advising-eligibility-rule, .advising-summary-issues, .advising-summary-missing) {
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+.MuiDialog-root .modal-title h2 { font-size: var(--text-section); }
+.MuiDialog-root .modal-description { font-size: var(--text-body); }
+.MuiInputBase-root { font-size: var(--text-body); }
+.MuiFormHelperText-root { font-size: var(--text-small); line-height: 1.5; }
+.MuiChip-root { height: auto; min-height: 28px; }
+.MuiChip-root .MuiChip-label { font-size: var(--text-small); line-height: 1.5; padding-block: 3px; }

@@ -144,6 +144,8 @@ function DecisionForm({ ctx, request, onDecided }) {
       </div>
       {pending && <Confirm
         title={pending === "Approved" ? "Approve exit-exam request?" : "Reject exit-exam request?"}
+        confirmLabel={pending === "Approved" ? "Approve request" : "Reject request"}
+        color={pending === "Approved" ? "primary" : "error"}
         text={pending === "Approved"
           ? `The advisor can replace ${request.course?.code} with an exit exam in the graduation plan.`
           : `The advisor must place ${request.course?.code} in a valid term before submitting the plan.`}

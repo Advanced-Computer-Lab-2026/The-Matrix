@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import {
-  OfferingChoices, OfferingConfirm, OfferingDialog, OfferingEditorSurface,
+  OfferingChoices, OfferingDialog,
   OfferingError, OfferingField, OfferingNotice, OfferingSelect, OfferingStatus,
   OfferingTable,
 } from "./offeringUi.jsx";
@@ -9,6 +9,7 @@ import {
   ActionIconButton,
   Badge,
   Confirm,
+  DetailScreen,
   Empty,
   ErrorBox,
   Field,
@@ -23,6 +24,7 @@ import {
   date,
   idOf,
   pretty,
+  useDetailSelection,
   useResource,
 } from "./components.jsx";
 import { PageTitle } from "./App.jsx";
@@ -58,44 +60,53 @@ function Choices({ label, options, value, onChange }) {
     </fieldset>
   );
 }
-function Editor({ title, onClose, onSave, children, valid = true, offering = false, inline = false }) {
+function Editor({ title, description, onClose, onSave, children, valid = true, backLabel }) {
+  const formId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const Surface = offering ? OfferingEditorSurface : Modal;
-  const SaveButton = offering ? Button : "button";
-  const FormError = offering ? OfferingError : ErrorBox;
-  const surfaceProps = offering ? { inline, busy } : { busy };
-  return (
-    <Surface title={title} onClose={() => !busy && onClose()} {...surfaceProps}>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError(null);
-          try {
-            await onSave();
-            onClose();
-          } catch (e) {
-            setError(e);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {children}
-        <FormError error={error} />
-        <div className="form-actions">
-          <SaveButton type="button" disabled={busy} onClick={onClose}>
-            Cancel
-          </SaveButton>
-          <SaveButton type="submit" {...(offering ? { variant: "contained" } : { className: "primary" })} disabled={busy || !valid}>
-            {busy ? "Saving…" : "Save"}
-          </SaveButton>
-        </div>
-      </form>
-    </Surface>
-  );
+
+  async function save(event) {
+    event.preventDefault();
+    if (busy || !valid) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave();
+      onClose();
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const saveButton = <Button type="submit" form={formId} variant="contained" loading={busy} disabled={!valid}>
+    {backLabel ? "Save offering" : "Save"}
+  </Button>;
+  const errorMessage = error && <ErrorBox error={error} />;
+  const form = <form id={formId} onSubmit={save}>
+    {children}
+    {!backLabel && errorMessage}
+  </form>;
+
+  if (backLabel) {
+    return <div className="offering-editor">
+      <DetailScreen title={title} backLabel={backLabel} onBack={onClose} busy={busy}>
+        <PageTitle title={title} description={description} />
+        {form}
+        <div className="form-actions offering-editor-actions">{errorMessage}{saveButton}</div>
+      </DetailScreen>
+    </div>;
+  }
+
+  return <Modal title={title} onClose={onClose} busy={busy} actions={<>
+    <Button type="button" disabled={busy} onClick={onClose}>Cancel</Button>
+    {saveButton}
+  </>}>
+    {form}
+  </Modal>;
 }
+
 const courseBlank = {
   code: "",
   name: "",
@@ -167,7 +178,7 @@ export function Courses({ ctx }) {
       ) : (
         <section aria-label="Course catalogue results">
           <Table label="Course catalogue"
-            rows={visibleCourses} paginate={false}
+            rows={visibleCourses} paginate={false} onOpenRow={setDetails}
             columns={[
               {
                 label: "Course",
@@ -334,6 +345,7 @@ export function Courses({ ctx }) {
       {remove && (
         <Confirm
           title="Delete course?"
+          confirmLabel="Delete course"
           text={`Delete ${remove.code} from the course catalogue?`}
           onClose={() => setRemove(null)}
           onConfirm={async () => {
@@ -491,14 +503,29 @@ function SlotFields({ slot, onChange }) {
           }
         />
       </OfferingField>
-      <OfferingField label="Assigned-student count">
-        <input type="number" readOnly value={slot.assignedStudentCount || 0} />
-      </OfferingField>
-      <OfferingField label="Remaining capacity">
-        <input type="number" readOnly value={Math.max(0, Number(slot.maximumCapacity || 0) - Number(slot.assignedStudentCount || 0))} />
-      </OfferingField>
+      {slot._id && <dl className="offering-slot-capacity">
+        <div><dt>Assigned students</dt><dd>{slot.assignedStudentCount || 0}</dd></div>
+        <div><dt>Remaining capacity</dt><dd>{Math.max(0, Number(slot.maximumCapacity || 0) - Number(slot.assignedStudentCount || 0))}</dd></div>
+      </dl>}
     </div>
   );
+}
+function teachingSlotColumns(actions) {
+  return [
+    { label: "Session", render: slot => <>
+      {`${pretty(slot.type)} · Group ${slot.groupNumber}`}
+      <small className="offering-slot-mobile">{slot.assignedStudentCount || 0} assigned · {remainingCapacity(slot)} of {slot.maximumCapacity} seats available</small>
+    </> },
+    { label: "Day and time", render: slot => <>
+      {slot.day}<small>{slot.startTime}–{slot.endTime}</small>
+      <small className="offering-slot-mobile">{slot.room}</small>
+    </> },
+    { label: "Room", key: "room", hideOnMobile: true },
+    { label: "Maximum capacity", key: "maximumCapacity", hideOnMobile: true },
+    { label: "Assigned students", render: slot => slot.assignedStudentCount || 0, hideOnMobile: true },
+    { label: "Remaining capacity", render: remainingCapacity, hideOnMobile: true },
+    ...(actions ? [{ label: "Actions", render: actions }] : []),
+  ];
 }
 export function Offerings({ ctx }) {
   const r = useResource(
@@ -522,7 +549,7 @@ export function Offerings({ ctx }) {
   const currentOfferingPage = Math.min(offeringPage, Math.max(1, Math.ceil(filteredOfferings.length / offeringPageSize)));
   const visibleOfferings = filteredOfferings.slice((currentOfferingPage - 1) * offeringPageSize, currentOfferingPage * offeringPageSize);
   useEffect(() => { setOfferingPage(1); }, [filter]);
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useDetailSelection(null);
   const [duplicating, setDuplicating] = useState(false);
   const [selectedDetail, setDetail] = useState(null);
   const detailResource = useResource(
@@ -538,18 +565,12 @@ export function Offerings({ ctx }) {
   const [error, setError] = useState(null);
   const [pending, setPending] = useState("");
   const [publicationMessage, setPublicationMessage] = useState("");
-  const listHeading = React.useRef(null);
-  const editingWasOpen = React.useRef(false);
-  useEffect(() => {
-    if (!editing && editingWasOpen.current) listHeading.current?.focus();
-    editingWasOpen.current = Boolean(editing);
-  }, [editing]);
   return (
     <Box className="offering-list-page" sx={{ color: "text.primary" }}>
-      <div hidden={Boolean(editing)} ref={listHeading} tabIndex={-1} aria-label="Course offerings">
+      <div hidden={Boolean(editing)}>
       <PageTitle
         title="Course offerings"
-        description="Filter offerings by academic term. Select a course to view its offering details."
+        description="Filter offerings by academic term. Select an offering row to view its details."
         action={
           <Stack className="offering-list-toolbar" direction={{ xs: "column", sm: "row" }} spacing={1}>
             {ctx.role === "administrator" && <Button
@@ -599,7 +620,7 @@ export function Offerings({ ctx }) {
       ) : (
         <>
           <OfferingTable label="Course offerings"
-            rows={visibleOfferings} paginate={false}
+            rows={visibleOfferings} paginate={false} onOpenRow={setDetail}
             columns={[
               {
                 label: "Course",
@@ -642,8 +663,6 @@ export function Offerings({ ctx }) {
                 label: "Actions",
                 render: (o) => (
                   <div className="offering-row-actions">
-                    <ActionIconButton icon="edit" label={o.course?.code ? `Edit offering ${o.course.code}` : "Edit offering"}
-                      size="small" onClick={() => setEditing(o)} />
                     <Button
                       size="small"
                       variant={o.isPublished ? "outlined" : "contained"}
@@ -672,6 +691,8 @@ export function Offerings({ ctx }) {
                     >
                       {pending === o._id ? "Updating…" : o.isPublished ? "Unpublish" : "Publish"}
                     </Button>
+                    <ActionIconButton icon="edit" label={o.course?.code ? `Edit offering ${o.course.code}` : "Edit offering"}
+                      size="small" onClick={() => setEditing(o)} />
                     <ActionIconButton icon="delete" label={o.course?.code ? `Delete offering ${o.course.code}` : "Delete offering"}
                       size="small" color="error" aria-haspopup="dialog"
                       onClick={() => setRemove({ offering: o })} />
@@ -720,80 +741,35 @@ export function Offerings({ ctx }) {
           title={`${detail.course?.code} · ${detail.course?.name || "Offering details"}`}
           onClose={() => setDetail(null)}
         >
-          <p>
-            {detail.term?.season} {detail.term?.academicYear} ·{" "}
-            <OfferingStatus>{detail.isPublished ? "Published" : "Draft"}</OfferingStatus>
-          </p>
           <OfferingError error={detailResource.error} retry={detailResource.reload} />
           {detailResource.loading && <p role="status">Refreshing offering details…</p>}
-          <OfferingNotice>{detail.isPublished
-            ? "Published: available for scheduling in this academic term."
-            : "Draft: publish this offering before it can be used for scheduling."}</OfferingNotice>
-          <p>Eligible majors: {(detail.eligibleMajors || []).join(", ")} · Semesters: {(detail.eligibleSemesters || []).join(", ")}</p>
-          <p>
-            Instructors:{" "}
-            {(detail.instructors || [])
-              .map((i) => `${i.name} (${i.email})`)
-              .join(", ") || "None assigned"}
-          </p>
-          <div className="inline-actions">
-            <ActionIconButton icon="delete" label="Delete offering" color="error" aria-haspopup="dialog"
+          <dl className="offering-slot-capacity offering-details-summary">
+            <div><dt>Academic term</dt><dd>{detail.term?.season} {detail.term?.academicYear}</dd></div>
+            <div><dt>Publication</dt><dd><OfferingStatus>{detail.isPublished ? "Published" : "Draft"}</OfferingStatus></dd></div>
+            <div><dt>Eligible majors</dt><dd>{(detail.eligibleMajors || []).join(", ") || "—"}</dd></div>
+            <div><dt>Eligible semesters</dt><dd>{(detail.eligibleSemesters || []).join(", ") || "—"}</dd></div>
+          </dl>
+          {!detail.isPublished && <p className="offering-field-help">Publish from Course offerings to make this draft available for scheduling.</p>}
+          <Panel title="Instructors" className="offering-form-section">
+            {detail.instructors?.length ? <ul className="offering-detail-instructors">
+              {detail.instructors.map(instructor =>
+                <li key={instructor._id || instructor.email}><strong>{instructor.name}</strong><span>{instructor.email}</span></li>)}
+            </ul> : <p className="offering-field-help">No instructors assigned.</p>}
+          </Panel>
+          <Panel title="Teaching slots" className="offering-form-section">
+            <OfferingTable label="Teaching slots"
+              rows={detail.slots || []}
+              columns={teachingSlotColumns()}
+              empty="This offering has no lecture, tutorial or lab slots."
+            />
+          </Panel>
+          <div className="form-actions">
+            <Button type="button" variant="contained" disabled={detailResource.loading || Boolean(detailResource.error)}
               onClick={() => {
-                setRemove({ offering: detail });
+                setEditing(detail);
                 setDetail(null);
-              }} />
+              }}>Edit offering</Button>
           </div>
-          <h3>Lecture, tutorial and lab slots</h3>
-          <p>Delete an individual slot below, or delete the whole offering above. Assigned students must be moved or removed first.</p>
-          <OfferingTable label="Teaching slots"
-            rows={detail.slots || []}
-            columns={[
-              {
-                label: "Session",
-                render: (s) => `${pretty(s.type)} · Group ${s.groupNumber}`,
-              },
-              {
-                label: "Actions",
-                render: (s) => (
-                  <div className="inline-actions">
-                    <ActionIconButton icon="edit" label={`Edit ${s.type} group ${s.groupNumber}`} aria-haspopup="dialog"
-                      onClick={() => {
-                        setSlotEdit({ offering: detail, slot: s });
-                        setDetail(null);
-                      }} />
-                    <ActionIconButton
-                      icon="delete"
-                      color="error"
-                      disabled={detailResource.loading || s.assignedStudentCount > 0}
-                      title={s.assignedStudentCount > 0 ? "Move or remove assigned students before deleting this slot." : undefined}
-                      label={`Delete ${s.type} group ${s.groupNumber}`}
-                      aria-haspopup="dialog"
-                      onClick={() => {
-                        setRemove({ offering: detail, slot: s });
-                        setDetail(null);
-                      }}
-                    />
-                  </div>
-                ),
-              },
-              {
-                label: "Day / time",
-                render: (s) => (
-                  <>
-                    {s.day}
-                    <small>
-                      {s.startTime}–{s.endTime}
-                    </small>
-                  </>
-                ),
-              },
-              { label: "Room", key: "room" },
-              { label: "Maximum capacity", key: "maximumCapacity" },
-              { label: "Assigned students", render: (s) => s.assignedStudentCount || 0 },
-              { label: "Remaining capacity", render: remainingCapacity },
-            ]}
-            empty="This offering has no lecture, tutorial or lab slots."
-          />
         </OfferingDialog>
       )}
       {slotEdit && (
@@ -817,7 +793,8 @@ export function Offerings({ ctx }) {
         />
       )}
       {remove && (
-        <OfferingConfirm
+        <Confirm
+          confirmLabel={remove.slot ? "Delete slot" : "Delete offering"}
           title={remove.slot ? `Delete ${remove.slot.type} group ${remove.slot.groupNumber}?` : `Delete offering ${remove.offering.course?.code || ""}?`}
           text={remove.slot
             ? `Only this ${remove.slot.type} slot will be deleted. The offering and its other slots will remain. Deletion is blocked while students or schedule templates use this slot.`
@@ -846,179 +823,103 @@ function OfferingEditor({ record, courses, terms, onClose, onSave, onEditSlot, o
     course: idOf(record.course),
     term: idOf(record.term),
   });
-  const set = (k, v) => setO({ ...o, [k]: v });
+  const set = (key, value) => setO(current => ({ ...current, [key]: value }));
+  const editing = Boolean(record._id);
+  const courseLabel = [record.course?.code, record.course?.name].filter(Boolean).join(" · ");
+  const termLabel = [record.term?.season, record.term?.academicYear].filter(Boolean).join(" ");
+
   return (
-    <Editor offering inline
-      title={record._id ? "Edit offering" : "Create offering"}
+    <Editor
+      title={editing ? "Edit offering" : "Create offering"}
+      description={editing ? [courseLabel, termLabel].filter(Boolean).join(" / ") : undefined}
+      backLabel="Back to course offerings"
       onClose={onClose}
-      onSave={() => onSave(offeringPayload(o, Boolean(record._id)))}
+      onSave={() => onSave(offeringPayload(o, editing))}
     >
-      <h3>Course and academic term</h3>
-      {!record._id && (
+      {!editing && <Panel title="Course and academic term" className="offering-form-section">
         <div className="form-grid">
-          <OfferingSelect
-            label="Course"
-            value={o.course}
-            onChange={(v) => set("course", v)}
-            required
-            options={courses.map((c) => ({
-              value: c._id,
-              label: `${c.code} · ${c.name}`,
-            }))}
-          />
-          <OfferingSelect
-            label="Academic term"
-            value={o.term}
-            onChange={(v) => set("term", v)}
-            required
-            options={terms.map((t) => ({
-              value: t._id,
-              label: t.season + " " + t.academicYear,
-            }))}
-          />
+          <OfferingSelect label="Course" value={o.course} onChange={value => set("course", value)} required
+            options={courses.map(course => ({ value: course._id, label: `${course.code} · ${course.name}` }))} />
+          <OfferingSelect label="Academic term" value={o.term} onChange={value => set("term", value)} required
+            options={terms.map(term => ({ value: term._id, label: `${term.season} ${term.academicYear}` }))} />
         </div>
-      )}
-      {record._id && <p><b>{record.course?.code} · {record.course?.name}</b><br />{record.term?.season} {record.term?.academicYear}</p>}
-      <h3>Eligibility</h3>
-      <OfferingChoices
-        label="Eligible majors"
-        options={["CSEN", "DMET"]}
-        value={o.eligibleMajors}
-        onChange={(v) => set("eligibleMajors", v)}
-      />
-      <OfferingChoices
-        label="Eligible semesters"
-        options={Array.from({ length: 10 }, (_, i) => ({
-          value: i + 1,
-          label: String(i + 1),
-        }))}
-        value={o.eligibleSemesters}
-        onChange={(v) => set("eligibleSemesters", v)}
-      />
-      <h3>Instructors</h3>
-      {o.instructors.map((ins, i) => (
-        <div className="form-grid" key={i}>
-          <OfferingField label="Instructor name">
-            <input
-              required
-              value={ins.name}
-              onChange={(e) =>
-                set(
-                  "instructors",
-                  o.instructors.map((x, n) =>
-                    n === i ? { ...x, name: e.target.value } : x,
-                  ),
-                )
-              }
-            />
-          </OfferingField>
-          <OfferingField label="GUC email">
-            <input
-              type="email"
-              required
-              value={ins.email}
-              onChange={(e) =>
-                set(
-                  "instructors",
-                  o.instructors.map((x, n) =>
-                    n === i ? { ...x, email: e.target.value } : x,
-                  ),
-                )
-              }
-            />
-          </OfferingField>
-          <Button
-            type="button"
-            onClick={() =>
-              set(
-                "instructors",
-                o.instructors.filter((_, n) => n !== i),
-              )
-            }
-          >
-            Remove instructor
+      </Panel>}
+
+      <div className="offering-form-columns">
+        <Panel title="Eligibility" className="offering-form-section">
+          <OfferingChoices label="Eligible majors" options={["CSEN", "DMET"]}
+            value={o.eligibleMajors} onChange={value => set("eligibleMajors", value)} />
+          <OfferingChoices label="Eligible semesters"
+            options={Array.from({ length: 10 }, (_, index) => ({ value: index + 1, label: String(index + 1) }))}
+            value={o.eligibleSemesters} onChange={value => set("eligibleSemesters", value)} />
+        </Panel>
+
+        <Panel title="Instructors" className="offering-form-section" action={
+          <Button type="button" size="small" onClick={() => set("instructors", [...o.instructors, { name: "", email: "" }])}>
+            Add instructor
           </Button>
-        </div>
-      ))}
-      <Button
-        type="button"
-        onClick={() =>
-          set("instructors", [...o.instructors, { name: "", email: "" }])
-        }
-      >
-        Add instructor
-      </Button>
-      {!record._id && (
-        <>
-          <h3>Lecture, tutorial and lab groups</h3>
-          <p>Use the same type and group number for meetings in one group. Check for room and timetable conflicts before saving.</p>
-          {o.slots.map((s, i) => (
-            <div className="slot-editor" key={i}>
-              <h4>{pretty(s.type)} group {s.groupNumber || "—"} · Slot {i + 1}</h4>
-              <SlotFields
-                slot={s}
-                onChange={(v) =>
-                  set(
-                    "slots",
-                    o.slots.map((x, n) => (n === i ? v : x)),
-                  )
-                }
-              />
-              <Button
-                type="button"
-                onClick={() =>
-                  set(
-                    "slots",
-                    o.slots.filter((_, n) => n !== i),
-                  )
-                }
-              >
-                Remove slot
-              </Button>
+        }>
+          {!o.instructors.length && <p className="offering-field-help">No instructors assigned.</p>}
+          <div className="offering-instructors">
+            {o.instructors.map((instructor, index) => (
+              <div className="offering-instructor-row" key={index}>
+                <OfferingField label="Instructor name">
+                  <input required value={instructor.name} onChange={event =>
+                    set("instructors", o.instructors.map((item, row) =>
+                      row === index ? { ...item, name: event.target.value } : item))} />
+                </OfferingField>
+                <OfferingField label="GUC email">
+                  <input type="email" required value={instructor.email} onChange={event =>
+                    set("instructors", o.instructors.map((item, row) =>
+                      row === index ? { ...item, email: event.target.value } : item))} />
+                </OfferingField>
+                <ActionIconButton icon="delete" color="error"
+                  label={`Remove instructor ${instructor.name || index + 1}`}
+                  onClick={() => set("instructors", o.instructors.filter((_, row) => row !== index))} />
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
+
+      <Panel title="Teaching slots" className="offering-form-section">
+        {editing ? <>
+          <p className="offering-field-help">Slot changes save separately. Save any eligibility changes first.</p>
+          <OfferingTable label="Teaching slots" rows={record.slots || []}
+            columns={teachingSlotColumns(slot => <ActionIconButton icon="edit"
+              label={`Edit ${slot.type} group ${slot.groupNumber}`} aria-haspopup="dialog"
+              onClick={() => onEditSlot(slot)} />)}
+            empty="Add a lecture, tutorial or lab slot to this offering." />
+        </> : <>
+          <p className="offering-field-help">Use the same type and group number for meetings in one group.</p>
+          {o.slots.map((slot, index) => (
+            <div className="slot-editor" key={index}>
+              <div className="offering-slot-heading">
+                <h3>{pretty(slot.type)} group {slot.groupNumber || "—"}</h3>
+                <ActionIconButton icon="delete" color="error" label={`Remove slot ${index + 1}`}
+                  onClick={() => set("slots", o.slots.filter((_, row) => row !== index))} />
+              </div>
+              <SlotFields slot={slot} onChange={value => set("slots", o.slots.map((item, row) => row === index ? value : item))} />
             </div>
           ))}
-          <div className="inline-actions">
-            {["lecture", "tutorial", "lab"].map(type => (
-              <Button key={type} type="button" onClick={() => set("slots", [...o.slots, blankSlot(type)])}>
-                Add {type} slot
-              </Button>
-            ))}
-          </div>
-        </>
-      )}
-      {!record._id && <OfferingNotice>New offerings are saved as drafts. Publish them from the offerings list when ready for scheduling.</OfferingNotice>}
-      {record._id && (
-        <>
-          <h3>Lecture, tutorial and lab slots</h3>
-          <OfferingNotice>Slot changes save separately. Save any changes to eligible majors or semesters before adding or editing a slot.</OfferingNotice>
-          <OfferingTable label="Teaching slots"
-            rows={record.slots || []}
-            columns={[
-              { label: "Slot", render: s => `${pretty(s.type)} · Group ${s.groupNumber}` },
-              { label: "Actions", render: s => <ActionIconButton icon="edit" label={`Edit ${s.type} group ${s.groupNumber}`}
-                aria-haspopup="dialog" onClick={() => onEditSlot(s)} /> },
-              { label: "Day / time", render: s => <>{s.day}<small>{s.startTime}–{s.endTime}</small></> },
-              { label: "Room", key: "room" },
-              { label: "Maximum capacity", key: "maximumCapacity" },
-              { label: "Assigned students", render: s => s.assignedStudentCount || 0 },
-              { label: "Remaining capacity", render: remainingCapacity },
-            ]}
-            empty="Add a lecture, tutorial or lab slot to this offering."
-          />
-          <div className="inline-actions">
-            {["lecture", "tutorial", "lab"].map(type => (
-              <Button key={type} type="button" onClick={() => onAddSlot(type)}>Add {type} slot</Button>
-            ))}
-          </div>
-        </>
-      )}
+        </>}
+        <div className="inline-actions offering-slot-actions">
+          {["lecture", "tutorial", "lab"].map(type => (
+            <Button key={type} type="button" size="small"
+              onClick={() => editing ? onAddSlot(type) : set("slots", [...o.slots, blankSlot(type)])}>
+              Add {type} slot
+            </Button>
+          ))}
+        </div>
+        {!editing && <p className="offering-field-help">New offerings are saved as drafts. Publish them from Course offerings.</p>}
+      </Panel>
     </Editor>
   );
 }
 function SlotEditor({ item, onClose, onSave }) {
   const [slot, setSlot] = useState(item.slot);
   return (
-    <Editor offering
+    <Editor
       title={item.slot._id ? "Edit teaching session" : `Add ${item.slot.type} slot`}
       onClose={onClose}
       onSave={() => onSave(slotPayload(slot))}
@@ -1072,7 +973,7 @@ export function Terms({ ctx }) {
         <Loading />
       ) : (
         <Panel title="Academic terms">
-          <Table
+          <Table label="Academic terms" onOpenRow={setEditing}
             rows={terms}
             columns={[
               {
@@ -1255,7 +1156,7 @@ export function Templates({ ctx }) {
         }}
       />
       <Panel title="Schedule templates">
-        <Table
+        <Table label="Schedule templates" onOpenRow={setEditing}
           rows={templates}
           columns={[
             { label: "Group", key: "studyGroup" },

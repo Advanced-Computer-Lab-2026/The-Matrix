@@ -25,7 +25,7 @@ test("removal form displays supported reasons and identifies the actual restrict
     assert.match(missing, /Removal eligibility is unavailable/);
     const inconsistent = render({ ...course, restrictedPairs: [] });
     assert.doesNotMatch(inconsistent, /option value="restricted_pair"/);
-    assert.match(inconsistent, /No restricted course pair applies/);
+    assert.match(inconsistent, /No removal reason currently applies/);
     const makeupCourse = { _id: "m", code: "CSEN601", name: "Course", removalCases: ["first_makeup", "second_makeup"] };
     for (const count of [0, 1, 2]) {
       const view = renderToStaticMarkup(React.createElement(MandatoryRemovalForm, {
@@ -33,8 +33,9 @@ test("removal form displays supported reasons and identifies the actual restrict
       }));
       assert.match(view, /option value="first_makeup"/);
       if (count < 2) assert.match(view, /option value="second_makeup"/);
-      else { assert.doesNotMatch(view, /option value="second_makeup"/); assert.match(view, /limit is reached/); }
-      assert.match(view, /First Makeup has no subject-count limit/);
+      else assert.doesNotMatch(view, /option value="second_makeup"/);
+      assert.match(view, /Choose a reason and send it to the Coordinator for approval/);
+      assert.doesNotMatch(view, /First Makeup has no subject-count limit|subjects pending or approved|No restricted course pair applies/);
     }
     for (const course of [{ ...makeupCourse, removalCases: [] }, { ...makeupCourse, removalCases: ["first_makeup"] }]) {
       assert.doesNotMatch(render(course), /option value="second_makeup"/);
@@ -44,7 +45,7 @@ test("removal form displays supported reasons and identifies the actual restrict
       "Second Makeup eligibility is unavailable until all First Makeup results are complete."
     ]) {
       const view = render({ ...makeupCourse, removalCases: [], secondMakeupEligibility: { eligible: false, message } });
-      assert.ok(view.includes(message));
+      assert.ok(!view.includes(message));
       assert.doesNotMatch(view, /option value="second_makeup"/);
     }
   } finally { await server.close(); }

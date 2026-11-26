@@ -66,7 +66,7 @@ export function NotificationBell({ userId, notifications, alerts, onOpen, active
           <button type="button" onClick={() => setPopup(null)} aria-label="Dismiss notification preview">×</button></div>
         <strong>{popup.item.title}</strong>
         <p>{notificationSummary(popup.item.message)}</p>
-        <button type="button" className="text-button" onClick={open}>View notifications →</button>
+        <button type="button" className="text-button" onClick={() => { const item = popup.item; setPopup(null); onOpen(item); }}>Open notification →</button>
       </section>}
     </Popper>
   </>;

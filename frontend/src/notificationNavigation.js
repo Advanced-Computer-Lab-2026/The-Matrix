@@ -1,0 +1,19 @@
+// Destinations are app page IDs, never URLs supplied by a notification.
+export function notificationDestination(notification, role) {
+  const type = notification?.type || "";
+  const entity = notification?.relatedEntityType;
+  const student = role === "advising_student" || role === "normal_student";
+  if (/^slot_change_/.test(type) || entity === "SlotChangeRequest") return "slot-changes";
+  if (/^swap_/.test(type) || entity === "SwapRequest") return "swaps";
+  if (/^schedule_/.test(type) || entity === "Schedule") return student ? "schedule" : "students";
+  if (/^graduation_plan_/.test(type) || entity === "GraduationPlan") return student ? "graduation-plan" : "graduation-plans";
+  if (/^exit_exam_/.test(type) || entity === "ExitExamRequest") return student ? "exit-exam" : "exit-exams";
+  if (/^mandatory_removal_/.test(type) || entity === "MandatoryRemovalRequest") return "mandatory-removals";
+  if (/^extra_hours_/.test(type) || entity === "ExtraHoursRequest") return "extra-hours";
+  if (/^(payment_|deferred_charge_|refund_|financial_)/.test(type) || entity === "FinancialRecord") {
+    return student ? "payments" : "extra-hours";
+  }
+  if (type === "advisor_assigned") return student ? "profile" : "students";
+  if (type === "advising_deadline_reminder" || entity === "AcademicTerm") return role === "administrator" ? "terms" : student ? "schedule" : "students";
+  return null;
+}

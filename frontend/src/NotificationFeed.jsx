@@ -33,7 +33,8 @@ export function NotificationFeed({ ctx, onExpand }) {
     groups.get(label).push(item);
   });
 
-  function openNotification(item) {
+  function openNotification(item, messageOnly = false) {
+    if (!messageOnly && ctx.openNotification?.(item)) return;
     setSelectedId(item._id);
     if (!item.isRead) void markRead(item._id);
   }
@@ -65,7 +66,7 @@ export function NotificationFeed({ ctx, onExpand }) {
               <ul>
                 {notifications.map(item => (
                   <li className={"coordinator-inbox-entry" + (!item.isRead ? " is-unread" : "")} key={item._id}>
-                    <button type="button" className="notification-open" onClick={() => openNotification(item)} aria-haspopup="dialog" aria-label={`Open notification: ${item.title}`}>
+                    <button type="button" className="notification-open" onClick={() => openNotification(item)} aria-label={`Open notification: ${item.title}`}>
                     <span className="coordinator-inbox-marker">
                       {!item.isRead && <span className="coordinator-inbox-dot" role="img" aria-label="Unread" />}
                       <NotificationSymbol notification={item} />
@@ -79,7 +80,7 @@ export function NotificationFeed({ ctx, onExpand }) {
                     </span>
                     </button>
                     <div className="notification-row-actions">
-                      <button type="button" className="text-button notification-view-message" onClick={() => openNotification(item)} aria-haspopup="dialog">View full message <span aria-hidden="true">→</span></button>
+                      <button type="button" className="text-button notification-view-message" onClick={() => openNotification(item, true)} aria-haspopup="dialog">View full message <span aria-hidden="true">→</span></button>
                       {!item.isRead && <button type="button" className="text-button notification-read-action" disabled={busy} onClick={() => markRead(item._id)} aria-label={`Mark as read: ${item.title}`}>Mark as read</button>}
                     </div>
                   </li>

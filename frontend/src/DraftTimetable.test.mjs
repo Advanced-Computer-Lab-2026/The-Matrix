@@ -36,10 +36,13 @@ test("Draft timetable group selection and safeguards", async t => {
       const html = render();
       assert.match(html, /Teaching group weekly timetable/);
       assert.match(html, /scope="row">Saturday/);
+      assert.match(html, /scope="col"><strong>Slot 1<\/strong>/);
       assert.match(html, /disabled=""[^>]*aria-label="CHEMP102, Lecture, Group 1/);
       assert.match(html, /Group full/);
       assert.match(html, /Mandatory/);
       assert.match(render({ project: true }), /Settlement required/);
+      assert.match(render({ project: true }), /aria-pressed="false" aria-disabled="true"/);
+      assert.doesNotMatch(render({ project: true }), /aria-pressed="false" disabled/);
       assert.match(render({ courses: [{ offering: "o1", selectedSlots: ["full"] }] }), /aria-pressed="true"[^>]*aria-label="CHEMP102, Lecture, Group 1/);
       assert.doesNotMatch(render({ courses: [{ offering: "o1", selectedSlots: ["full"] }] }), /aria-pressed="true" disabled/);
       assert.match(render({ busy: true }), /aria-pressed="false" disabled/);
@@ -69,7 +72,7 @@ test("Draft timetable group selection and safeguards", async t => {
       assert.doesNotMatch(html, /<input(?=[^>]*disabled)(?=[^>]*aria-label="Remove CHOSEN)[^>]*>/);
       assert.doesNotMatch(renderList([]), /<input(?=[^>]*disabled)(?=[^>]*aria-label="Add EXCEEDS)[^>]*>/);
     });
-    await t.test("puts the six teaching days in rows and the five slots in columns", () => {
+    await t.test("puts days on the left and slots across the top in draft and calendar", () => {
       const saturday = slot("s", { endTime: "09:30" });
       const thursday = slot("th", { day: "Thursday", startTime: "15:45", endTime: "17:15", room: "H5" });
       const timetable = render({ offerings: [{ ...offering, slots: [saturday, thursday] }] });

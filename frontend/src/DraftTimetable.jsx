@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import { Badge, Notice, idOf, pretty } from "./components.jsx";
 import { TEACHING_DAYS, TEACHING_PERIODS, teachingPeriodFor } from "./scheduleDays.js";
 import { ScheduleGrid } from "./ScheduleGrid.jsx";
@@ -53,6 +53,16 @@ export function draftSessionConflicts(entries) {
 }
 
 export function DraftTimetable({ courses, offerings, selected, mandatoryIds, editable, busy, project, onChange, renderAction }) {
+  const [blockedAttempt, setBlockedAttempt] = useState(0);
+  const warningAudio = useRef(null);
+  function reportLockedGroup() {
+    setBlockedAttempt(attempt => attempt + 1);
+    try {
+      const audio = warningAudio.current ||= new window.Audio(`${import.meta.env.BASE_URL}sounds/windows-warning.wav`);
+      audio.currentTime = 0;
+      void audio.play().catch(() => {});
+    } catch { /* Visual feedback still works when audio is unavailable. */ }
+  }
   const entries = courses.flatMap((item, index) => {
     const offering = offerings.find(o => idOf(o) === idOf(item.offering));
     const detail = selected.find(o => idOf(o) === idOf(item.offering));
@@ -79,10 +89,13 @@ export function DraftTimetable({ courses, offerings, selected, mandatoryIds, edi
     const status = checked ? "Selected" : clearPartial ? "Clear partial group" : partial ? "Partly selected" : locked ? "Settlement required" : full ? "Group full" : "Select group";
     return <button type="button" key={idOf(slot)}
       className={`draft-slot draft-tone-${index % 6}${compact ? " draft-slot-compact" : ""}${checked ? " is-selected" : ""}${clash ? " has-clash" : ""}`}
-      aria-pressed={checked} disabled={disabled}
+      aria-pressed={checked} disabled={disabled && (!locked || !editable || busy)} aria-disabled={disabled || undefined}
       title={`${code} · ${pretty(slot.type)} · Group ${slot.groupNumber}\n${slot.day} ${slot.startTime}–${slot.endTime} · ${slot.room || "Room TBC"}\n${slot.remainingCapacity ?? "Unknown"} seats available · ${status}${group.length > 1 ? ` · ${group.length} linked sessions` : ""}${clash ? " · Time clash" : ""}`}
       aria-label={`${code}, ${pretty(slot.type)}, Group ${slot.groupNumber}, ${slot.day}, ${slot.startTime} to ${slot.endTime}, ${slot.room || "Room not assigned"}, ${slot.remainingCapacity ?? "Unknown"} seats available. ${status}${clash ? ". Time clash" : ""}`}
-      onClick={() => onChange(courses.map(course => course === item ? changeDraftTeachingGroup(item, offering.slots, slot, clearPartial) : course))}>
+      onClick={() => {
+        if (locked && !checked && !clearPartial) { reportLockedGroup(); return; }
+        onChange(courses.map(course => course === item ? changeDraftTeachingGroup(item, offering.slots, slot, clearPartial) : course));
+      }}>
       {compact ? <><b>{checked ? "✓ " : ""}G{slot.groupNumber}</b><span className="draft-group-room">{slot.room || "TBC"}</span><small>{checked ? "Selected" : partial ? "Partly selected" : locked ? "Settlement required" : full ? "Group full" : `${slot.remainingCapacity ?? "?"} seats`}</small></> : <>
       <span className="draft-slot-top"><strong>{code}</strong><span>{checked ? "✓ Selected" : status}</span></span>
       <b>{pretty(slot.type)} · Group {slot.groupNumber}</b>
@@ -94,6 +107,9 @@ export function DraftTimetable({ courses, offerings, selected, mandatoryIds, edi
   }
 
   return <div className="draft-timetable-workspace">
+    {blockedAttempt > 0 && <div key={blockedAttempt} className="draft-settlement-error" role="alert">
+      Companion hours require approval and settlement before teaching groups can be selected.
+    </div>}
     {!courses.length && <p className="draft-empty-note">No courses selected yet. Select a course from the list.</p>}
     {conflicts.length > 0 && <Notice kind="warning"><strong>Selected sessions overlap.</strong> You can save your draft and resolve these clashes before student review.
       <ul className="draft-clash-list">{conflicts.map(([a, b]) => <li key={`${idOf(a.slot)}-${idOf(b.slot)}`}>{a.code} {pretty(a.slot.type)} G{a.slot.groupNumber} and {b.code} {pretty(b.slot.type)} G{b.slot.groupNumber} · {a.slot.day} {a.slot.startTime}–{a.slot.endTime} / {b.slot.startTime}–{b.slot.endTime}</li>)}</ul>

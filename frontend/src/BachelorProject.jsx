@@ -1,7 +1,49 @@
 import React, { useState } from "react";
 import { Button, Drawer } from "@mui/material";
-import { ErrorBox, Loading, Notice, Panel, Select, pretty, useResource } from "./components.jsx";
+import { Badge, ErrorBox, Loading, Notice, Panel, Select, pretty, useResource } from "./components.jsx";
 import "./BachelorProject.css";
+
+export function BachelorProjectStatus({ data, busy, onAdd, onOpenDraft, onOpenExtraHours, onOpenEligibility }) {
+  const assigned = Boolean(data.bachelorProject);
+  const termLabel = `${data.term.season} ${data.term.academicYear}`;
+  return <>
+    <section className={`bachelor-project-status${assigned ? " is-assigned" : ""}`} aria-label="Bachelor project assignment">
+      <div className="bachelor-project-status-icon" aria-hidden="true">{assigned ? "✓" : "◇"}</div>
+      <div className="bachelor-project-status-copy">
+        <span className="bachelor-project-eyebrow">{assigned ? "Assignment confirmed" : "Project assignment"}</span>
+        <h3>{assigned ? "Bachelor project assigned" : "Bachelor project not assigned yet"}</h3>
+        <p className="bachelor-project-term">{termLabel}</p>
+        <p>{assigned ? "The project has been added to this term’s schedule. Additional courses are optional." : "Check eligibility, then add the project to this term’s draft schedule."}</p>
+      </div>
+      {!assigned && <button type="button" className="primary" disabled={busy || !data.canAdd} onClick={onAdd}>{busy ? "Adding…" : "Add bachelor project"}</button>}
+    </section>
+    {onOpenEligibility && <Button variant="outlined" aria-haspopup="dialog" onClick={onOpenEligibility}>View eligibility details</Button>}
+    {!assigned && <p><Badge>{data.eligibility.status || (data.eligibility.eligible ? "Eligible" : "Not eligible")}</Badge></p>}
+    {!!data.issues.length && <Notice kind="error"><strong>{assigned ? "Schedule needs attention" : "Before you can add the project"}</strong><ul>{data.issues.map((issue,index) => <li key={index}>{issue}</li>)}</ul></Notice>}
+    {assigned && <section className="bachelor-companions" aria-labelledby="bachelor-companions-title">
+      <header className="bachelor-companions-heading">
+        <div><span className="bachelor-project-eyebrow">Optional</span><h3 id="bachelor-companions-title">Courses alongside the project</h3></div>
+        <button type="button" disabled={busy} onClick={onOpenDraft}>{data.companions.total ? "Manage courses" : "Add optional courses"}</button>
+      </header>
+      {data.companions.total > 0 ? <>
+        <div className="bachelor-companion-counts">
+          <span><b>{data.companions.total}/4</b> courses</span><span><b>{data.companions.core}/2</b> core</span>
+          <span><b>{data.companions.humanities}/2</b> humanities</span><span><b>{data.companions.hours}</b> extra hours</span>
+        </div>
+        <ul className="bp-companion-cards">{data.settlements.map(course => <li key={course.courseId}>
+          <div className="bp-companion-title"><div><b>{course.code}</b><span>{course.name}</span></div><Badge>{course.activated ? "Activated" : "Awaiting approval or settlement"}</Badge></div>
+          <dl>{[["Category", pretty(course.category)], ["Extra hours", course.creditHours], ["Approval", course.requestStatus], ["Settlement", course.settlementStatus]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        </li>)}</ul>
+        <div className="bachelor-companion-settlement"><p>Additional courses need extra-hours approval and payment or confirmed deferral.</p>
+          <button type="button" disabled={busy} onClick={onOpenExtraHours}>Manage extra-hours requests</button></div>
+      </> : null}
+      <details className="bachelor-course-guidance"><summary>Rules for optional courses</summary>
+        <p>You may add up to four courses: two core and two humanities. Each additional course requires extra-hours approval and payment or confirmed deferral.</p>
+        <p>Humanities include German courses, Seminar, Introduction to Management and Project Management.</p>
+      </details>
+    </section>}
+  </>;
+}
 
 function RequirementList({ items }) {
   return <ul>{items.map(item => {
@@ -35,25 +77,6 @@ function EligibilityChecklist({ eligibility }) {
   </div>)}</dl>;
 }
 
-function blockerLabels(data) {
-  const labels = new Set();
-  for (const issue of data?.issues || []) {
-    if (/academic results are missing/i.test(issue)) labels.add("Missing academic results");
-    else if (/^Cannot determine eligibility/.test(issue)) labels.add("Incomplete academic records");
-    else if (/^Complete all English/.test(issue)) labels.add("English or RPW incomplete");
-    else if (/^Complete semesters/.test(issue)) labels.add("Semester 1–6 requirements unmet");
-    else if (/at most four companion courses/.test(issue)) {
-      for (const [key, name, max] of [["total", "companion courses", 4], ["core", "core courses", 2], ["humanities", "humanities courses", 2]]) {
-        if (data.companions[key] > max) labels.add(`${data.companions[key]} ${name} (maximum ${max})`);
-      }
-    } else if (/only core courses, German courses/.test(issue)) labels.add("Course selection includes prohibited courses");
-    else if (/^Settle all companion-course hours/.test(issue)) labels.add("Settle companion hours or clear assigned groups");
-    else if (/^Reopen the schedule/.test(issue)) labels.add("Reopen the schedule as a draft");
-    else labels.add(issue);
-  }
-  return [...labels];
-}
-
 export function BachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHours, onOpenHistory }) {
   if (ctx.demo) return <Notice>Sign in to manage bachelor projects.</Notice>;
   return <LiveBachelorProject student={student} ctx={ctx} terms={terms} onOpenDraft={onOpenDraft} onOpenExtraHours={onOpenExtraHours} onOpenHistory={onOpenHistory} />;
@@ -71,7 +94,6 @@ function LiveBachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHour
     ? ctx.api("/student-schedules/" + encodeURIComponent(student.studentId) + "/bachelor-project?termId=" + encodeURIComponent(selectedTermId), {signal})
     : Promise.resolve(null), [ctx.api, student.studentId, selectedTermId]);
   const data = resource.data?.term?._id === selectedTermId ? resource.data : null;
-  const added = Boolean(data?.bachelorProject);
   const issues = [...new Set(data?.issues || [])];
   const academicIssues = [...new Set([...(data?.eligibility.missingInformation || []), ...(data?.eligibility.issues || [])])];
   const scheduleIssues = issues.filter(issue => !academicIssues.includes(issue.replace(/^Cannot determine eligibility: /, "")));
@@ -80,7 +102,6 @@ function LiveBachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHour
   const eligibilityLabel = eligibility?.eligible == null ? "Undetermined" : eligibility.eligible ? "Eligible" : "Not eligible";
   const missing = eligibility?.missingRecords || [];
   const academicNotes = academicIssues.filter(note => !missing.length || !note.startsWith("Academic results are missing for:"));
-  const blockers = blockerLabels(data);
   const drawerTitle = drawer === "courses" ? "Manage companion courses" : "Eligibility details";
 
   async function addProject() {
@@ -112,37 +133,11 @@ function LiveBachelorProject({ student, ctx, terms, onOpenDraft, onOpenExtraHour
     <ErrorBox error={resource.error} retry={resource.reload} />
     {!terms.loading && !terms.error && !selectedTermId && <Notice>No {season} term is configured. Ask an administrator to create one, or choose another season.</Notice>}
     {resource.loading || terms.loading ? <Loading /> : data && <div className="bp-layout" aria-busy={busy}>
-      <section className="bp-decision" aria-label="Project registration">
-        <div>
-          <h2>{added ? "Project added" : "Project not added"}</h2>
-          <p>Academic eligibility <strong className={eligibility.eligible === true ? "bp-positive" : ""}>{eligibilityLabel}</strong></p>
-        </div>
-        <div className="bp-controls">
-        {added ? <Button variant="contained" onClick={() => onOpenDraft(selectedTermId)}>Open draft schedule</Button>
-          : <Button variant="contained" disabled={busy || !data.canAdd} aria-describedby={!data.canAdd ? "bp-reason" : undefined}
-              onClick={addProject}>{busy ? "Adding project..." : "Add Bachelor Project"}</Button>}
-          <Button variant="outlined" className="bp-eligibility-button" aria-haspopup="dialog" onClick={() => setDrawer("eligibility")}>View eligibility details</Button>
-        </div>
-      {!added && !data.canAdd && <div className="bp-reason" id="bp-reason"><b>Action required</b><ul>
-        {(blockers.length ? blockers : ["Review eligibility details for this term."]).map(reason => <li key={reason}>{reason}</li>)}
-      </ul></div>}
+      <BachelorProjectStatus data={data} busy={busy} onAdd={addProject}
+        onOpenDraft={() => onOpenDraft?.(selectedTermId)}
+        onOpenExtraHours={() => onOpenExtraHours?.(selectedTermId)}
+        onOpenEligibility={() => setDrawer("eligibility")} />
       <ErrorBox error={error} />
-      </section>
-      <section className="bp-courses" aria-label="Companion courses">
-        <div className="bp-row"><h3>Companion courses</h3></div>
-        <dl className="bp-metrics">
-          {[
-            ["Selected courses", data.companions.total, 4],
-            ["Core courses", data.companions.core, 2],
-            ["Humanities", data.companions.humanities, 2],
-            ["Companion credit hours", data.companions.hours, null],
-          ].map(([label, value, limit]) => <div key={label}><dt>{label}</dt>
-            <dd>{value}{limit && <small> / {limit} max</small>}</dd>
-            {limit && value > limit && <span className="bp-excess">Over limit by {value - limit}</span>}
-          </div>)}
-        </dl>
-        <Button aria-haspopup="dialog" onClick={() => setDrawer("courses")}>Manage companion courses</Button>
-      </section>
       <Drawer anchor="right" open={Boolean(drawer)} onClose={() => setDrawer(null)}
         slotProps={{ paper: { className: "bp-drawer", role: "dialog", "aria-modal": true, "aria-labelledby": "bp-drawer-title" } }}>
         <div className="bp-drawer-head"><h2 id="bp-drawer-title">{drawerTitle}</h2>

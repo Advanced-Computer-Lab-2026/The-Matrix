@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { notificationDestination } from "./notificationNavigation.js";
+
+test("schedule review takes Hana to her schedule, while slot decisions go to requests", () => {
+  assert.equal(notificationDestination({ type: "schedule_ready_for_review", relatedEntityType: "Schedule" }, "advising_student"), "schedule");
+  assert.equal(notificationDestination({ type: "slot_change_decided", relatedEntityType: "SlotChangeRequest" }, "advising_student"), "slot-changes");
+});
+
+test("destinations follow the recipient role for plans, payments and assignments", () => {
+  for (const role of ["advisor", "coordinator"]) {
+    assert.equal(notificationDestination({ type: "graduation_plan_submitted" }, role), "graduation-plans");
+    assert.equal(notificationDestination({ type: "advisor_assigned" }, role), "students");
+  }
+  assert.equal(notificationDestination({ type: "graduation_plan_decided" }, "advising_student"), "graduation-plan");
+  assert.equal(notificationDestination({ type: "payment_failed" }, "advising_student"), "payments");
+  assert.equal(notificationDestination({ type: "swap_available" }, "normal_student"), "swaps");
+});
+
+test("older related records route without trusting arbitrary notification URLs", () => {
+  assert.equal(notificationDestination({ relatedEntityType: "ExtraHoursRequest" }, "coordinator"), "extra-hours");
+  assert.equal(notificationDestination({ relatedEntityType: "ExitExamRequest" }, "advisor"), "exit-exams");
+  assert.equal(notificationDestination({ type: "unknown", url: "https://untrusted.example" }, "advisor"), null);
+  assert.equal(notificationDestination(null, "advisor"), null);
+});

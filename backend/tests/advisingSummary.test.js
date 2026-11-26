@@ -66,9 +66,11 @@ test("59: missing, unattended and current courses cannot use the failed-course e
         const f = fixture(); f.records[4].status = status;
         assert.equal(eligibility(f).eligible, false);
     }
-    const f = fixture(); f.records.splice(4, 1); assert.equal(eligibility(f).eligible, null);
-    assert.equal(eligibility(f).status, "Cannot determine eligibility");
-    assert.deepEqual(eligibility(f).missingRecords.map(course => course.code), ["CSEN101"]);
+    // A course with no result has not been completed: Not eligible (Req 59 has only Eligible / Not eligible).
+    const f = fixture(); f.records.splice(4, 1); assert.equal(eligibility(f).eligible, false);
+    assert.equal(eligibility(f).status, "Not eligible");
+    assert.deepEqual(eligibility(f).remainingCourses.map(course => `${course.code}:${course.status}`), ["CSEN101:not taken"]);
+    assert.deepEqual(eligibility(f).missingRecords, []);
 });
 
 test("59: passed makeup resolves earlier failures; future completions cannot satisfy the current term", () => {
@@ -138,12 +140,13 @@ test("59: probation is determined by GPA rather than a stale standing label", ()
     assert.equal(creditAllowance(f.student).probation, true);
 });
 
-test("59: absent records, deleted terms and missing curriculum produce explicit unknown results", () => {
+test("59: no results means not eligible; deleted terms and missing curriculum stay undetermined", () => {
     const f = fixture(); f.records = [];
     let result = eligibility(f);
-    assert.equal(result.status, "Cannot determine eligibility"); assert.equal(result.eligible, null);
-    assert.equal(result.determined, false); assert.equal(result.missingRecords.length, f.catalogue.length);
-    assert.ok(result.missingInformation.some(message => message.includes("RPW401")));
+    assert.equal(result.status, "Not eligible"); assert.equal(result.eligible, false);
+    assert.equal(result.determined, true); assert.equal(result.missingRecords.length, 0);
+    assert.ok(result.remainingCourses.every(course => course.status === "not taken"));
+    assert.ok(result.issues.some(message => message.includes("RPW401")));
     f.records = fixture().records; f.records[3].term = null;
     result = eligibility(f);
     assert.equal(result.eligible, null); assert.ok(result.missingInformation.some(message => message.includes("Academic-term")));

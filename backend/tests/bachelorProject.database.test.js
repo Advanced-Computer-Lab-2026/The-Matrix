@@ -153,8 +153,9 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
             await fixture(); await Record.updateOne({ _id: f.records[3]._id }, { $set: { status: "failed" } });
             assert.equal((await add()).status, 409);
             await Record.deleteOne({ _id: f.records[3]._id });
-            const context = await getProject(); assert.equal(context.body.eligibility.eligible, null); assert.equal(context.body.canAdd, false);
-            const result = await add(); assert.equal(result.status, 409); assert.match(result.body.message, /Cannot determine/);
+            // A required course with no result is not completed: not eligible, so the project cannot be added.
+            const context = await getProject(); assert.equal(context.body.eligibility.eligible, false); assert.equal(context.body.canAdd, false);
+            const result = await add(); assert.equal(result.status, 409); assert.match(result.body.message, /Complete/);
             assert.equal(await Schedule.countDocuments(), 0);
         });
         await t.test("four companions save/reopen through the shared selector; third core/humanity, elective and bad offerings fail", async () => {
@@ -255,7 +256,7 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
             await Schedule.updateOne({ student: f.student._id }, { $set: { status: "Processed" } });
             assert.equal((await add()).status, 409);
         });
-        await t.test("existing draft selections and preferences survive adding a project; unknown eligibility blocks later saves", async () => {
+        await t.test("existing draft selections and preferences survive adding a project; lost eligibility blocks later saves", async () => {
             await fixture();
             await Preference.create({ student: f.student._id, term: f.term._id, preferences: [], note: "Prefer Sunday" });
             assert.equal((await save([item(f.offerings[0])])).status, 200);
@@ -264,7 +265,7 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
             assert.equal(context.schedule.courses.length, 1); assert.equal(context.preferences.note, "Prefer Sunday");
             await Record.deleteOne({ _id: f.records[3]._id });
             const result = await save([item(f.offerings[0])]);
-            assert.equal(result.status, 409); assert.match(result.body.message, /Cannot determine/);
+            assert.equal(result.status, 409); assert.match(result.body.message, /Complete/);
         });
         await t.test("existing assigned groups cannot bypass fees when adding a project and settled assignments are preserved", async () => {
             await fixture();

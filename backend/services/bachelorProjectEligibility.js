@@ -35,11 +35,13 @@ function bachelorProjectEligibility(student, catalogue, records, term) {
         const rank = recordKey({ ...record, attemptNumber: record.attemptNumber || 1, assessmentPeriod: record.assessmentPeriod || "Regular" });
         if (!latest.has(key) || latest.get(key).rank < rank) latest.set(key, { status: record.status, rank });
     }
-    const statusOf = course => completed.has(idOf(course)) ? "completed" : latest.get(idOf(course))?.status || (current.has(idOf(course)) ? "current" : "unknown");
+    // Requirement 59 has two answers: Eligible or Not eligible. A required course with no result has
+    // simply not been completed ("not taken"), so it makes the student not eligible; it is not missing data.
+    // Only a record whose term is unknown leaves a course genuinely undetermined.
+    const statusOf = course => completed.has(idOf(course)) ? "completed" : latest.get(idOf(course))?.status ||
+        (current.has(idOf(course)) ? "current" : missingTerms.has(idOf(course)) ? "unknown" : "not taken");
     const missingRecords = required.filter(course => statusOf(course) === "unknown").map(course => describe(course, "unknown"));
-    if (missingRecords.length) missingInformation.push(`Academic results are missing for: ${missingRecords.map(course => course.code).join(", ")}.`);
-    const unresolvedTerms = required.filter(course => missingTerms.has(idOf(course)) && statusOf(course) === "unknown");
-    if (unresolvedTerms.length) missingInformation.push(`Academic-term information is missing from records for: ${unresolvedTerms.map(course => course.code).join(", ")}.`);
+    if (missingRecords.length) missingInformation.push(`Academic-term information is missing from records for: ${missingRecords.map(course => course.code).join(", ")}.`);
     const remainingCourses = firstSix.filter(course => !completed.has(idOf(course)))
         .map(course => describe(course, statusOf(course)));
     const incompleteEnglish = english.filter(course => !completed.has(idOf(course)))
@@ -49,7 +51,9 @@ function bachelorProjectEligibility(student, catalogue, records, term) {
     const knownIncompleteEnglish = incompleteEnglish.filter(course => course.status !== "unknown");
     if (knownIncompleteEnglish.length) issues.push(`Complete all English courses, including RPW: ${knownIncompleteEnglish.map(course => course.code).join(", ")}.`);
     if (remainingCourses.some(course => course.status !== "unknown") && !failedCourseException) issues.push("Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete.");
-    const eligible = missingInformation.length ? null : issues.length === 0;
+    // A definite reason (a course not completed, English incomplete) makes the student not eligible even when
+    // other data is missing; "Cannot determine" is left only for real data gaps with no definite reason.
+    const eligible = issues.length ? false : missingInformation.length ? null : true;
     return { eligible, determined: eligible !== null, status: eligible === null ? "Cannot determine eligibility" : eligible ? "Eligible" : "Not eligible",
         failedCourseException: eligible === true && failedCourseException,
         remainingCourses, incompleteEnglish, missingEnglishCodes, missingSemesters, missingRecords, missingInformation, issues };

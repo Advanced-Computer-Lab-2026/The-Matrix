@@ -118,15 +118,15 @@ test("requirement 59 staff details on an isolated database", {
             assert.equal(result.eligible, null); assert.equal(result.status, "Cannot determine eligibility");
             assert.deepEqual(result.missingEnglishCodes, ["RPW401"]);
         });
-        await t.test("missing academic records keep the 34-hour allowance visible and return unknown eligibility", async () => {
+        await t.test("missing academic records keep the 34-hour allowance visible and mean not eligible", async () => {
             await reset();
             await Student.updateOne({ _id: f.student._id }, { $set: { currentSemester: 3, gpa: 2.35 } });
             await Record.deleteMany({ student: f.student._id });
             const result = await api("administrator");
             assert.equal(result.status, 200); assert.equal(result.body.student.allowance.allowed, 34);
-            assert.equal(result.body.student.bachelorProjectEligibility.eligible, null);
-            assert.equal(result.body.student.bachelorProjectEligibility.status, "Cannot determine eligibility");
-            assert.ok(result.body.student.bachelorProjectEligibility.missingInformation.some(message => message.includes("RPW401")));
+            assert.equal(result.body.student.bachelorProjectEligibility.eligible, false);
+            assert.equal(result.body.student.bachelorProjectEligibility.status, "Not eligible");
+            assert.ok(result.body.student.bachelorProjectEligibility.issues.some(message => message.includes("RPW401")));
         });
         await t.test("normal-student details remain unchanged and do not acquire an advising summary", async () => {
             await reset();

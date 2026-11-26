@@ -71,7 +71,8 @@ async function createGraduationPlan(req, res) {
         assertCanAdvise(req.user, student);
 
         const plannedTerms = policy.parsePlannedTerms(req.body?.plannedTerms);
-        if (!plannedTerms.length) fail(400, "Assign at least one course to a term");
+        const exitExam = await resolveExitExam(student, req.body?.exitExamRequest);
+        if (!plannedTerms.length && !exitExam) fail(400, "Assign at least one course to a term");
 
         if (await GraduationPlan.exists({ student: student._id, status: { $in: ["Submitted", "Accepted"] } })) {
             fail(409, "This student already has a submitted or accepted graduation plan");
@@ -80,8 +81,7 @@ async function createGraduationPlan(req, res) {
             fail(409, "You already have a draft for this student. Edit or delete it instead");
         }
 
-        const exitExam = await resolveExitExam(student, req.body?.exitExamRequest);
-        assertValid(await policy.loadPlanningContext(student), plannedTerms);
+        assertValid(await policy.loadPlanningContext(student), plannedTerms, { exitExam });
 
         const plan = await GraduationPlan.create({
             student: student._id,
@@ -110,17 +110,23 @@ async function updateGraduationPlan(req, res) {
         const plannedTerms = req.body?.plannedTerms !== undefined
             ? policy.parsePlannedTerms(req.body.plannedTerms)
             : policy.normalizeSavedTerms(plan.plannedTerms);
-        if (!plannedTerms.length) fail(400, "Assign at least one course to a term");
 
         const exitExam = req.body?.exitExamRequest !== undefined
             ? await resolveExitExam(student, req.body.exitExamRequest)
-            : null;
-        assertValid(await policy.loadPlanningContext(student), plannedTerms);
+            : (plan.exitExamRequest ? await ExitExamRequest.findById(plan.exitExamRequest) : null);
+        if (!plannedTerms.length && !exitExam) fail(400, "Assign at least one course to a term");
+        assertValid(await policy.loadPlanningContext(student), plannedTerms, { exitExam });
 
-        plan.plannedTerms = plannedTerms;
-        if (req.body?.exitExamRequest !== undefined) plan.exitExamRequest = exitExam?._id ?? null;
-        await plan.save();
-        return res.json({ message: "Graduation plan updated", graduationPlan: plan });
+        const nextExitExam = req.body?.exitExamRequest !== undefined
+            ? (exitExam?._id ?? null)
+            : plan.exitExamRequest;
+        const updated = await GraduationPlan.findOneAndUpdate(
+            { _id: plan._id, advisor: req.user._id, status: "Draft" },
+            { $set: { plannedTerms, exitExamRequest: nextExitExam } },
+            { returnDocument: "after" }
+        );
+        if (!updated) fail(409, "Only draft graduation plans can be updated");
+        return res.json({ message: "Graduation plan updated", graduationPlan: updated });
     } catch (error) {
         return sendError(res, error, "Failed to update graduation plan");
     }
@@ -152,6 +158,10 @@ async function submitGraduationPlan(req, res) {
         const student = await Student.findById(plan.student);
         if (!student) fail(404, "Student not found");
         assertCanAdvise(req.user, student);
+
+        if (await GraduationPlan.exists({ _id: { $ne: plan._id }, student: student._id, status: { $in: ["Submitted", "Accepted"] } })) {
+            fail(409, "This student already has a submitted or accepted graduation plan");
+        }
 
         const exitExam = plan.exitExamRequest ? await ExitExamRequest.findById(plan.exitExamRequest) : null;
         assertValid(
@@ -209,12 +219,19 @@ async function getPlanningContext(req, res) {
         assertCanAdvise(req.user, req.student);
         const context = await policy.loadPlanningContext(req.student);
         const exam = await ExitExamRequest.findOne({ student: req.student._id }).sort({ submittedAt: -1 })
-            .select("status course reason responseNote").lean();
+            .select("status course reason responseNote submittedAt decidedAt")
+            .populate("course", "code name")
+            .lean();
         const described = policy.describeContext(context);
+        const examCourse = described.exitExam.course || (exam?.course?._id ? {
+            _id: idOf(exam.course),
+            code: exam.course.code,
+            name: exam.course.name
+        } : null);
         return res.json({
             student: { _id: req.student._id, studentId: req.student.studentId, major: req.student.major, currentSemester: req.student.currentSemester },
             ...described,
-            exitExam: { ...described.exitExam, request: exam }
+            exitExam: { ...described.exitExam, course: examCourse, request: exam }
         });
     } catch (error) {
         return sendError(res, error, "Failed to load the planning data");

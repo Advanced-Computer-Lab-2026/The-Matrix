@@ -1,7 +1,7 @@
-import { Button, Chip, Stack, Typography } from "@mui/material";
+import { Button, Chip, Stack } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
-  ActionIconButton,
+  FilterBar,
   BackButton,
   DetailScreen,
   useDetailSelection,
@@ -83,7 +83,6 @@ export function Students({
 }) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({});
-  const [advanced, setAdvanced] = useState(false);
   const update = (key, value) => setFilters(current => ({ ...current, [key]: value }));
   const clearFilters = () => {
     setSearch("");
@@ -145,54 +144,14 @@ export function Students({
     <>
       <PageTitle
         title={ctx.role === "advisor" ? "Advising students" : "Students"}
+        description="Search by name or student ID, then select a student to open their record."
       />
       <ErrorBox
         error={resource.error || pendingResource.error}
         retry={retryDirectory}
       />
-      <div className="search-panel">
-        <Field label="Search students">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Student ID, name, or GUC email"
-          />
-        </Field>
-        <Select
-          label="Major"
-          value={filters.major || ""}
-          onChange={(v) => update("major", v)}
-          empty="All majors"
-          options={["CSEN", "DMET", "undeclared"]}
-        />
-        <Select
-          label="Workflow status"
-          value={filters.workflowStatus || ""}
-          onChange={(v) => update("workflowStatus", v)}
-          empty="All statuses"
-          options={workflow}
-        />
-        <ActionIconButton icon="filter" count={extraCount} aria-haspopup="dialog" aria-expanded={advanced}
-          label={extraCount ? "More filters (" + extraCount + " active)" : "More filters"}
-          onClick={() => setAdvanced(true)} />
-      </div>
-      {(applied.length > 0 || search.trim()) && (
-        <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1} sx={{ mb: 2, alignItems: "center" }}
-          role="group" aria-label="Applied filters">
-          {search.trim() && <Chip size="small" label={"Search: " + search.trim()} onDelete={() => setSearch("")} />}
-          {applied.map(([key, value]) => (
-            <Chip key={key} size="small" label={filterLabels[key] + ": " + (key === "assignedAdvisor"
-              ? advisors.find(advisor => advisor._id === value)?.fullName || "Selected advisor"
-              : key === "pendingRequestType" && value === "mandatory_removal" ? "Mandatory removal" : pretty(value))}
-              onDelete={() => update(key, "")} />
-          ))}
-          <ActionIconButton icon="clearFilters" label="Clear all filters" size="small" onClick={clearFilters} />
-        </Stack>
-      )}
-      {advanced && <Modal title="More filters" onClose={() => setAdvanced(false)}>
-        <Typography color="text.secondary" variant="body2">Results update as you make selections.</Typography>
-        <div className="form-grid">
+      <FilterBar label="Student filters" activeCount={applied.length + Number(Boolean(search.trim()))}
+        moreCount={extraCount} onClear={clearFilters} more={<>
           <Select
             label="Student type"
             value={filters.studentType || ""}
@@ -275,12 +234,43 @@ export function Students({
               ]}
             />
           )}
-        </div>
-        <Stack direction="row" justifyContent="space-between">
-          <ActionIconButton icon="clearFilters" label="Clear all filters" onClick={clearFilters} />
-          <Button variant="contained" onClick={() => setAdvanced(false)}>Done</Button>
+        </>}>
+        <Field label="Search students">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Student ID, name, or GUC email"
+          />
+        </Field>
+        <Select
+          label="Major"
+          value={filters.major || ""}
+          onChange={(v) => update("major", v)}
+          empty="All majors"
+          options={["CSEN", "DMET", "undeclared"]}
+        />
+        <Select
+          label="Workflow status"
+          value={filters.workflowStatus || ""}
+          onChange={(v) => update("workflowStatus", v)}
+          empty="All statuses"
+          options={workflow}
+        />
+      </FilterBar>
+      {(applied.length > 0 || search.trim()) && (
+        <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1} sx={{ mb: 2, alignItems: "center" }}
+          role="group" aria-label="Applied filters">
+          {search.trim() && <Chip size="small" label={"Search: " + search.trim()} onDelete={() => setSearch("")} />}
+          {applied.map(([key, value]) => (
+            <Chip key={key} size="small" label={filterLabels[key] + ": " + (key === "assignedAdvisor"
+              ? advisors.find(advisor => advisor._id === value)?.fullName || "Selected advisor"
+              : key === "pendingRequestType" && value === "mandatory_removal" ? "Mandatory removal" : pretty(value))}
+              onDelete={() => update(key, "")} />
+          ))}
         </Stack>
-      </Modal>}
+      )}
+
       {resource.loading || pendingResource.loading ? (
         <Loading />
       ) : resource.error || pendingResource.error ? null : (
@@ -381,15 +371,19 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       ? ["bachelor project"] : []),
   ];
   return (
-    <>
+    <section className="student-record">
       <BackButton onClick={onBack} aria-label="Back to student directory">
-        Back to student directory
+        Student directory
       </BackButton>
-      <PageTitle
-        title={current.user?.fullName || current.studentId}
-        description={`${current.studentId} · ${current.major} · Semester ${current.currentSemester}`}
-        action={<Badge>{current.workflowStatus}</Badge>}
-      />
+      <header className="page-heading student-record-heading">
+        <div>
+          <div className="student-record-identity">
+            <h1>{current.user?.fullName || current.studentId}</h1>
+            <Badge>{current.workflowStatus}</Badge>
+          </div>
+          <p>{current.studentId} · {current.major} · Semester {current.currentSemester}</p>
+        </div>
+      </header>
       <ErrorBox error={details.error} retry={details.reload} />
       {details.loading && <Loading />}
       <div className="tabs">
@@ -629,7 +623,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
           }}
         />
       )}
-    </>
+    </section>
   );
 }
 

@@ -11,6 +11,7 @@ import {
   Empty,
   ErrorBox,
   Field,
+  FilterBar,
   Loading,
   Notice,
   Panel,
@@ -61,7 +62,7 @@ function studentFromProfile(profile, user) {
 }
 const navigation = {
   normal_student: [
-    ["home", "Overview", "◈"],
+    ["home", "Dashboard", "◈"],
     ["schedule", "My schedule", "▦"],
     ["alternatives", "Eligible groups", "▤"],
     ["swaps", "Schedule swaps", "⇄"],
@@ -73,7 +74,7 @@ const navigation = {
     ["slot-changes", "Slot-change requests", "⇄"],
     ["graduation-plan", "Graduation plan", "◎"],
     ["exit-exam", "Exit exam", "✎"],
-    ["home", "Overview", "◈"],
+    ["home", "Dashboard", "◈"],
     ["schedule", "My schedule", "▦"],
     ["preferences", "Preferences", "≡"],
     ["history", "Academic history", "▤"],
@@ -88,7 +89,7 @@ const navigation = {
     ["graduation-plans", "Graduation plans", "◎"],
     ["graduation-builder", "Plan builder", "◎"],
     ["exit-exams", "Exit exams", "✎"],
-    ["home", "Overview", "◈"],
+    ["home", "Dashboard", "◈"],
     ["students", "Advising students", "♙"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
@@ -98,7 +99,7 @@ const navigation = {
     ["slot-changes", "Slot-change requests", "⇄"],
     ["graduation-plans", "Graduation plans", "◎"],
     ["exit-exams", "Exit exams", "✎"],
-    ["home", "Overview", "◈"],
+    ["home", "Dashboard", "◈"],
     ["students", "Students", "♙"],
     ["mandatory-removals", "Removal requests", "≡"],
     ["schedule-activity", "Schedule activity", "↻"],
@@ -108,7 +109,7 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   administrator: [
-    ["home", "Overview", "◈"],
+    ["home", "Dashboard", "◈"],
     ["students", "Students", "♙"],
     ["schedule-activity", "Schedule activity", "↻"],
     ["terms", "Academic terms", "◷"],
@@ -336,11 +337,13 @@ const portalSections = {
 };
 
 const portalGroups = [
-  ["scheduling", "Scheduling", ["schedule", "alternatives", "swaps", "preferences", "templates", "schedule-activity"]],
-  ["academics", "Academics", ["history", "graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams", "terms", "courses", "offerings"]],
+  ["scheduling", "Scheduling", ["schedule", "preferences", "templates", "schedule-activity"]],
+  ["groups", "Groups & swaps", ["alternatives", "swaps"]],
+  ["academics", "Academics", ["history", "terms", "courses", "offerings"]],
+  ["graduation", "Graduation", ["graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams"]],
   ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals"]],
   ["people", "Users", ["students", "advisors"]],
-  ["payments", "Payments", ["payments"]],
+  ["finance", "Finances", ["wallet", "payments"]],
 ];
 
 function portalMenus(currentNav) {
@@ -348,10 +351,6 @@ function portalMenus(currentNav) {
   for (const [key, label, pages] of portalGroups) {
     const links = currentNav.filter(([page]) => pages.includes(page));
     if (!links.length) continue;
-    if (key !== "academics" && links.length === 1 && !portalSections[links[0][0]]) {
-      menus.push({ key: links[0][0], label: links[0][1], pages: [links[0][0]] });
-      continue;
-    }
     menus.push({ key, label, pages: links.map(([page]) => page), sections: links.flatMap(([page, title]) =>
       portalSections[page]
         ? portalSections[page].map(([section, label]) => ({ page, section, label }))
@@ -446,8 +445,8 @@ function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
             {open === "compact" && <div className="portal-subnav portal-compact-menu" id="portal-compact-menu">
               {menus.map(({ key, label, sections }) => (
                 <div className="portal-menu-group" key={key}>
-                  {sections && <h2>{label}</h2>}
-                  {(sections || [{ page: key, label }]).map(({ page: destination, section, label: title }) => (
+                  {sections.length > 1 && <h2>{label}</h2>}
+                  {sections.map(({ page: destination, section, label: title }) => (
                     <button type="button" key={destination + (section || "")}
                       aria-current={page === destination && !selected && (!section || section === activeSection) ? "page" : undefined}
                       onClick={() => { setOpen(null); go(destination, section); }}>{title}</button>
@@ -458,10 +457,20 @@ function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
           </div>
           {menus.map(({key, label, pages, sections}) => {
             const active = pages.includes(page) && !selected;
-            const expanded = open === key && Boolean(sections);
+            if (sections.length === 1) {
+              const destination = sections[0];
+              return <div key={key} className="portal-nav-item" onMouseEnter={() => setOpen(null)}>
+                <ListItemButton component="button" type="button" selected={active}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => { setOpen(null); go(destination.page, destination.section); }}>
+                  {destination.label}
+                </ListItemButton>
+              </div>;
+            }
+            const expanded = open === key;
             return (
               <div key={key} className="portal-nav-item"
-                onMouseEnter={() => setOpen(sections ? key : null)}
+                onMouseEnter={() => setOpen(key)}
                 onMouseLeave={event => {
                   if (!event.currentTarget.contains(document.activeElement) || document.activeElement === event.currentTarget.firstElementChild) setOpen(null);
                 }}
@@ -475,19 +484,16 @@ function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
                 <ListItemButton component="button" type="button"
                   selected={active}
                   aria-current={active ? "page" : undefined}
-                  aria-expanded={sections ? expanded : undefined}
+                  aria-expanded={expanded}
                   aria-controls={expanded ? "portal-sections-" + key : undefined}
                   onKeyDown={event => {
-                    if (sections && event.key === "ArrowDown") {
+                    if (event.key === "ArrowDown") {
                       event.preventDefault();
                       setOpen(key);
                     }
                   }}
-                  onClick={() => {
-                    if (sections) setOpen(open === key ? null : key);
-                    else { setOpen(null); go(key); }
-                  }}>
-                  {label}{sections && <span className="portal-nav-chevron" aria-hidden="true" />}
+                  onClick={() => setOpen(open === key ? null : key)}>
+                  {label}<span className="portal-nav-chevron" aria-hidden="true" />
                 </ListItemButton>
                 {expanded && <div className="portal-subnav" id={"portal-sections-" + key}>
                   {sections.map(({page: destination, section, label: title}) => (
@@ -708,7 +714,7 @@ export default function App() {
   else if (page === "profile") content = <Profile ctx={ctx} go={go} />;
   else if (page === "mandatory-removals") content = (
     <>
-      <PageTitle title="Removal requests" />
+      <PageTitle title="Removal requests" description="Review requests to remove a course from a mandatory list." />
       <MandatoryRemovalRequests ctx={ctx} />
     </>
   );
@@ -728,31 +734,31 @@ export default function App() {
     </>;
   else if (page === "graduation-plans") content = (
     <>
-      <PageTitle title="Graduation plans" />
+      <PageTitle title="Graduation plans" description="Review graduation plans for your students." />
       <GraduationPlans ctx={ctx} />
     </>
   );
   else if (page === "graduation-plan") content = (
     <>
-      <PageTitle title="My graduation plan" />
+      <PageTitle title="My graduation plan" description="Review the courses planned for your remaining terms." />
       <MyGraduationPlan ctx={ctx} />
     </>
   );
   else if (page === "graduation-builder") content = (
     <>
-      <PageTitle title="Graduation plan builder" />
+      <PageTitle title="Graduation plan builder" description="Choose courses for each term to build a graduation plan." />
       <GraduationPlanBuilder ctx={ctx} />
     </>
   );
   else if (page === "exit-exams") content = (
     <>
-      <PageTitle title="Exit exams" />
+      <PageTitle title="Exit exams" description="Review student exit exam requests and their status." />
       <ExitExams ctx={ctx} />
     </>
   );
   else if (page === "exit-exam") content = (
     <>
-      <PageTitle title="Exit exam" />
+      <PageTitle title="Exit exam" description="Check the status of your exit exam request." />
       <MyExitExams ctx={ctx} />
     </>
   );
@@ -805,7 +811,7 @@ export default function App() {
     );
   else if (page === "payments") content = (
     <>
-      <PageTitle title="Payments" />
+      <PageTitle title="Payments" description="Review your payment history and the status of each payment." />
       <PaymentHistory ctx={ctx} />
     </>
   );
@@ -820,7 +826,7 @@ export default function App() {
             type="button"
             className="portal-wordmark"
             onClick={() => go("home")}
-            aria-label="German University in Cairo (GUC) overview"
+            aria-label="German University in Cairo (GUC) dashboard"
             aria-current={page === "home" && !selected ? "page" : undefined}
           >
             <b><span className="portal-university-name">German University in Cairo</span><abbr className="portal-university-short" title="German University in Cairo">GUC</abbr></b>
@@ -900,12 +906,12 @@ function Overview({ ctx, go, resource }) {
   const visible = advisor
     ? ctx.students.filter((s) => s.studentType === "advising")
     : ctx.students;
-  const overviewTitle = { advisor: "Advising overview", coordinator: "Coordination overview", administrator: "Administration overview" }[ctx.role];
+  const dashboardTitle = { advisor: "Advising dashboard", coordinator: "Coordination dashboard", administrator: "Administration dashboard" }[ctx.role];
   return (
     <>
       {!(studentRole && ctx.own) && (
-        <WorkspaceBanner role={ctx.role} title={overviewTitle || "Your semester"}
-          description={"Welcome, " + ctx.user.fullName.split(" ")[0] + "."} />
+        <WorkspaceBanner role={ctx.role} title={dashboardTitle || "Student dashboard"}
+          description={"Welcome, " + ctx.user.fullName.split(" ")[0] } />
       )}
       {!studentRole && (
         <div className="staff-overview-grid staff-overview-full">
@@ -1023,8 +1029,8 @@ function StudentOverview({ ctx, go }) {
 
   return (
     <div className="student-dashboard">
-      <WorkspaceBanner role={ctx.role} title="Your semester"
-        description={term ? [term.season, term.academicYear].filter(Boolean).join(" ") : "Academic workspace"} />
+      <WorkspaceBanner role={ctx.role} title="Student dashboard"
+        description={[term && [term.season, term.academicYear].filter(Boolean).join(" "), "Review your weekly schedule and student record."].filter(Boolean).join(" · ")} />
       <div className="student-overview-grid">
         <section className="agenda" aria-labelledby="agenda-heading">
           <header className="agenda-header">
@@ -1092,6 +1098,7 @@ function Profile({ ctx, go }) {
           <span className="profile-avatar" aria-hidden="true">{initials}</span>
           <div className="profile-identity">
             <h1 id="profile-name">{fullName}</h1>
+            <p>Review your account details and university contact information.</p>
             {isStudent && <>
               <div className="profile-hero-tags">
                 <span>{pretty(ctx.role)}</span>
@@ -1215,6 +1222,7 @@ function Advisors({ ctx }) {
     <>
       <PageTitle
         title="Advisors"
+        description="Use a GUC email address to manage advisor membership."
       />
       <ErrorBox error={resource.error || error} retry={resource.reload} />
       <Panel title="Advisor membership">
@@ -1289,7 +1297,7 @@ function SampleAcademicHistory({ student, ctx }) {
     <>
       <PageTitle
         title="Academic history"
-        description={student?.user?.fullName}
+        description={[student?.user?.fullName, "Review completed, current, and remaining courses."].filter(Boolean).join(" · ")}
       />
       <>
           <div className="metrics">
@@ -1537,6 +1545,7 @@ export function Wallet({ student, ctx }) {
     <>
       <PageTitle
         title="Wallet"
+        description="Check your available balance and recent transactions."
       />
       {ctx.demo ? (
         <>
@@ -1613,25 +1622,17 @@ function Checklist({ go, role }) {
         46 Sprint 1 requirements only. Live database and permission checks are
         still required before evaluation.
       </Notice>
-      <div className="tabs">
-        {[
-          ["", "All 46"],
-          ["API available", "API available"],
-          ["Partial API", "Partial API"],
-          ["Missing API", "Missing API"],
-        ].map(([k, l]) => (
-          <button
-            key={k}
-            className={filter === k ? "active" : ""}
-            onClick={() => setFilter(k)}
-          >
-            {l} ({requirements.filter((r) => !k || r.status === k).length})
-          </button>
-        ))}
-      </div>
+      <FilterBar label="Requirement coverage filters" activeCount={Number(Boolean(filter))} onClear={() => setFilter("")}>
+        <Select label="API status" empty={`All requirements (${requirements.length})`} value={filter} onChange={setFilter}
+          options={["API available", "Partial API", "Missing API"].map(status => ({
+            value: status, label: `${status} (${requirements.filter(requirement => requirement.status === status).length})`,
+          }))} />
+      </FilterBar>
       <Panel title="Requirement coverage">
         <Table
           rows={entries}
+          onOpenRow={row => go(row.page)}
+          canOpenRow={row => navigation[role]?.some(([page]) => page === row.page)}
           rowKey="id"
           columns={[
             { label: "Req.", render: (r) => "#" + r.id },
@@ -1657,7 +1658,7 @@ function Checklist({ go, role }) {
               label: "Screen",
               render: (r) =>
                 navigation[role]?.some((n) => n[0] === r.page) ? (
-                  <button onClick={() => go(r.page)}>Open</button>
+                  pretty(r.page)
                 ) : (
                   <small>{pretty(r.page)} · appropriate role</small>
                 ),

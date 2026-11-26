@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
-  ActionIconButton, Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table,
+  FilterBar, Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table,
   date, useDetailSelection, useResource,
 } from "./components.jsx";
 
@@ -152,7 +152,6 @@ export function GraduationPlans({ ctx }) {
   const coordinator = ctx.role === "coordinator";
   const [filters, setFilters] = useState({ search: "", status: "", advisor: "", from: "", to: "" });
   const [page, setPage] = useState(1);
-  const [advancedFilters, setAdvancedFilters] = useState(false);
   const [selected, setSelected] = useDetailSelection("");
   const query = new URLSearchParams(Object.entries({ ...filters, page }).filter(([, v]) => v)).toString();
   const list = useResource(signal => ctx.demo
@@ -177,27 +176,22 @@ export function GraduationPlans({ ctx }) {
           <span>{list.loading ? "Loading plans…" : list.error ? "Submitted plans" : `${total} submitted ${total === 1 ? "plan" : "plans"}`}</span>
         </div>
         {ctx.demo && <Notice>Sign in to view graduation plans.</Notice>}
-        <div className="request-list-filters">
-          <Field label="Search plans">
-            <input type="search" placeholder="Student ID, advisor or GUC email" value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} />
-          </Field>
-          <Select label="Status" empty="All statuses" value={filters.status} onChange={v => change("status", v)} options={statusOptions} />
-          <ActionIconButton icon="filter" label={advancedFilters ? "Fewer filters" : "More filters"}
-            aria-expanded={advancedFilters} aria-controls={advancedFilters ? "graduation-plan-filters" : undefined}
-            onClick={() => setAdvancedFilters(value => !value)} />
-        </div>
-        {advancedFilters && <div className="form-grid request-advanced-filters" id="graduation-plan-filters">
+        <FilterBar label="Graduation plan filters" activeCount={Object.values(filters).filter(Boolean).length}
+          moreCount={[filters.advisor, filters.from, filters.to].filter(Boolean).length}
+          onClear={() => { setFilters({ search: "", status: "", advisor: "", from: "", to: "" }); setPage(1); }}
+          more={<>
           {coordinator && <Select label="Advisor" empty="All advisors" value={filters.advisor} onChange={v => change("advisor", v)}
             options={(list.data?.advisors || []).map(a => ({ value: a._id, label: `${a.fullName} · ${a.email}` }))} />}
           <Field label="Submitted from (UTC)"><input type="date" value={filters.from} max={filters.to || undefined} onChange={e => change("from", e.target.value)} /></Field>
           <Field label="Submitted through (UTC)"><input type="date" value={filters.to} min={filters.from || undefined} onChange={e => change("to", e.target.value)} /></Field>
-        </div>}
-        {Object.values(filters).some(Boolean) && <div className="request-clear-filters">
-          <ActionIconButton icon="clearFilters" label="Clear filters"
-            onClick={() => { setFilters({ search: "", status: "", advisor: "", from: "", to: "" }); setPage(1); }} />
-        </div>}
+          </>}>
+          <Field label="Search plans">
+            <input type="search" placeholder="Student ID, advisor or GUC email" value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} />
+          </Field>
+          <Select label="Status" empty="All statuses" value={filters.status} onChange={v => change("status", v)} options={statusOptions} />
+        </FilterBar>
         <ErrorBox error={list.error} retry={list.reload} />
-        {list.loading ? <Loading /> : !list.error && (list.data?.plans?.length ? <Table paginate={false} label="Graduation plans" rows={list.data.plans}
+        {list.loading ? <Loading /> : !list.error && (list.data?.plans?.length ? <Table onOpenRow={row => setSelected(row._id)} paginate={false} label="Graduation plans" rows={list.data.plans}
           empty={Object.values(filters).some(Boolean) ? "No graduation plans match these filters." : "No submitted graduation plans yet."}
           columns={[
             { label: "Student", render: p => <>{p.student?.studentId || "Unavailable"}<small>{p.student?.user?.fullName}</small></> },
@@ -206,7 +200,6 @@ export function GraduationPlans({ ctx }) {
             { label: "Courses", hideOnMobile: true, render: p => `${p.courseCount} · ${p.totalCreditHours} h` },
             { label: "Status", render: p => <Badge>{statusLabel(p.displayStatus)}</Badge> },
             { label: "Submitted", render: p => date(p.submittedAt) },
-            { label: "Details", render: p => <button type="button" onClick={() => setSelected(p._id)}>Open plan</button> },
           ]} /> : <Empty title={Object.values(filters).some(Boolean) ? "No matching plans" : "No submitted plans yet"}>
             {Object.values(filters).some(Boolean) ? "Try a different search or clear your filters." : "Submitted graduation plans will appear here for review."}
           </Empty>)}

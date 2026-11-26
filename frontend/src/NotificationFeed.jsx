@@ -56,6 +56,7 @@ export function NotificationFeed({ ctx, onExpand }) {
           </button>}
         </div>
       </header>
+      {!compact && <p>Select a notification to read its details.</p>}
       <ErrorBox error={resource.error || error} retry={resource.error ? resource.reload : undefined} />
       {resource.loading ? <Loading /> : !resource.error && (
         !items.length ? <Empty title="No notifications yet">Updates about schedules and requests will appear here.</Empty> :

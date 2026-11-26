@@ -34,7 +34,7 @@ test("removal form displays supported reasons and identifies the actual restrict
       assert.match(view, /option value="first_makeup"/);
       if (count < 2) assert.match(view, /option value="second_makeup"/);
       else assert.doesNotMatch(view, /option value="second_makeup"/);
-      assert.match(view, /Choose a reason and send it to the Coordinator for approval/);
+      assert.match(view, /Choose a reason for removal\. The Coordinator must approve the request/);
       assert.doesNotMatch(view, /First Makeup has no subject-count limit|subjects pending or approved|No restricted course pair applies/);
     }
     for (const course of [{ ...makeupCourse, removalCases: [] }, { ...makeupCourse, removalCases: ["first_makeup"] }]) {

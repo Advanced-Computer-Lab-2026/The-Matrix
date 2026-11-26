@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
-  ActionIconButton,
+  FilterBar,
   Badge,
   Confirm,
   DetailScreen,
@@ -29,7 +29,7 @@ function formatSlotSummary(slot, fallbackType) {
   return `${pretty(slot.type || fallbackType)} · G${slot.groupNumber} · ${slot.day} ${slot.startTime}–${slot.endTime} · ${slot.room}`;
 }
 
-export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleUpdated, showListTitle = true }) {
+export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleUpdated }) {
   const isStudent = ctx.role === "advising_student";
   const isStaff = ["advisor", "coordinator"].includes(ctx.role);
   const targetStudentId = student?.studentId || (isStudent ? ctx.own?.studentId : "");
@@ -122,7 +122,6 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
     setPage(1);
   };
 
-  const hasActiveFilters = Object.values(filters).some(Boolean);
 
   async function withdrawRequest(requestId) {
     setBusy(true);
@@ -212,6 +211,9 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                 </article>)}
               </div> : <div className="slot-change-empty"><h3>No requests yet</h3><p>Your slot-change requests and your advisor’s decisions will appear here.</p>
                 <Button type="button" variant="outlined" onClick={() => setStudentTab("new")}>Create a request</Button></div>}
+              <div className="slot-change-pagination">
+                <Button type="button" variant="outlined" onClick={list.reload}>Refresh requests</Button>
+              </div>
               <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 10}
                 onPageChange={setPage} loading={list.loading} />
             </>
@@ -243,8 +245,9 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
 
         <Panel
           className="request-list-panel"
+          action={<Button type="button" variant="outlined" size="small" disabled={list.loading} onClick={list.reload}>Refresh</Button>}
           title={
-            !showListTitle ? undefined : isStudent
+            isStudent
               ? "My slot-change requests"
               : student
                 ? `Slot-change requests · ${student.studentId}`
@@ -255,25 +258,9 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
 
           {isStaff && (
             <>
-              <div className="form-grid">
-                {!student && (
-                  <Field label="Search student ID, student name, or course code">
-                    <input
-                      type="search"
-                      maxLength={200}
-                      value={filters.search}
-                      onChange={(e) => changeFilter("search", e.target.value)}
-                      placeholder="e.g. 52-1234, Mariam, or CSEN"
-                    />
-                  </Field>
-                )}
-                <Select
-                  label="Request status"
-                  empty="All statuses"
-                  value={filters.status}
-                  onChange={(v) => changeFilter("status", v)}
-                  options={statusOptions}
-                />
+              <FilterBar label="Slot-change request filters" activeCount={Object.values(filters).filter(Boolean).length}
+                moreCount={[filters.advisor, filters.course, filters.date, filters.from, filters.to].filter(Boolean).length}
+                onClear={clearFilters} more={<>
                 <Select
                   label="Advisor"
                   empty="All advisors"
@@ -315,12 +302,26 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                     onChange={(e) => changeFilter("to", e.target.value)}
                   />
                 </Field>
-              </div>
-              {hasActiveFilters && (
-                <div className="form-actions" style={{ marginBottom: "12px" }}>
-                  <ActionIconButton icon="clearFilters" label="Clear filters" onClick={clearFilters} />
-                </div>
-              )}
+                </>}>
+                {!student && (
+                  <Field label="Search student ID, student name, or course code">
+                    <input
+                      type="search"
+                      maxLength={200}
+                      value={filters.search}
+                      onChange={(e) => changeFilter("search", e.target.value)}
+                      placeholder="e.g. 52-1234, Mariam, or CSEN"
+                    />
+                  </Field>
+                )}
+                <Select
+                  label="Request status"
+                  empty="All statuses"
+                  value={filters.status}
+                  onChange={(v) => changeFilter("status", v)}
+                  options={statusOptions}
+                />
+              </FilterBar>
             </>
           )}
 
@@ -677,7 +678,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
               </>
             ) : (
               <Empty title="Slot-change request not found">
-                Return to the request list.
+                Return to the list and refresh your requests.
               </Empty>
             )}
           </Panel>

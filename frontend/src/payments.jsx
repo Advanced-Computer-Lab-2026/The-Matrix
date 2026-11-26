@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { saveBlob } from "./api.js";
 import { paymentPlanLabel } from "./extraHoursPresentation.js";
 import {
-  Badge, DetailScreen, Empty, ErrorBox, Loading, Modal, Notice, Panel, Select, Table,
+  Badge, DetailScreen, Empty, ErrorBox, FilterBar, Loading, Modal, Notice, Panel, Select, Table,
   date, pretty, useDetailSelection, useResource,
 } from "./components.jsx";
 
@@ -428,21 +428,23 @@ export function PaymentHistory({ ctx }) {
       <div hidden={Boolean(selected)}>
         <Panel title="Payment and deferred-charge history">
           {ctx.demo && <Notice>Sign in to see your payment history.</Notice>}
-          <div className="form-grid">
+          <FilterBar label="Payment history filters" activeCount={[status, option].filter(Boolean).length}
+            moreCount={Number(Boolean(option))} onClear={() => { setStatus(""); setOption(""); }}
+            more={<>
             <Select label="Settlement option" empty="All options" value={option} onChange={setOption}
               options={[{ value: "wallet", label: "Pay now · Wallet" }, { value: "gateway", label: "Pay now · Payment gateway" }, { value: "deferred", label: "Next installment" }]} />
+            </>}>
             <Select label="Status" empty="All statuses" value={status} onChange={setStatus} options={recordStatuses} />
-          </div>
+          </FilterBar>
           <ErrorBox error={resource.error} retry={resource.reload} />
           {resource.loading ? <Loading /> : (
-            <Table rows={records} label="Payment history" empty={status || option ? "No records match these filters." : "You have no extra-hours payments or deferred charges yet."} columns={[
+            <Table onOpenRow={row => setSelected(row._id)} rows={records} label="Payment history" empty={status || option ? "No records match these filters." : "You have no extra-hours payments or deferred charges yet."} columns={[
               { label: "Request", render: (r) => <>{r.request?.term ? `${r.request.term.season} ${r.request.term.academicYear}` : "—"}<small className="cell-note">{(r.request?.courses || []).map((c) => c.code).join(", ")}</small></> },
               { label: "Payment arrangement", render: (r) => <>{paymentPlanLabel(r.settlementOptionLabel)}<small className="cell-note">{r.method}</small></> },
               { label: "Amount", render: (r) => egp(r.amount) },
               { label: "Status", render: (r) => <Badge>{r.status}</Badge> },
               { label: "Reference", render: (r) => r.transactionReference || r.deferredChargeReference || "—", hideOnMobile: true },
               { label: "Date", render: (r) => date(r.paidAt || r.confirmedAt || r.failedAt || r.cancelledAt || r.createdAt) },
-              { label: "Details", render: (r) => <button type="button" onClick={() => setSelected(r._id)}>Open</button> },
             ]} />
           )}
         </Panel>

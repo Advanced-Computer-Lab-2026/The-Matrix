@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Button } from "@mui/material";
 import { PageTitle } from "./App.jsx";
-import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
+import { DetailScreen, useDetailSelection, Badge, ErrorBox, Field, FilterBar, Loading, Notice, Pagination, Panel, Select, Table, date, idOf, pretty, useResource } from "./components.jsx";
 import { SettlementPanel } from "./payments.jsx";
 import { extraHoursPaymentState, paymentPlanLabel } from "./extraHoursPresentation.js";
 import { ExtraHoursForm } from "./ExtraHoursForm.jsx";
@@ -126,15 +126,20 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
     <Panel title={standalone ? undefined : "Extra-hours requests"} className="request-list-panel"
       action={canCreate && <Button variant="contained" onClick={() => setSelected("new")}>Request extra credit hours</Button>}>
       {ctx.demo && <Notice>Sign in to use extra-hours requests.</Notice>}
-      <div className="form-grid">
-        {!student && ctx.role !== "advising_student" && <Field label="Search student ID"><input maxLength={100} value={filters.studentId} onChange={e => change("studentId", e.target.value)} /></Field>}
+      {!student && ctx.role === "advisor" && <Notice>To submit a request, open a student's profile and select Extra-hours.</Notice>}
+      <FilterBar label="Extra-hours request filters" activeCount={Object.values(filters).filter(Boolean).length}
+        moreCount={[filters.requester, filters.settlementOption, filters.settlementStatus].filter(Boolean).length}
+        onClear={() => { setFilters({ studentId: "", requester: "", status: "", settlementOption: "", settlementStatus: "" }); setPage(1); }}
+        more={<>
         {ctx.role === "coordinator" && <Select label="Requesting advisor" empty="All advisors" value={filters.requester} onChange={v => change("requester", v)} options={(list.data?.requesters || []).map(a => ({ value: a._id, label: `${a.fullName} · ${a.email}` }))} />}
-        <Select label="Coordinator decision" empty="All decisions" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"]} />
         <Select label="Payment arrangement" empty="All arrangements" value={filters.settlementOption} onChange={v => change("settlementOption", v)} options={["None", "Pay Now", "Next Installment"].map(value => ({ value, label: paymentPlanLabel(value) }))} />
         <Select label="Payment status" empty="All payment statuses" value={filters.settlementStatus} onChange={v => change("settlementStatus", v)} options={settlementStatuses.map(value => ({ value, label: value === "Pending" ? "Not due yet" : value === "Deferred to Next Installment" ? "Deferred to next installment" : value }))} />
-      </div>
+        </>}>
+        {!student && ctx.role !== "advising_student" && <Field label="Search student ID"><input maxLength={100} value={filters.studentId} onChange={e => change("studentId", e.target.value)} /></Field>}
+        <Select label="Coordinator decision" empty="All decisions" value={filters.status} onChange={v => change("status", v)} options={["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"]} />
+      </FilterBar>
       <ErrorBox error={list.error} retry={list.reload} />
-      {list.loading ? <Loading /> : !list.error && <Table paginate={false} rows={list.data?.requests || []} columns={[
+      {list.loading ? <Loading /> : !list.error && <Table onOpenRow={busy ? undefined : row => setSelected(row._id)} paginate={false} rows={list.data?.requests || []} columns={[
         { label: "Student", render: r => <>{r.student?.studentId}<small>{r.student?.user?.fullName}</small></> },
         { label: "Advisor", render: r => r.advisor?.fullName || "Unavailable" },
         { label: "Requested hours", key: "requestedHours" },
@@ -142,7 +147,6 @@ export function ExtraHoursRequests({ ctx, student, initialTerm = "", standalone 
         { label: "Decision", render: r => <Badge>{r.requestStatus}</Badge> },
         { label: "Payment status", render: r => <ExtraHoursPaymentStatus request={r} role={ctx.role} /> },
         { label: "Submitted", render: r => date(r.submittedAt) },
-        { label: "Details", render: r => <button disabled={busy} onClick={() => setSelected(r._id)}>Open request</button> },
       ]} />}
       {!list.error && <Pagination page={page} total={list.data?.total || 0} pageSize={list.data?.pageSize || 10} onPageChange={setPage} loading={list.loading} />}
     </Panel>

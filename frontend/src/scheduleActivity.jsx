@@ -1,7 +1,7 @@
 import { Button } from "@mui/material";
 import React, { useState } from "react";
 import { saveBlob } from "./api.js";
-import { ActionIconButton, Badge, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table, date, pretty, useResource } from "./components.jsx";
+import { FilterBar, Badge, ErrorBox, Field, Loading, Notice, Pagination, Panel, Select, Table, date, pretty, useResource } from "./components.jsx";
 
 const root = "/schedule-activities";
 const emptyFilters = { search: "", action: "", from: "", to: "" };
@@ -38,18 +38,18 @@ export function ScheduleActivityHistory({ ctx, student }) {
         {exporting ? "Exporting…" : `Export CSV (${total})`}
       </Button>}>
       {ctx.demo && <Notice>Sign in to view schedule activity.</Notice>}
-      <div className="form-grid">
+      <FilterBar label="Schedule activity filters" activeCount={Object.values(filters).filter(Boolean).length}
+        moreCount={[filters.from, filters.to].filter(Boolean).length}
+        onClear={() => { setFilters(emptyFilters); setPage(1); setExportError(null); }}
+        more={<>
+          <Field label="From (UTC)"><input type="date" value={filters.from} max={filters.to || undefined} onChange={e => change("from", e.target.value)} /></Field>
+          <Field label="Through (UTC)"><input type="date" value={filters.to} min={filters.from || undefined} onChange={e => change("to", e.target.value)} /></Field>
+        </>}>
         <Field label={student ? "Search staff name or GUC email" : "Search student ID, staff name or GUC email"}>
           <input value={filters.search} maxLength={200} onChange={e => change("search", e.target.value)} />
         </Field>
         <Select label="Action type" empty="All actions" value={filters.action} onChange={v => change("action", v)} options={["Processed", "Reopened"]} />
-        <Field label="From (UTC)"><input type="date" value={filters.from} max={filters.to || undefined} onChange={e => change("from", e.target.value)} /></Field>
-        <Field label="Through (UTC)"><input type="date" value={filters.to} min={filters.from || undefined} onChange={e => change("to", e.target.value)} /></Field>
-      </div>
-      {filtered && <div className="form-actions">
-        <ActionIconButton icon="clearFilters" label="Clear filters"
-          onClick={() => { setFilters(emptyFilters); setPage(1); setExportError(null); }} />
-      </div>}
+      </FilterBar>
       <ErrorBox error={list.error || exportError} retry={list.error ? list.reload : undefined} />
       {list.loading ? <Loading /> : <Table paginate={false} label="Schedule activity history" rows={list.data?.activities || []}
         empty={filtered ? "No history entries match these filters." : "No schedules have been processed or reopened yet."}

@@ -38,12 +38,76 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .panel-heading { flex-wrap: wrap; gap: 12px 24px; }
 .panel-heading h2 { font-size: 1.125rem; line-height: 1.5; }
 .offering-editor-section { border-top: 1px solid var(--border); }
-.portal-app .table-wrap { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
-.portal-app .table-wrap .MuiTableCell-head { background: var(--surface-subtle); color: var(--muted); }
-.portal-app .table-wrap .MuiTableCell-body { line-height: 1.6; }
-.portal-app .table-wrap .MuiTableCell-body small { color: var(--muted); font-size: .875rem; }
-.portal-app .table-wrap .MuiTableBody-root tr:hover { background: #f8f9fb; }
-.portal-app .table-wrap .MuiTableBody-root tr:last-child > * { border-bottom: 1px solid var(--border); }
+/* One quiet card treatment for data tables and weekly timetables. */
+.table-card,
+:is(.calendar-scroll, .draft-week-scroll):has(> .schedule-grid) {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-top: 3px solid #c6dbd9;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 4px 18px rgb(21 38 65 / 6%);
+}
+.table-card { overflow: hidden; }
+.table-card + .table-card { margin-top: 20px; }
+.table-card > .table-wrap { border: 0; border-radius: 0; background: var(--paper); }
+.table-card > .table-wrap:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.table-card .table-wrap .MuiTableCell-head {
+  padding: 16px 20px;
+  background: #eef5f4;
+  color: #405873;
+  border-bottom: 1px solid #c6dbd9;
+  font-weight: 700;
+}
+.table-card .table-wrap .MuiTableCell-body { padding: 18px 20px; line-height: 1.6; }
+.table-card .table-wrap .MuiTableCell-body small { color: var(--muted); font-size: .875rem; }
+.table-card .table-wrap .MuiTableBody-root tr:hover { background: #f0f7f5; }
+.table-card .table-wrap .MuiTableBody-root tr:last-child > * { border-bottom: 0; }
+.table-card > .list-pagination {
+  margin: 0;
+  padding: 14px 20px;
+  background: #f8fafb;
+  border-top: 1px solid var(--border);
+}
+.table-card > .list-pagination > span { font-size: .8125rem; }
+.table-card .empty { padding: 40px 24px; }
+.schedule-grid thead th { background: #eef5f4; }
+
+/* Keep the main filters together; secondary choices share a right-side drawer. */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  margin-bottom: 24px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.filter-bar-fields { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 16px; min-width: 0; }
+.filter-bar-fields > * { flex: 1 1 180px; min-width: 0; margin: 0; }
+.filter-bar-fields > :first-child { flex-grow: 2; }
+.filter-bar-fields > .field-control.MuiFormControl-root,
+.filter-drawer-fields > .field-control.MuiFormControl-root { margin: 0; }
+.filter-bar-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+.filter-bar-actions .action-icon-button { min-height: 40px; }
+.draft-course-browser > .filter-bar { padding: 16px; gap: 12px; margin-bottom: 16px; }
+.course-catalogue > .catalogue-result-count { margin: -8px 0 20px; }
+.filter-drawer.MuiDrawer-paper {
+  width: min(100vw, 400px);
+  padding: 24px;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--mui-palette-text-primary);
+}
+.filter-drawer-heading h2 { margin: 0 0 24px; font-size: 1.5rem; line-height: 1.4; }
+.filter-drawer-heading p { margin: 0 0 20px; color: var(--muted); font-size: .875rem; line-height: 1.6; }
+.filter-drawer-fields { display: flex; flex-direction: column; gap: 28px; }
+.filter-drawer-fields > * { width: 100%; margin: 0; }
+.filter-drawer-actions { display: flex; align-items: center; gap: 12px; margin-top: 32px; padding-bottom: 8px; }
+.filter-drawer-actions .MuiButton-contained { min-width: 88px; }
 
 /* Summary figures share a strip instead of an array of small cards. */
 .portal-app :is(.metrics, .settlement-summary, .draft-credit-grid) {
@@ -130,7 +194,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   border-bottom: 2px solid #c6dbd9;
 }
 .portal-app .table-wrap .MuiTableBody-root tr:hover { background: #f0f7f5; }
-.portal-app :is(.metrics, .settlement-summary, .draft-credit-grid) {
+.portal-app :is(.metrics, .profile-metrics, .settlement-summary, .draft-credit-grid) {
   background: linear-gradient(100deg, #e7f3ef80, #eef3f650 65%, transparent);
   border-top-color: #c6dbd9;
 }
@@ -153,10 +217,16 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .portal-app .MuiButton-containedPrimary:hover { background: var(--teal); border-color: var(--teal); }
 
 @media (max-width: 700px) {
+  .filter-bar { flex-wrap: wrap; gap: 14px; padding: 18px 16px; }
+  .filter-bar-fields { flex-basis: 100%; gap: 18px; }
+  .filter-bar-fields > * { flex-basis: 100%; }
+  .filter-bar-actions { margin-left: auto; }
   .portal-app .page-heading { gap: 16px; margin-bottom: 24px; }
   .panel { padding-block: 20px; }
   .portal-app .table-wrap .MuiTableCell-body { font-size: .875rem; }
-  .portal-app .draft-credit-grid > div { padding-inline: 12px; }
+  .table-card .table-wrap :is(.MuiTableCell-head, .MuiTableCell-body) { padding: 14px; }
+  .table-card > .list-pagination { padding: 12px 14px; }
+  .portal-app :is(.profile-metrics, .draft-credit-grid) > div { padding-inline: 12px; }
   .portal-app .settlement-summary { gap: 20px 0; }
   .portal-app .settlement-summary > div { padding-inline: 12px; }
   .portal-app .settlement-summary > div:nth-child(odd) { padding-left: 0; }
@@ -267,6 +337,24 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 
 @media print {
   .notification-bell-icon.is-ringing { animation: none; }
+  .table-card,
+  :is(.calendar-scroll, .draft-week-scroll):has(> .schedule-grid) { box-shadow: none; border-top-width: 1px; }
+  .table-card { overflow: visible; }
   .portal-app .table-wrap .MuiTableCell-body { font-size: 10pt; }
   .portal-app :is(.panel, .coordinator-inbox, .profile-metrics) { break-inside: avoid; }
 }
+
+.student-record > .back-button.MuiButton-root {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.student-record > .back-button.MuiButton-root:hover { text-decoration: underline; }
+.student-record-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.portal-app .student-record .page-heading:not(.student-record-heading) h1 {
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+.portal-app .student-record .page-heading:not(.student-record-heading) h1::after { display: none; }

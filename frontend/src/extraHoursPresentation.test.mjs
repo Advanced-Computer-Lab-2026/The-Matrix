@@ -81,18 +81,33 @@ test("request views render clear payment labels, costs and eligibility without a
     server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
   try {
     const { ExtraHoursPaymentStatus, ExtraHoursRequestOverview } = await server.ssrLoadModule("/src/extraHours.jsx");
-    const request = { ...approved, settlementStatus: "Paid", requestedHours: 3, totalCost: 2400,
+    const coordinator = { fullName: "Test Coordinator" };
+    const decidedAt = "2026-11-27T12:00:00.000Z";
+    const request = { ...approved, settlementStatus: "Paid", requestedHours: 2, totalCost: 1600,
       student: { studentId: "64-10004", user: { fullName: "Test Student" } },
-      advisor: { fullName: "Test Advisor" }, term: { season: "Winter", academicYear: "2026/2027" },
-      responseNote: "Approved for graduation", eligibilityChecks: { isOnProbation: false, standardAllowance: 30, eligible: true },
-      courses: [{ course: { code: "CSEN101", name: "Test Course" }, courseCategory: "new", hours: 3, pricePerHour: 800, subtotal: 2400 }] };
+      advisor: { fullName: "Test Advisor", email: "advisor@example.edu" },
+      term: { season: "Winter", academicYear: "2026/2027" }, submittedAt: "2026-11-25T12:00:00.000Z",
+      decidedBy: coordinator, decidedAt, responseNote: "Approved for graduation",
+      eligibilityChecks: { isOnProbation: false, standardAllowance: 30, eligible: true },
+      courses: [{ course: { code: "CSEN101", name: "Test Course" }, courseCategory: "new", hours: 2, pricePerHour: 800, subtotal: 1600 }],
+      statusHistory: [{ status: "Approved", changedBy: coordinator, changedAt: decidedAt }] };
     const cell = renderToStaticMarkup(React.createElement(ExtraHoursPaymentStatus, { request, role: "advisor" }));
     assert.match(cell, /Paid/);
     assert.match(cell, /No payment due/);
     assert.doesNotMatch(cell, /Pay Now/);
     const html = renderToStaticMarkup(React.createElement(ExtraHoursRequestOverview, { request, role: "advisor" }));
-    for (const content of ["Coordinator decision", "Payment status", "Immediate payment", "No further payment", "CSEN101", "2,400.00", "Eligibility at submission", "Approved for graduation"]) assert.ok(html.includes(content), content);
-    assert.doesNotMatch(html, /Pay Now|<details[^>]*open/);
+    for (const content of [
+      "Test Student", "64-10004", "Test Advisor", "CSEN101 · Test Course", "Requested hours",
+      "800.00", "1,600.00", "Coordinator decision", "Approved", "Payment status", "Paid",
+      "Submitted", "25 Nov 2026", "Eligible for extra hours", "Approved for graduation",
+      "Status and decision history", "Test Coordinator",
+    ]) assert.ok(html.includes(content), content);
+    assert.match(html, /<details[^>]*open[^>]*><summary>Eligibility at submission/);
+    assert.doesNotMatch(html, /advisor@example\.edu|Payment arrangement|No further payment|Decision recorded|Go to payment options/);
+    const legacy = renderToStaticMarkup(React.createElement(ExtraHoursRequestOverview, {
+      request: { ...request, statusHistory: [] }, role: "advisor",
+    }));
+    assert.match(legacy, /Decision recorded<\/strong> by Test Coordinator · 27 Nov 2026/);
     const pending = renderToStaticMarkup(React.createElement(ExtraHoursRequestOverview, { request: { ...request, requestStatus: "Pending", settlementStatus: "Pending", settlementOption: "None" }, role: "coordinator" }));
     assert.match(pending, /<details[^>]*open/);
     assert.match(pending, /Not due yet/);

@@ -275,7 +275,7 @@ export function Students({
         <Loading />
       ) : resource.error || pendingResource.error ? null : (
         <Panel title={"Student directory · " + shown.length + (shown.length === 1 ? " student" : " students")}>
-          <Table
+          <Table label="Student directory" onOpenRow={onSelect}
             rows={shown}
             columns={[
               {
@@ -373,7 +373,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
   return (
     <section className="student-record">
       <BackButton onClick={onBack} aria-label="Back to student directory">
-        Student directory
+        Back to student directory
       </BackButton>
       <header className="page-heading student-record-heading">
         <div>
@@ -603,6 +603,8 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       {confirm && (
         <Confirm
           title="Change account access?"
+          confirmLabel={current.user?.enrollmentStatus === "active" ? "Deactivate account" : "Activate account"}
+          color={current.user?.enrollmentStatus === "active" ? "error" : "primary"}
           text={`Change ${current.user?.fullName}'s account to ${current.user?.enrollmentStatus === "active" ? "inactive" : "active"}?`}
           onClose={() => setConfirm(false)}
           onConfirm={async () => {

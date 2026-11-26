@@ -130,6 +130,7 @@ function OpenRequests({ base, ctx, revision, onDone }) {
       {confirming && (
         <Confirm
           title={`Swap into ${confirming.currentGroup?.studyGroup}?`}
+          confirmLabel="Swap schedules"
           text={`Your whole timetable will be replaced by the ${confirming.currentGroup?.studyGroup} timetable, and the other student takes your current group. Your registered courses stay the same. This cannot be undone.`}
           onClose={() => setConfirming(null)}
           onConfirm={async () => {
@@ -166,6 +167,7 @@ function MyRequests({ base, ctx, revision, onDone, goNew }) {
           <Table
             rowKey="id"
             label="Your swap requests"
+            onOpenRow={row => setSelected(row.id)}
             rows={requests}
             columns={[
               { label: "Date", render: (r) => date(r.submittedAt) },
@@ -213,6 +215,7 @@ function MyRequests({ base, ctx, revision, onDone, goNew }) {
       {withdrawing && (
         <Confirm
           title="Withdraw swap request?"
+          confirmLabel="Withdraw request"
           text="Other students will no longer see your request. You can submit a new one before the deadline."
           onClose={() => setWithdrawing(null)}
           onConfirm={async () => {

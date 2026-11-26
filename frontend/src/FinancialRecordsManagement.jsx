@@ -71,7 +71,7 @@ export function FinancialRecordsManagement({ ctx }) {
 
       <ErrorBox error={error} />
       {loading ? <Loading /> : (
-        <Table paginate={false} rows={recordsData} label="Financial Records" empty="No financial records found." columns={[
+        <Table paginate={false} onOpenRow={row => setSelectedRecordId(row.id)} rows={recordsData} label="Financial Records" empty="No financial records found." columns={[
           { label: "Student ID", render: (r) => r.student?.studentId || "—" },
           { label: "Student Name", render: (r) => r.student?.user?.fullName || "—" },
           { label: "Amount", render: (r) => egp(r.amount) },

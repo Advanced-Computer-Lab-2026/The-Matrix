@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { saveBlob } from "./api.js";
 import { paymentPlanLabel } from "./extraHoursPresentation.js";
 import {
-  Badge, DetailScreen, Empty, ErrorBox, FilterBar, Loading, Modal, Notice, Panel, Select, Table,
+  Badge, Confirm, DetailScreen, Empty, ErrorBox, FilterBar, Loading, Modal, Notice, Panel, Select, Table,
   date, pretty, useDetailSelection, useResource,
 } from "./components.jsx";
 
@@ -193,6 +193,7 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
             <button type="button" disabled={busy} onClick={() => run(() => ctx.api(`${root}/records/${pending._id}/verify`, { method: "POST" }), "Payment status updated.")}>Check status</button>
             <button type="button" disabled={busy} onClick={() => setConfirm({
               title: "Cancel this payment attempt?",
+              confirmLabel: "Cancel attempt",
               text: "The open payment page will be closed. Nothing has been charged. You can retry or choose another option afterwards.",
               action: () => run(() => ctx.api(`${root}/records/${pending._id}/cancel`, { method: "POST" }), "Payment attempt cancelled."),
             })}>Cancel attempt</button>
@@ -262,6 +263,8 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
             <button type="button" className="primary" disabled={busy || !method} onClick={() => method === "wallet"
               ? setConfirm({
                 title: `Pay ${egp(request.totalCost)} from your wallet?`,
+                confirmLabel: "Pay from wallet",
+                color: "primary",
                 text: `Your wallet balance will go from ${egp(data.walletBalance)} to ${egp(Number(data.walletBalance) - Number(request.totalCost))}. Your approved extra hours activate immediately.`,
                 action: () => run(() => ctx.api(`${root}/extra-hours/${requestId}/wallet`, { method: "POST" }), "Payment completed."),
               })
@@ -295,11 +298,14 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
       {records.length > 0 && (
         <details className="extra-hours-disclosure">
           <summary>Payment attempts</summary>
-          <Table rows={records} label="Payment attempts for this request" columns={recordColumns(setDocumentId)} />
+          <Table rows={records} onOpenRow={row => setDocumentId(row._id)}
+            canOpenRow={row => Boolean(row.documentType)}
+            label="Payment attempts for this request" columns={recordColumns(setDocumentId)} />
         </details>
       )}
       {confirm && (
-        <ConfirmAction {...confirm} onClose={() => setConfirm(null)} />
+        <Confirm title={confirm.title} text={confirm.text} confirmLabel={confirm.confirmLabel}
+          color={confirm.color} onConfirm={confirm.action} onClose={() => setConfirm(null)} />
       )}
       {documentId && (
         <Modal title="Payment document" onClose={() => setDocumentId("")}>
@@ -307,24 +313,6 @@ export function SettlementPanel({ ctx, requestId, onChanged }) {
         </Modal>
       )}
     </Panel>
-  );
-}
-
-function ConfirmAction({ title, text, action, onClose }) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <Modal title={title} onClose={() => !busy && onClose()}>
-      <p>{text}</p>
-      <div className="form-actions">
-        <button type="button" autoFocus disabled={busy} onClick={onClose}>Go back</button>
-        <button type="button" className="primary" disabled={busy} onClick={async () => {
-          setBusy(true);
-          await action();
-          setBusy(false);
-          onClose();
-        }}>{busy ? "Working…" : "Confirm"}</button>
-      </div>
-    </Modal>
   );
 }
 

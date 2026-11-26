@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  Alert, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle, Drawer,
+  Alert, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Drawer,
   Table as MuiTable, TableBody, TableCell, TableContainer, TableHead,
   TableRow, TextField,
 } from "@mui/material";
@@ -34,8 +34,9 @@ export function useDetailSelection(initialValue = "") {
     current.current = next;
     updateSelected(next);
   }, []);
+  const selectionKey = selected?._id || selected;
   useLayoutEffect(() => {
-    if (selected) {
+    if (selectionKey) {
       window.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
@@ -46,14 +47,16 @@ export function useDetailSelection(initialValue = "") {
       if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [selected]);
+  }, [selectionKey]);
   return [selected, select];
 }
 
 export function BackButton({ children, buttonRef, ...props }) {
   return (
     <Button {...props} ref={buttonRef} type="button" variant="outlined" className="back-button"
-      startIcon={<span aria-hidden="true">←</span>}>
+      startIcon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+        aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7" /></svg>}>
       {children}
     </Button>
   );
@@ -287,20 +290,28 @@ export function Panel({ title, children, action, id, className }) {
   );
 }
 
-export function Modal({ title, children, onClose, className, busy = false }) {
+export function Modal({ title, description, children, onClose, className, busy = false, actions }) {
   const titleId = useId();
+  const descriptionId = useId();
   return (
-    <Dialog open className={className} aria-labelledby={titleId} onClose={() => !busy && onClose()}>
+    <Dialog open className={className} aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
+      disableEscapeKeyDown={busy} onClose={busy ? undefined : onClose}>
       <div className="modal-title">
         <DialogTitle id={titleId} component="h2" sx={{ p: 0 }}>{title}</DialogTitle>
-        <Button type="button" aria-label="Close dialog" disabled={busy} onClick={onClose}>Close</Button>
+        {!actions && <Button type="button" variant="text" aria-label="Close dialog"
+          disabled={busy} onClick={onClose}>Close</Button>}
       </div>
-      <DialogContent dividers>{children}</DialogContent>
+      <DialogContent className="modal-content">
+        {description && <p id={descriptionId} className="modal-description">{description}</p>}
+        {children}
+      </DialogContent>
+      {actions && <DialogActions className="modal-actions" disableSpacing>{actions}</DialogActions>}
     </Dialog>
   );
 }
 
-export function Confirm({ title, text, onConfirm, onClose }) {
+export function Confirm({ title, text, onConfirm, onClose, confirmLabel = "Confirm", color = "error" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   async function confirm() {
@@ -316,13 +327,12 @@ export function Confirm({ title, text, onConfirm, onClose }) {
     }
   }
   return (
-    <Modal className="confirmation-dialog" title={title} onClose={() => !busy && onClose()}>
-      <p>{text}</p>
+    <Modal className="confirmation-dialog" title={title} description={text} onClose={onClose} busy={busy}
+      actions={<>
+        <Button type="button" autoFocus disabled={busy} onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="contained" color={color} loading={busy} onClick={confirm}>{confirmLabel}</Button>
+      </>}>
       <ErrorBox error={error} />
-      <div className="form-actions">
-        <Button autoFocus disabled={busy} onClick={onClose}>Cancel</Button>
-        <Button variant="contained" color="error" disabled={busy} onClick={confirm}>{busy ? "Saving…" : "Confirm"}</Button>
-      </div>
     </Modal>
   );
 }

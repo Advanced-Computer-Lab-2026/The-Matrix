@@ -32,7 +32,7 @@ export function GraduationPlanBuilder({ ctx }) {
       </p>
       {ctx.demo && <Notice>Sign in to create a graduation plan.</Notice>}
       <ErrorBox error={drafts.error} retry={drafts.reload} />
-      {drafts.loading ? <Loading /> : <Table label="My graduation plan drafts"
+      {drafts.loading ? <Loading /> : <Table label="My graduation plan drafts" onOpenRow={setEditor}
         rows={drafts.data?.drafts || []}
         empty="You have no drafts. Choose New graduation plan to start one."
         columns={[
@@ -55,7 +55,7 @@ export function GraduationPlanBuilder({ ctx }) {
               color="error" aria-haspopup="dialog" onClick={() => setRemoving(d)} />
           </> },
         ]} />}
-      {removing && <Confirm title="Delete this draft?"
+      {removing && <Confirm title="Delete this draft?" confirmLabel="Delete draft"
         text={`The draft for ${removing.student?.studentId} will be permanently deleted. Submitted plans cannot be deleted.`}
         onConfirm={async () => {
           await ctx.api(`${root}/${removing._id}`, { method: "DELETE" });
@@ -249,10 +249,10 @@ function PlanEditor({ ctx, draft, onClose }) {
         </div>
       </>}
 
-      {confirm === "submit" && <Confirm title="Submit this graduation plan?"
+      {confirm === "submit" && <Confirm title="Submit this graduation plan?" confirmLabel="Submit plan" color="primary"
         text="The plan becomes read-only while the coordinator decides. You cannot update or delete it after submitting."
         onConfirm={submit} onClose={() => setConfirm("")} />}
-      {confirm === "delete" && <Confirm title="Delete this draft?"
+      {confirm === "delete" && <Confirm title="Delete this draft?" confirmLabel="Delete draft"
         text="The draft will be permanently deleted."
         onConfirm={async () => {
           await ctx.api(`${root}/${planId}`, { method: "DELETE" });

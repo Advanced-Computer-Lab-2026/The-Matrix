@@ -28,7 +28,12 @@ export function ExtraHoursRequestOverview({ request, role, standalone, children 
   const yesNo = value => value == null ? "Unavailable" : value ? "Yes" : "No";
   const Heading = standalone ? "h1" : "h2";
   const pendingReview = role === "coordinator" && request.requestStatus === "Pending";
-  const eligibility = <details className="extra-hours-disclosure" open={pendingReview}>
+  const statusHistory = request.statusHistory || [];
+  const decisionInHistory = statusHistory.some(event =>
+    (event.status === "Approved" || event.status === "Rejected") && event.changedBy?.fullName && event.changedAt
+  );
+  const showDecisionDetails = !decisionInHistory && (request.decidedBy?.fullName || request.decidedAt);
+  const eligibility = <details className="extra-hours-disclosure" open>
     <summary>Eligibility at submission</summary>
     <dl className="extra-hours-record-fields">
       <div><dt>On probation</dt><dd>{yesNo(checks.isOnProbation)}</dd></div>
@@ -47,7 +52,7 @@ export function ExtraHoursRequestOverview({ request, role, standalone, children 
           <div><dt>Coordinator decision</dt><dd><Badge>{request.requestStatus}</Badge></dd></div>
           <div><dt>Payment status</dt><dd><Badge>{payment.label}</Badge></dd></div>
         </dl>
-        {payment.message && <p>{payment.message}</p>}
+        {request.settlementStatus !== "Paid" && payment.message && <p>{payment.message}</p>}
         {role === "advising_student" && request.requestStatus === "Approved" && payment.needsAction && (
           <Button component="a" href="#settlement" variant="contained" className="extra-hours-payment-link">Go to payment options</Button>
         )}
@@ -65,7 +70,12 @@ export function ExtraHoursRequestOverview({ request, role, standalone, children 
         {pendingReview && eligibility}
         {children}
         <details className="extra-hours-disclosure"><summary>Status and decision history</summary>
-          <Table label="Status and decision history" rows={request.statusHistory || []} columns={[
+          {showDecisionDetails && <p>
+            <strong>Decision recorded</strong>
+            {request.decidedBy?.fullName && <> by {request.decidedBy.fullName}</>}
+            {request.decidedAt && <> · {date(request.decidedAt)}</>}
+          </p>}
+          <Table label="Status and decision history" rows={statusHistory} columns={[
             { label: "Status", key: "status" }, { label: "Changed by", render: h => h.changedBy?.fullName || "Unavailable" },
             { label: "Note", key: "note" }, { label: "Date", render: h => date(h.changedAt) },
           ]} empty="No recorded history for this request." />
@@ -75,11 +85,9 @@ export function ExtraHoursRequestOverview({ request, role, standalone, children 
         <h2>Request information</h2>
         <dl className="extra-hours-record-fields">
           <div><dt>Student</dt><dd>{request.student?.user?.fullName || "Unavailable"}<small>{request.student?.studentId}</small></dd></div>
-          <div><dt>Requesting advisor</dt><dd>{request.advisor?.fullName || "Unavailable"}<small>{request.advisor?.email}</small></dd></div>
+          <div><dt>Requesting advisor</dt><dd>{request.advisor?.fullName || "Unavailable"}</dd></div>
           <div><dt>Academic term</dt><dd>{request.term ? `${request.term.season} ${request.term.academicYear}` : "Unavailable"}</dd></div>
           <div><dt>Submitted</dt><dd>{date(request.submittedAt)}</dd></div>
-          <div><dt>Payment arrangement</dt><dd>{paymentPlanLabel(request.settlementOption)}</dd></div>
-          <div><dt>Decision by</dt><dd>{request.decidedBy?.fullName || (request.requestStatus === "Pending" ? "Awaiting coordinator" : "Unavailable")}{request.decidedAt && <small>{date(request.decidedAt)}</small>}</dd></div>
         </dl>
         {request.responseNote && <div className="extra-hours-response"><h3>Coordinator response</h3><p>{request.responseNote}</p></div>}
         {!pendingReview && eligibility}

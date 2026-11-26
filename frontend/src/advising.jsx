@@ -325,6 +325,9 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
             <div><span>Credit hours</span><Badge>{data.schedule?.status || "Draft"}</Badge></div>
             <strong>{budget.selectedHours ?? "?"}<small> / {budget.allowedHours ?? "?"} hours</small></strong>
             <progress aria-label="Selected credit hours" value={budget.selectedHours ?? 0} max={Math.max(1, budget.allowedHours ?? 0)} />
+            <dl className="draft-sidebar-extra-hours">
+              <div><dt>Extra credit hours</dt><dd>{budget.extraHours == null ? "Unavailable" : `${budget.extraHours} hours`}</dd></div>
+            </dl>
             <span>{budget.remainingHours ?? "?"} hours available{budget.approvedExtraHours > 0 ? " · includes " + budget.approvedExtraHours + " approved extra hours" : ""}</span>
             {budget.issue && <p>{budget.issue}</p>}
           </div>}

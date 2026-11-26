@@ -139,6 +139,8 @@ function DecisionForm({ ctx, plan, onDecided }) {
       </div>
       {pending && <Confirm
         title={pending === "Accepted" ? "Accept graduation plan?" : "Reject graduation plan?"}
+        confirmLabel={pending === "Accepted" ? "Accept plan" : "Reject plan"}
+        color={pending === "Accepted" ? "primary" : "error"}
         text={pending === "Accepted"
           ? `The plan for ${plan.student?.studentId} becomes final and visible to the student.`
           : `The plan for ${plan.student?.studentId} returns to ${plan.advisor?.fullName || "its advisor"} as a private draft to be corrected and resubmitted.`}

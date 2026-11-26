@@ -194,12 +194,17 @@ test("62: create and continue an open advising draft on an isolated database", {
             await Offering.updateOne({ _id: f.offerings[0]._id }, { $set: { isPublished: false } });
             let context = (await get()).body;
             assert.match(context.mandatoryCourses[0].eligibilityIssues.join(), /No published offering/);
-            assert.equal((await save([item(1)])).status, 409);
+            // Option A: a mandatory course with no offering this term warns but does not block other courses.
+            assert.equal(context.mandatoryCourses[0].availableThisTerm, false);
+            const unblocked = await save([item(1)]);
+            assert.equal(unblocked.status, 200);
+            assert.match(unblocked.body.warnings.join(), /cannot be taken this term \(No published offering/);
             assert.equal((await save()).status, 200); // Incomplete drafts remain valid.
             await Offering.updateOne({ _id: f.offerings[0]._id }, { $set: { isPublished: true, eligibleMajors: ["DMET"] } });
             context = (await get()).body;
             assert.match(context.mandatoryCourses[0].eligibilityIssues.join(), /major or semester/);
             assert.equal((await save([item(0)])).status, 409);
+            assert.equal((await save([item(1)])).status, 200); // Still not available to this student, so still not blocking.
         });
         await t.test("70: course selector data and direct saves agree on every academic exclusion", async () => {
             await fixture();

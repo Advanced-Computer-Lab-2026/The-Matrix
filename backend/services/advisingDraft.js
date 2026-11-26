@@ -149,6 +149,19 @@ async function loadDraftContext(student, term, session = null) {
         secondMakeupSelection: secondMakeupSelection(makeupRequests) };
 }
 
+// Requirement 63: a mandatory course only has to be selected first when the
+// student can actually take it this term. Returns the reasons a mandatory
+// course cannot be taken (an empty list means it is available).
+function mandatoryUnavailability(context, id) {
+    const { student, term, policy } = context;
+    const course = context.catalogue.find(course => idOf(course) === id);
+    if (!course) return ["Course catalogue information is missing"];
+    const offerings = context.offerings.filter(offering => idOf(offering.course) === id);
+    if (!offerings.length) return ["No published offering in the selected term"];
+    const perOffering = offerings.map(offering => courseIssues(course, offering, student, term, policy));
+    return perOffering.some(issues => !issues.length) ? [] : [...new Set(perOffering.flat())];
+}
+
 function prepareDraft(context, courses) {
     if (!Array.isArray(courses)) fail("courses must be an array", 400);
     const { student, term, policy, offerings } = context;
@@ -186,8 +199,12 @@ function prepareDraft(context, courses) {
         policy.mandatory.has(idOf(item.course)) && !selected.has(idOf(item.course)))) {
         fail("A mandatory course can only be removed through an approved removal request");
     }
-    if (missingMandatory.length && items.some(item => !policy.mandatory.has(idOf(item.course)))) {
-        fail("Select all mandatory courses before adding other courses");
+    // Mandatory courses that cannot be taken this term (no offering, or not open to
+    // this major/semester) are shown as warnings and do not block other courses.
+    const unavailable = new Map(missingMandatory.map(id => [id, mandatoryUnavailability(context, id)]));
+    const missingAvailable = missingMandatory.filter(id => !unavailable.get(id).length);
+    if (missingAvailable.length && items.some(item => !policy.mandatory.has(idOf(item.course)))) {
+        fail("Select all mandatory courses offered this term before adding other courses");
     }
     for (const item of items) {
         for (const selectedId of item.selectedSlots) {
@@ -198,9 +215,13 @@ function prepareDraft(context, courses) {
             }
         }
     }
-    const validationIssues = missingMandatory.map(id => {
+    const validationIssues = missingAvailable.map(id => {
         const course = context.catalogue.find(course => idOf(course) === id);
         return `Missing mandatory course: ${course?.code || id}`;
+    });
+    const warnings = missingMandatory.filter(id => unavailable.get(id).length).map(id => {
+        const course = context.catalogue.find(course => idOf(course) === id);
+        return `Mandatory course ${course?.code || id} cannot be taken this term (${unavailable.get(id).join("; ")})`;
     });
     validationIssues.push(...projectIssues.map(issue => issue.message));
     if (!items.length && !bachelorProject) validationIssues.push("Select at least one course before sending the schedule for review");
@@ -209,14 +230,14 @@ function prepareDraft(context, courses) {
             validateScheduleItems([item], { requireComplete: true, requirePublished: true, errorStatus: 409 });
         } catch (error) { validationIssues.push(`${item.course.code}: ${error.message}`); }
     }
-    return { items, validationIssues, selectedCreditHours: validation.selectedCreditHours,
+    return { items, validationIssues, warnings, selectedCreditHours: validation.selectedCreditHours,
         allowedCreditHours, extraCreditHours: bachelorProject ? validation.selectedCreditHours : Math.max(0, validation.selectedCreditHours - policy.allowed) };
 }
 
 function draftResponse(context) {
     const { policy, student, term, schedule, preferences } = context;
-    let validationIssues = [];
-    try { validationIssues = prepareDraft(context, schedule?.courses || []).validationIssues; }
+    let validationIssues = [], warnings = [];
+    try { ({ validationIssues, warnings } = prepareDraft(context, schedule?.courses || [])); }
     catch (error) { validationIssues = [error.message]; }
     const offerings = context.offerings.map(offering => ({
         ...plain(offering), mandatory: policy.mandatory.has(idOf(offering.course)),
@@ -257,7 +278,7 @@ function draftResponse(context) {
         policyVersion: Number(student.advisingRevision || 0),
         allowance: { standard: policy.standard, allowed: policy.allowed, probation: policy.probation,
             maximumApprovedTotal: policy.maximumApprovedTotal },
-        preferences, validationIssues, eligibilitySummary, creditHours, savedCourseDetails,
+        preferences, validationIssues, warnings, eligibilitySummary, creditHours, savedCourseDetails,
         secondMakeupSelection: context.secondMakeupSelection || secondMakeupSelection(),
         mandatoryCourses: [...policy.mandatory].map(id => {
             const course = context.catalogue.find(course => idOf(course) === id);
@@ -265,12 +286,13 @@ function draftResponse(context) {
             const eligibilityIssues = !course ? ["Course catalogue information is missing"] : !offerings.length
                 ? ["No published offering in the selected term"]
                 : [...new Set(offerings.flatMap(offering => courseIssues(course, offering, student, term, policy)))];
+            const availableThisTerm = !mandatoryUnavailability(context, id).length;
             const restrictedPairs = restrictedPairCourses(context, id);
             return { _id: id, code: course?.code || id, name: course?.name || "Unavailable course",
                 restrictedPairs, secondMakeupEligibility: secondMakeupEligibility(student, id, context.records || []),
                 removalCases: removalCases(student, id, context.records || [], restrictedPairs)
                     .filter(reason => reason !== "second_makeup" || (context.secondMakeupSelection?.remaining ?? 2) > 0),
-                creditHours: course?.creditHours, academicStatuses: policy.candidates.get(id)?.academicStatuses || [], eligibilityIssues };
+                creditHours: course?.creditHours, academicStatuses: policy.candidates.get(id)?.academicStatuses || [], eligibilityIssues, availableThisTerm };
         }),
         offerings
     };

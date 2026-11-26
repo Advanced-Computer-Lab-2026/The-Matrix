@@ -129,7 +129,7 @@ export function eligibleDraftOfferings(offerings, courses) {
 
 export function draftAdditionIssue(offering, selected, missingMandatory, project) {
   if (!offering) return "";
-  if (missingMandatory && !offering.mandatory) return "Select all mandatory courses before adding this course.";
+  if (missingMandatory && !offering.mandatory) return "Select all mandatory courses offered this term before adding this course.";
   if (project && (selected.length >= 4 || selected.filter(o => o.companionCategory === offering.companionCategory).length >= 2)) {
     return "The bachelor-project companion limit for this course category has been reached.";
   }
@@ -140,7 +140,7 @@ export function EligibleCoursesInfo({ offerings, summary, missingMandatory }) {
   const otherCount = offerings.filter(o => !o.mandatory).length;
   return <>
     <p>Other eligible courses available to select: {otherCount}. Mandatory courses available to select: {offerings.length - otherCount}.</p>
-    {missingMandatory && otherCount > 0 && <Notice>You can view other eligible courses in the selector. Select all mandatory courses before adding them.</Notice>}
+    {missingMandatory && otherCount > 0 && <Notice>You can view other eligible courses in the selector. Select all mandatory courses offered this term before adding them.</Notice>}
     {!offerings.length && <Notice>{!summary?.publishedOfferings
       ? "No published course offerings are available in the selected term."
       : summary.eligibleOfferings > 0 ? "All eligible offerings are already selected in this draft."
@@ -177,7 +177,7 @@ export function draftCourseAdditionIssue(offering, courses, data, project) {
   if (courses.some(item => idOf(item.offering) === idOf(offering))) return "";
   if (offering.eligibilityIssues?.length) return offering.eligibilityIssues.join("; ");
   const selected = selectedDraftOfferings(courses, data);
-  const missingMandatory = (data.mandatoryCourses || []).some(course => !selected.some(o => idOf(o.course) === idOf(course)));
+  const missingMandatory = (data.mandatoryCourses || []).some(course => course.availableThisTerm !== false && !selected.some(o => idOf(o.course) === idOf(course)));
   const issue = draftAdditionIssue(offering, selected, missingMandatory, project);
   const budget = draftCreditBudget([...selected, offering], data.allowance, Boolean(project));
   if (!budget.canSave) return budget.issue || "Not enough available credit hours.";
@@ -258,8 +258,10 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
   const data = draft.data?.studentId === student.studentId && idOf(draft.data?.term) === term ? draft.data : null;
   const offerings = data?.offerings || [];
   const selected = selectedDraftOfferings(courses, data);
-  const mandatoryIds = new Set((data?.mandatoryCourses || []).map(c => c._id));
+  // Requirement 63: only mandatory courses that can be taken this term must be selected first.
+  const mandatoryIds = new Set((data?.mandatoryCourses || []).filter(c => c.availableThisTerm !== false).map(c => c._id));
   const missingMandatory = [...mandatoryIds].some(id => !selected.some(o => idOf(o.course) === id));
+  const unavailableMandatory = (data?.mandatoryCourses || []).filter(c => c.availableThisTerm === false && !selected.some(o => idOf(o.course) === c._id));
   const project = data?.schedule?.bachelorProject;
   const coreCount = selected.filter(o => o.companionCategory === "core").length;
   const humanitiesCount = selected.filter(o => o.companionCategory === "humanities").length;
@@ -347,6 +349,7 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
         <section className="draft-editor-main" aria-label="Schedule editor">
           <ErrorBox error={terms.error || draft.error || error} retry={draft.reload} />
           {!editable && <Notice>This schedule must be reopened before editing.</Notice>}
+          {unavailableMandatory.length > 0 && <Notice>Mandatory courses that cannot be taken this term (they do not block other courses): {unavailableMandatory.map(c => `${c.code} (${(c.eligibilityIssues || []).join("; ") || "not available"})`).join(", ")}.</Notice>}
           {!term && !terms.loading && !ctx.demo && !terms.data?.terms?.length && <Notice>No academic terms are configured. An Administrator must create a term.</Notice>}
           <DraftTimetable courses={courses} offerings={offerings} selected={selected} mandatoryIds={mandatoryIds}
             editable={Boolean(data) && editable} busy={busy || draft.loading} project={project} onChange={setCourses} />

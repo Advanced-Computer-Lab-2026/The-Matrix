@@ -62,6 +62,10 @@ test("Draft timetable group selection and safeguards", async t => {
       assert.equal(draftCourseAdditionIssue(fits, courses, data, false), "");
       assert.match(draftCourseAdditionIssue(exceeds, courses, data, false), /Not enough available credit hours/);
       assert.equal(draftCourseAdditionIssue(exceeds, [], data, false), "");
+      // Requirement 63: an unselected mandatory course blocks other courses only when it can be taken this term.
+      const withMandatory = available => ({ ...data, mandatoryCourses: [{ _id: "c-MISSING", code: "MISSING", availableThisTerm: available }] });
+      assert.match(draftCourseAdditionIssue(fits, courses, withMandatory(true), false), /mandatory courses offered this term/);
+      assert.equal(draftCourseAdditionIssue(fits, courses, withMandatory(false), false), "");
       const renderList = items => renderToStaticMarkup(React.createElement(DraftCourseList, { offerings: data.offerings, courses: items,
         selected: items.map(item => data.offerings.find(o => o._id === item.offering)), data, editable: true, onAdd() {}, onRemove() {} }));
       let html = renderList(courses);

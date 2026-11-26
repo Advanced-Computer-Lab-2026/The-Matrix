@@ -6,8 +6,9 @@ const seasonOrder = { Winter: 0, Spring: 1, Summer: 2 };
 const termOrder = term => Number(String(term?.academicYear || "0").slice(0, 4)) * 10 + (seasonOrder[term?.season] ?? 0);
 
 // Plain-data validation: report every issue instead of throwing on the first one.
-function collectAdvisingIssues({ schedule, student, term, records = [], removals = [], extraRequests = [], courses = [] }) {
+function collectAdvisingIssues({ schedule, student, term, records = [], removals = [], extraRequests = [], courses = [], offerings = null }) {
     const issues = [];
+    const warnings = [];
     const add = (code, message, course = null) => issues.push({ code, message, courseCode: course?.code || null });
     const catalogue = new Map(courses.map(course => [id(course), course]));
     const items = schedule.courses || [];
@@ -26,6 +27,15 @@ function collectAdvisingIssues({ schedule, student, term, records = [], removals
     for (const [key, { record }] of latest) {
         if (["failed", "unattended"].includes(record.status) && !completed.has(key) && !waived.has(key) && !selected.has(key)) {
             const course = catalogue.get(key);
+            // Requirement 63: when the published offerings are known, a mandatory course the
+            // student cannot take this term is a warning instead of a blocking issue.
+            if (Array.isArray(offerings) && !offerings.some(offering => id(offering.course) === key && offering.isPublished &&
+                id(offering.term) === id(term) && (offering.eligibleMajors || []).includes(student.major) &&
+                (offering.eligibleSemesters || []).map(Number).includes(Number(student.currentSemester)) &&
+                (course?.prerequisites || []).every(prerequisite => completed.has(id(prerequisite))))) {
+                warnings.push({ code: "MANDATORY_NOT_OFFERED", message: `Mandatory course ${course?.code || key} cannot be taken this term.`, courseCode: course?.code || null });
+                continue;
+            }
             add("MISSING_MANDATORY_COURSE", `Add mandatory course ${course?.code || key}, or obtain approval for its removal.`, course);
         }
     }
@@ -107,7 +117,7 @@ function collectAdvisingIssues({ schedule, student, term, records = [], removals
         probation ? allowedHours : Math.min(34, allowedHours + Math.min(approvedHours, graduating ? 34 : 3));
     issues.push(...bachelorProjectIssues({ schedule, student, term, catalogue: courses, records, approvals: extraRequests }));
     if (selectedHours > limit) add("CREDIT_HOURS", `${selectedHours} selected credit hours exceed the allowed total of ${limit}. Approved extra hours must have a completed payment or installment choice.`);
-    return { valid: issues.length === 0, issues, selectedCreditHours: selectedHours, allowedCreditHours: schedule.bachelorProject ? limit : allowedHours,
+    return { valid: issues.length === 0, issues, warnings, selectedCreditHours: selectedHours, allowedCreditHours: schedule.bachelorProject ? limit : allowedHours,
         approvedExtraCreditHours: schedule.bachelorProject ? limit : Math.max(0, limit - allowedHours), maximumCreditHours: limit };
 }
 
@@ -120,8 +130,10 @@ async function validateAdvisingSchedule(schedule, student, term, session = null)
     const records = await AcademicRecord.find({ student: student._id }).populate("term").session(session).lean();
     const removals = await MandatoryRemovalRequest.find({ student: student._id }).session(session).lean();
     const extraRequests = await ExtraHoursRequest.find({ student: student._id, term: term._id }).session(session).lean();
+    const CourseOffering = require("../models/CourseOffering");
     const courses = await Course.find().session(session).lean();
-    return collectAdvisingIssues({ schedule, student, term, records, removals, extraRequests, courses });
+    const offerings = await CourseOffering.find({ term: term._id, isPublished: true }).select("course term isPublished eligibleMajors eligibleSemesters").session(session).lean();
+    return collectAdvisingIssues({ schedule, student, term, records, removals, extraRequests, courses, offerings });
 }
 async function validateProcessing(schedule, student, term, session = null) {
     const validation = await validateAdvisingSchedule(schedule, student, term, session);

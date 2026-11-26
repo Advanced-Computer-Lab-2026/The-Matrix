@@ -84,7 +84,7 @@ async function addBachelorProject(req, res) {
                 { returnDocument: "after", upsert: !schedule, runValidators: true, session });
             if (!updated) fail(409, "The schedule changed. Reload before adding the project");
             await Student.updateOne({ _id: student._id }, { $set: { workflowStatus: "Draft", blockingStep: "Advisor action required", workflowLastUpdated: new Date() } }, { session });
-            response = { message: "Bachelor project added to the draft", schedule: updated, validationIssues: prepared.validationIssues };
+            response = { message: "Bachelor project added to the draft", schedule: updated, validationIssues: prepared.validationIssues, warnings: prepared.warnings };
         }, { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });
         return res.status(201).json(response);
     } catch (error) {

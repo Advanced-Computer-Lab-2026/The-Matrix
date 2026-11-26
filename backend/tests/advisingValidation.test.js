@@ -55,3 +55,12 @@ test('extra hours for another course or duplicate approvals do not increase limi
 test('three extra hour cap, graduation exception and 34-hour absolute maximum',()=>{const d=extraFixture();d.schedule.courses[0].course.creditHours=32;d.extraRequests[0].courses[0].hours=10;assert.ok(codes(d).includes('CREDIT_HOURS'));d.extraRequests[0].eligibilityChecks.graduatingWithinOneYear=true;assert.ok(!codes(d).includes('CREDIT_HOURS'));d.schedule.courses[0].course.creditHours=35;assert.ok(codes(d).includes('CREDIT_HOURS'));});
 test('probation cannot activate extra hours even with an approved paid request',()=>{const d=extraFixture();d.student.academicStanding='Probation';d.student.gpa=3.7;assert.equal(collectAdvisingIssues(d).approvedExtraCreditHours,0);assert.ok(codes(d).includes('CREDIT_HOURS'));});
 test('empty draft returns actionable issue',()=>{const d=fixture();d.schedule.courses=[];assert.ok(codes(d).includes('EMPTY_SCHEDULE'));});
+test('63: review warns instead of blocking when a missing mandatory course cannot be taken this term',()=>{
+    const d=fixture();d.records=[{course:'c2',term:d.term,status:'failed'}];
+    assert.ok(codes(d).includes('MISSING_MANDATORY_COURSE'));
+    d.offerings=[];let result=collectAdvisingIssues(d);
+    assert.ok(!result.issues.some(i=>i.code==='MISSING_MANDATORY_COURSE'));assert.deepEqual(result.warnings.map(w=>w.code),['MANDATORY_NOT_OFFERED']);
+    d.offerings=[{course:'c2',term:'term1',isPublished:true,eligibleMajors:['DMET'],eligibleSemesters:[3]}];
+    assert.ok(!codes(d).includes('MISSING_MANDATORY_COURSE'));
+    d.offerings[0].eligibleMajors=['CSEN'];assert.ok(codes(d).includes('MISSING_MANDATORY_COURSE'));
+});

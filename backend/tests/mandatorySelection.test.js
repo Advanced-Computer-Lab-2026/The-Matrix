@@ -42,3 +42,25 @@ test("63: wrong-course, unsettled, rejected and probation approvals do not suppl
     }
     assert.throws(() => validateCreditHours(items, academicPolicy({ ...student, gpa: 3.7 }, [], [], [approval])), /exceed/);
 });
+test("63: a mandatory course the student cannot take this term warns instead of blocking other courses", () => {
+    const { prepareDraft, draftResponse } = require("../services/advisingDraft");
+    const term = { _id: "term", academicYear: "2026/2027", season: "Winter" };
+    const student = { _id: "s", studentId: "61-1", major: "CSEN", currentSemester: 5, gpa: 2.35 };
+    const course = (id, code) => ({ _id: id, code, name: code, creditHours: 4, prerequisites: [], recommendedSemester: 5, majors: ["CSEN"], offeringSeasons: ["Winter"] });
+    const available = course("ma", "MAND501"), missing = course("mu", "MAND502"), closed = course("mc", "MAND503"), optional = course("o", "OPT501");
+    const offering = (id, c, extra = {}) => ({ _id: id, course: c, term: "term", isPublished: true, eligibleMajors: ["CSEN"], eligibleSemesters: [5], slots: [], ...extra });
+    const offerings = [offering("oa", available), offering("oc", closed, { eligibleMajors: ["DMET"] }), offering("oo", optional)];
+    const records = [available, missing, closed].map(c => ({ course: c._id, status: "failed", term }));
+    const context = { student, term, policy: academicPolicy(student, records, [], [], term), catalogue: [available, missing, closed, optional],
+        records, approvals: [], offerings, schedule: null, occupancy: new Map(), preferences: { preferences: [] } };
+    // The offered mandatory course must still come first.
+    assert.throws(() => prepareDraft(context, [{ offering: "oo", selectedSlots: [] }]), /mandatory courses offered this term/);
+    // Once it is selected, the two courses that cannot be taken no longer block optional courses.
+    const prepared = prepareDraft(context, [{ offering: "oa", selectedSlots: [] }, { offering: "oo", selectedSlots: [] }]);
+    assert.ok(!prepared.validationIssues.some(issue => /Missing mandatory/.test(issue)));
+    assert.equal(prepared.warnings.length, 2);
+    assert.match(prepared.warnings.join("\n"), /MAND502 cannot be taken this term \(No published offering/);
+    assert.match(prepared.warnings.join("\n"), /MAND503 cannot be taken this term \(Offering is unavailable for this major/);
+    const response = draftResponse(context);
+    assert.deepEqual(response.mandatoryCourses.map(c => [c.code, c.availableThisTerm]), [["MAND501", true], ["MAND502", false], ["MAND503", false]]);
+});

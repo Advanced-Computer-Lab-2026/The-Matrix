@@ -81,7 +81,7 @@ async function saveAdvisingDraft(req, res) {
                 workflowStatus: "Draft", blockingStep: "Advisor action required", workflowLastUpdated: new Date()
             } }, { session });
             response = { message: schedule ? "Advising draft saved" : "Open advising draft created", created: !schedule,
-                schedule: updated, validationIssues: prepared.validationIssues };
+                schedule: updated, validationIssues: prepared.validationIssues, warnings: prepared.warnings };
         }, { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });
         return res.status(200).json(response);
     } catch (error) {

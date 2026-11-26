@@ -2985,7 +2985,7 @@ footer span {
 .draft-editor .draft-timetable-workspace { flex: 1; height: auto; min-height: 0; }
 .draft-editor .draft-week-scroll { flex: none; height: auto; overflow: visible; }
 .draft-editor .schedule-grid { height: auto; grid-template-rows: 44px; grid-auto-rows: minmax(100px, max-content); }
-.draft-editor-sidebar { max-height: max(680px, calc(100dvh - 110px)); }
+.draft-editor-sidebar { align-self: stretch; max-height: none; contain: size; }
 .draft-editor .draft-meeting { gap: 4px; padding: 6px; }
 .draft-editor .draft-meeting-heading, .draft-editor .draft-meeting-choices { flex-shrink: 0; }
 .draft-editor .draft-meeting-heading strong { font-size: var(--text-small); }
@@ -3472,3 +3472,4 @@ footer span {
 }
 
 .course-slot-guidance { margin: 0 0 16px; color: var(--muted); font-size: .85rem; line-height: 1.5; }
+.portal-app .draft-registered-courses .table-wrap .MuiTableBody-root tr:hover { background: transparent; }

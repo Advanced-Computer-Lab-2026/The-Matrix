@@ -54,7 +54,7 @@ test("62: create and continue an open advising draft on an isolated database", {
                 const course = await Course.create({ code, name: `Draft course ${i + 1}`, creditHours: 4, courseType: "core", majors: ["CSEN"],
                     recommendedSemester: 3, offeringSeasons: ["Winter", "Spring"] }); courses.push(course);
                 offerings.push(await Offering.create({ course: course._id, term: term._id, isPublished: true, eligibleMajors: ["CSEN"], eligibleSemesters: [3],
-                    slots: [{ type: "lecture", groupNumber: "1", day: i ? "Monday" : "Sunday", startTime: "10:00", endTime: "11:30", room: `TEST${i}`, maximumCapacity: 5 }] }));
+                    slots: [{ type: "lecture", groupNumber: "1", day: i ? "Monday" : "Sunday", startTime: "10:00", endTime: "11:30", room: `H${100 + i}`, maximumCapacity: 5 }] }));
             }
             f = { users, student, term, otherTerm, courses, offerings };
         }

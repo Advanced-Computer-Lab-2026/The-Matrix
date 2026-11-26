@@ -78,7 +78,7 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
                 catalogue.push(course);
                 const offering = await Offering.create({ course: course._id, term: term._id, isPublished: true,
                     eligibleMajors: ["CSEN", "DMET"], eligibleSemesters: [8], slots: [{ type: "lecture", groupNumber: "1", day: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"][i % 5],
-                        startTime: i < 5 ? "10:00" : "11:45", endTime: i < 5 ? "11:30" : "13:15", room: `TEST${i}`, maximumCapacity: 10 }] });
+                        startTime: i < 5 ? "10:00" : "11:45", endTime: i < 5 ? "11:30" : "13:15", room: `H${100 + i}`, maximumCapacity: 10 }] });
                 offerings.push(offering);
             }
             f = { users, student, term, past, catalogue, records, offerings };
@@ -232,7 +232,7 @@ test("requirement 60 bachelor-project HTTP workflows on an isolated replica set"
             await fixture(); await add();
             await Record.updateOne({ _id: f.records[4]._id }, { $set: { status: "failed" } });
             const mandatory = await Offering.create({ course: f.catalogue[4]._id, term: f.term._id, isPublished: true,
-                eligibleMajors: ["CSEN"], eligibleSemesters: [8], slots: [{ type: "lecture", groupNumber: "1", day: "Friday", startTime: "10:00", endTime: "11:30", room: "M", maximumCapacity: 5 }] });
+                eligibleMajors: ["CSEN"], eligibleSemesters: [8], slots: [{ type: "lecture", groupNumber: "1", day: "Friday", startTime: "10:00", endTime: "11:30", room: "H99", maximumCapacity: 5 }] });
             assert.equal((await save([item(f.offerings[0])])).status, 409);
             assert.equal((await save([item(mandatory), item(f.offerings[0])])).status, 200);
             assert.equal((await save([item(f.offerings[0])])).status, 409);

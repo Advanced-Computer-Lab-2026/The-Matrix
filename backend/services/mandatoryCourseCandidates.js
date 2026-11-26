@@ -4,7 +4,14 @@ const knownTerm = term => typeof term?.academicYear === "string" && ["Winter", "
 
 // Requirement 61 is also the source of mandatory courses for the draft editor.
 // A completed retake/makeup clears the requirement; only approved removals waive it.
-function mandatoryCourseState(records, removals, term = null) {
+function hasOppositeSemester(course, student) {
+    const semester = course?.recommendedSemestersByMajor?.[student?.major] ?? course?.recommendedSemester;
+    return Number.isInteger(semester) && semester > 0 && Number.isInteger(student?.currentSemester) &&
+        semester % 2 !== student.currentSemester % 2;
+}
+
+function mandatoryCourseState(records, removals, term = null, student, catalogue = []) {
+    const byId = new Map(catalogue.map(course => [idOf(course), course]));
     const scoped = !knownTerm(term) ? records : records.filter(record => knownTerm(record.term)
         ? termKey(record.term) <= termKey(term) : record.status !== "completed");
     const uncertainCompletions = new Set(!knownTerm(term) ? [] : records.filter(record => record.course &&
@@ -17,6 +24,7 @@ function mandatoryCourseState(records, removals, term = null) {
     for (const record of scoped) {
         if (!record.course || !["failed", "unattended"].includes(record.status)) continue;
         const courseId = idOf(record.course);
+        if (hasOppositeSemester(byId.get(courseId) || record.course, student)) continue;
         if (completed.has(courseId) || removed.has(courseId)) continue;
         if (!candidates.has(courseId)) candidates.set(courseId, {
             courseId, courseCode: record.course.code, courseName: record.course.name,
@@ -28,4 +36,4 @@ function mandatoryCourseState(records, removals, term = null) {
     return { completed, uncertainCompletions, mandatory: new Set(candidates.keys()), candidates };
 }
 
-module.exports = { mandatoryCourseState };
+module.exports = { mandatoryCourseState, hasOppositeSemester };

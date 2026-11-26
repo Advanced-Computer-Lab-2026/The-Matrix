@@ -157,7 +157,7 @@ export function DraftPreferences({ preferences }) {
   const items = preferences?.preferences || [];
   const submitted = items.length > 0 || Boolean(preferences?.note?.trim()) || Boolean(preferences?.submittedAt);
   return <Panel title="Submitted scheduling preferences">
-    {!submitted ? <Notice>No scheduling preferences submitted. You can create and edit this draft without them.</Notice> : <>
+    {!submitted ? <Notice>No scheduling preferences submitted.</Notice> : <>
       <p>Preferences guide scheduling when feasible; academic rules and available teaching groups take priority.</p>
       <p>Last updated: {date(preferences.lastUpdatedAt || preferences.submittedAt)}</p>
       {preferences.note && <p>Student note: {preferences.note}</p>}
@@ -350,7 +350,9 @@ export function AdvisingDraft({ student, ctx, initialTerm = "" }) {
           {!data && !draft.loading && <p className="draft-course-list-empty">{ctx.demo ? "Sign in to edit advising schedules." : "Select an academic term to load available courses."}</p>}
         </aside>
         <section className="draft-editor-main" aria-label="Schedule editor">
-          <ErrorBox error={terms.error || draft.error || error} retry={draft.reload} />
+          <ErrorBox error={terms.error} retry={terms.reload} />
+          <ErrorBox error={draft.error} retry={draft.reload} />
+          <ErrorBox error={error} />
           {!editable && <Notice>This schedule must be reopened before editing.</Notice>}
           {!term && !terms.loading && !ctx.demo && !terms.data?.terms?.length && <Notice>No academic terms are configured. An Administrator must create a term.</Notice>}
           <DraftTimetable courses={courses} offerings={offerings} selected={selected} mandatoryIds={mandatoryIds}

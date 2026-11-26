@@ -592,7 +592,7 @@ const getMandatoryCourseCandidates = async (req, res) => {
         const term = await resolveTerm(req.query.term);
         const records = await AcademicRecord.find({ student: student._id,
             status: { $in: ["failed", "unattended", "completed"] }
-        }).populate("course", "code name creditHours").populate("term", "academicYear season");
+        }).populate("course", "code name creditHours recommendedSemester recommendedSemestersByMajor").populate("term", "academicYear season");
 
         const approvedRemovals =
             await MandatoryRemovalRequest.find({
@@ -601,7 +601,7 @@ const getMandatoryCourseCandidates = async (req, res) => {
                 $or: [{ term: term._id }, { term: null }]
             }).select("course status");
 
-        const { candidates } = mandatoryCourseState(records, approvedRemovals, term);
+        const { candidates } = mandatoryCourseState(records, approvedRemovals, term, student);
 
         return res.status(200).json({
             message:

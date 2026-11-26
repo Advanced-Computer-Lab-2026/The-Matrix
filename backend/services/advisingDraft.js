@@ -7,7 +7,7 @@ const CourseOffering = require("../models/CourseOffering");
 const Schedule = require("../models/Schedule");
 const { validateScheduleItems } = require("./scheduleValidation");
 const { companionCategory, companionSettlements, bachelorProjectIssues } = require("./bachelorProjectPolicy");
-const { mandatoryCourseState } = require("./mandatoryCourseCandidates");
+const { mandatoryCourseState, hasOppositeSemester } = require("./mandatoryCourseCandidates");
 const { restrictedPairCourses } = require("./restrictedCoursePairs");
 const { removalCases, secondMakeupSelection, secondMakeupEligibility } = require("./mandatoryRemovalPolicy");
 
@@ -25,9 +25,9 @@ function creditAllowance(student) {
     return { standard, probation, allowed: probation ? Math.ceil(standard * 0.75) : standard };
 }
 
-function academicPolicy(student, records, removals, approvals, term = null) {
+function academicPolicy(student, records, removals, approvals, term = null, catalogue = []) {
     const allowance = creditAllowance(student);
-    const { completed, uncertainCompletions, mandatory, candidates } = mandatoryCourseState(records, removals, term);
+    const { completed, uncertainCompletions, mandatory, candidates } = mandatoryCourseState(records, removals, term, student, catalogue);
     const extraByCourse = new Map();
     let maximumApprovedTotal = allowance.allowed;
     if (!allowance.probation) {
@@ -93,6 +93,7 @@ function courseIssues(course, offering, student, term, policy) {
     if (!(course.majors || []).includes(student.major)) issues.push("Course is unavailable for this major");
     if (!(course.offeringSeasons || []).includes(term.season)) issues.push("Course is unavailable in this season");
     const semester = course.recommendedSemestersByMajor?.[student.major] ?? course.recommendedSemester;
+    if (hasOppositeSemester(course, student)) issues.push("Course curriculum semester does not match the student's odd/even semester");
     if (!policy.mandatory.has(idOf(course))) {
         if (!Number.isInteger(Number(semester)) || Number(semester) < 1) issues.push("Curriculum semester information is missing or invalid for this major");
         else if (Number(semester) > Number(student.currentSemester)) issues.push("Course is ahead of the student's semester progression");
@@ -126,7 +127,7 @@ async function loadDraftContext(student, term, session = null) {
     if (session) { for (const query of queries) results.push(await query); }
     else results.push(...await Promise.all(queries));
     const [records, removals, approvals, preference, catalogue, offerings, schedule, makeupRequests] = results;
-    const policy = academicPolicy(student, records, removals, approvals, term);
+    const policy = academicPolicy(student, records, removals, approvals, term, catalogue);
     policy.bachelorProject = Boolean(schedule?.bachelorProject);
     const occupancy = new Map();
     if (offerings.length) {

@@ -2,7 +2,6 @@ const CourseOffering = require("../models/CourseOffering");
 
 const normalize = value => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 const id = value => String(value?._id ?? value ?? "");
-const intersects = (a = [], b = []) => a.some(value => b.some(other => String(value) === String(other)));
 
 function overlaps(a, b) {
     return normalize(a.day) === normalize(b.day) &&
@@ -44,8 +43,6 @@ async function assertOfferingHasNoConflicts(proposed, { changedSlotId } = {}) {
         // Keep comparisons scoped to the selected term and exclude the edited offering.
         if (id(otherOffering.term) !== id(proposed.term) ||
             (proposed._id && id(otherOffering) === id(proposed))) continue;
-        const sameCohort = intersects(proposed.eligibleMajors, otherOffering.eligibleMajors) &&
-            intersects(proposed.eligibleSemesters, otherOffering.eligibleSemesters);
         const sameCourse = id(proposed.course) && id(proposed.course) === id(otherOffering.course);
         for (const slot of slots) {
             if (changedSlotId != null && id(slot) !== id(changedSlotId)) continue;
@@ -55,8 +52,6 @@ async function assertOfferingHasNoConflicts(proposed, { changedSlotId } = {}) {
                 if (sameCourse) {
                     if (normalize(slot.groupNumber) === normalize(other.groupNumber))
                         conflict("same course group", slot, other, otherOffering);
-                } else if (sameCohort) {
-                    conflict("same major and semester", slot, other, otherOffering);
                 }
             }
         }

@@ -36,7 +36,7 @@ function templatePopulation(query) {
         path: "courses.courseOffering",
         populate: {
             path: "course",
-            select: "code name creditHours"
+            select: "code name creditHours recommendedSemester recommendedSemestersByMajor"
         }
     });
 }

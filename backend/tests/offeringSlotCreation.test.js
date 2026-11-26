@@ -39,14 +39,14 @@ test('bad types, days, rooms, times and capacities do not mutate the offering',a
     assert.equal(res.code,400);assert.equal(f.saves,0);assert.equal(f.offering.slots.length,1);
   }
 });
-test('same-room, same-group and cross-course conflicts block additions before saving',async()=>{
+test('same-room and same-group conflicts block additions before saving',async()=>{
   for(const change of [{day:'Sunday',room:'C1'},{day:'Sunday',groupNumber:'1'}]) {
     const f=fixture(),res=response();await f.controller.addSlot({params:{id:'offering'},body:valid(change)},res);
     assert.equal(res.code,409);assert.equal(f.saves,0);assert.equal(f.offering.slots.length,1);
   }
   const f=fixture({existingOfferings:[{_id:'other',course:{_id:'course-b',code:'CSEN102'},term:'term',eligibleMajors:['CSEN'],eligibleSemesters:[3],slots:[valid({room:'C3'})]}]}),res=response();
   await f.controller.addSlot({params:{id:'offering'},body:valid()},res);
-  assert.equal(res.code,409);assert.equal(f.saves,0);
+  assert.equal(res.code,201);assert.equal(f.saves,1);
 });
 test('new types and extra meetings in selected groups cannot invalidate existing schedules',async()=>{
   for(const change of [{type:'lab'},{groupNumber:'1'}]) {

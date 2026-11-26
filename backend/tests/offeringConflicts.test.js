@@ -55,9 +55,9 @@ test('different groups may overlap in different rooms, but not in the same norma
   await f.service.assertOfferingHasNoConflicts(offering({slots:[slot(),slot({_id:'second',groupNumber:'2',room:'C2'})]}));
   await assert.rejects(f.service.assertOfferingHasNoConflicts(offering({slots:[slot(),slot({_id:'second',groupNumber:'2',room:' c1 '})]})),/shared room/);
 });
-test('different courses sharing any major AND semester are blocked, including drafts',async()=>{
+test('different courses may overlap across majors and semesters when rooms differ',async()=>{
   const f=fixture([other({isPublished:false,eligibleMajors:['DMET','CSEN'],eligibleSemesters:[1,3]})]);
-  await assert.rejects(f.service.assertOfferingHasNoConflicts(offering()),/same major and semester.*CSEN102/);
+  await assert.doesNotReject(f.service.assertOfferingHasNoConflicts(offering()));
   assert.equal(f.query.term,'term');assert.equal(f.query._id.$ne,'offering');
   assert.equal('isPublished' in f.query,false);
 });
@@ -71,19 +71,19 @@ test('different terms, different days and adjoining sessions are allowed',async(
   for(const extra of [{term:'other-term'},{slots:[slot({day:'Monday'})]},{slots:[slot({startTime:'11:45',endTime:'13:15'})]}])
     await fixture([other(extra)]).service.assertOfferingHasNoConflicts(offering());
 });
-test('creation blocks cross-course conflicts before insertion and permits valid alternatives',async()=>{
+test('creation permits cross-course overlap in different rooms',async()=>{
   let f=fixture([other()]),res=response();
   await f.create({body:offering()},res);
-  assert.equal(res.code,409);assert.match(res.body.error,/CSEN102/);assert.equal(f.writes,0);
+  assert.equal(res.code,201);assert.equal(f.writes,1);
   f=fixture();res=response();
   await f.create({body:offering({slots:[slot(),slot({_id:'second',groupNumber:'2',room:'C2'})]})},res);
   assert.equal(res.code,201);assert.equal(f.writes,1);
 });
-test('eligibility changes cannot introduce a cross-course conflict',async()=>{
+test('eligibility changes do not create cohort conflicts',async()=>{
   const f=fixture([other()]);f.setCurrent(offering({eligibleSemesters:[5]}));
   const res=response();
   await f.management.updateCourseOffering({params:{id:'offering'},body:{eligibleSemesters:[3]}},res);
-  assert.equal(res.code,409);assert.equal(f.writes,0);
+  assert.equal(res.code,200);assert.equal(f.writes,1);
 });
 test('slot update checks other courses before saving, including room-only changes',async()=>{
   for(const change of [{startTime:'10:00',endTime:'11:30'},{room:'C2'}]) {
@@ -91,10 +91,9 @@ test('slot update checks other courses before saving, including room-only change
     const f=fixture([existing]);
     const current=offering({slots:[slot({startTime:change.startTime?'11:45':'10:00',endTime:change.startTime?'13:15':'11:30'})]});
     current.slots.id=()=>current.slots[0];current.slots[0].toObject=()=>({...current.slots[0]});
-    // The time-change case uses the same cohort; the room-only case uses a different cohort.
-    if(change.startTime) existing.eligibleMajors=['CSEN'];
+    // A time overlap in different rooms is allowed; a shared room remains blocked.
     f.setCurrent(current);const res=response();
     await f.management.updateSlot({params:{id:'offering',slotId:'slot'},body:change},res);
-    assert.equal(res.code,409);assert.equal(f.writes,0);
+    assert.equal(res.code, change.startTime ? 200 : 409);assert.equal(f.writes, change.startTime ? 1 : 0);
   }
 });

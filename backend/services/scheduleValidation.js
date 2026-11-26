@@ -1,4 +1,5 @@
 const { assertTeachingPeriod } = require('./teachingPeriods');
+const { hasOppositeSemester } = require('./mandatoryCourseCandidates');
 
 function fail(status, message) {
     throw Object.assign(new Error(message), { status });
@@ -88,6 +89,10 @@ function validateScheduleItems(items, options = {}) {
         if (Array.isArray(offering.eligibleSemesters) && semester != null &&
             !offering.eligibleSemesters.map(Number).includes(Number(semester))) {
             fail(errorStatus, "A course offering is not available for this semester");
+        }
+
+        if (hasOppositeSemester(course, { major, currentSemester: Number(semester) })) {
+            fail(errorStatus, "The course and student semesters must both be odd or both be even");
         }
 
         const slots = Array.isArray(offering.slots) ? offering.slots : [];

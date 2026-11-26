@@ -1,6 +1,7 @@
 const { timeToMinutes } = require("./scheduleValidation");
 const { teachingPeriodForSlot } = require('./teachingPeriods');
 const { bachelorProjectIssues } = require("./bachelorProjectPolicy");
+const { hasOppositeSemester } = require("./mandatoryCourseCandidates");
 const id = value => value == null ? "" : String(value._id || value);
 const seasonOrder = { Winter: 0, Spring: 1, Summer: 2 };
 const termOrder = term => Number(String(term?.academicYear || "0").slice(0, 4)) * 10 + (seasonOrder[term?.season] ?? 0);
@@ -26,6 +27,7 @@ function collectAdvisingIssues({ schedule, student, term, records = [], removals
     for (const [key, { record }] of latest) {
         if (["failed", "unattended"].includes(record.status) && !completed.has(key) && !waived.has(key) && !selected.has(key)) {
             const course = catalogue.get(key);
+            if (hasOppositeSemester(course || record.course, student)) continue;
             add("MISSING_MANDATORY_COURSE", `Add mandatory course ${course?.code || key}, or obtain approval for its removal.`, course);
         }
     }
@@ -37,6 +39,9 @@ function collectAdvisingIssues({ schedule, student, term, records = [], removals
         const course = item.course;
         if (!course) { add("MISSING_COURSE", "A selected course no longer exists in the catalogue."); continue; }
         const label = course.code;
+        if (hasOppositeSemester(catalogue.get(id(course)) || course, student)) {
+            add("INELIGIBLE_CURRICULUM_SEMESTER", `${label}: choose a course matching the student's odd/even semester.`, course);
+        }
         if (seen.has(id(course))) add("DUPLICATE_COURSE", `${label} is selected more than once.`, course);
         else selectedHours += Number(course.creditHours || 0);
         seen.add(id(course));

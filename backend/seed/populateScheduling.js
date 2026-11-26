@@ -20,7 +20,6 @@ const major = value => ({ met: 'CSEN', csen: 'CSEN', dmet: 'DMET' }[String(value
 const mins = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const time = value => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
 const overlaps = (a, b) => a.day === b.day && mins(a.startTime) < mins(b.endTime) && mins(b.startTime) < mins(a.endTime);
-const intersects = (a, b) => a.some(value => b.includes(value));
 const standardHours = s => {
     const normal = s.currentSemester >= 8 ? 24 : s.currentSemester === 7 ? 28 : s.currentSemester >= 5 ? 30 : 34;
     return s.academicStanding === 'Probation' || s.gpa >= 3.7 ? Math.ceil(normal * .75) : normal;
@@ -93,8 +92,7 @@ async function main() {
                         startTime: period.start, endTime: period.end, room, maximumCapacity: 40, assignedStudentCount: 0 };
                     const conflict = activeOfferings.some(other => other.slots.some(slot => overlaps(candidate, slot) &&
                         (String(slot.room).trim().toLowerCase() === String(room).trim().toLowerCase() ||
-                        (key(other) === key(offering) ? slot.groupNumber === groupNumber :
-                            intersects(offering.eligibleMajors, other.eligibleMajors) && intersects(offering.eligibleSemesters, other.eligibleSemesters)))));
+                        (key(other) === key(offering) && slot.groupNumber === groupNumber))));
                     if (!conflict) { chosen = candidate; break search; }
                 }
             }

@@ -38,7 +38,7 @@ const getStudentSchedule = async (req, res) => {
             student: student._id,
             term: activeTerm._id
         })
-            .populate("courses.course", "code name creditHours")
+            .populate("courses.course", "code name creditHours recommendedSemester recommendedSemestersByMajor")
             .populate("courses.offering");
 
         if (!schedule) {
@@ -225,7 +225,7 @@ const getAlternativeGroups = async (req, res) => {
             path: "courses.courseOffering",
             populate: {
                 path: "course",
-                select: "code name creditHours"
+                select: "code name creditHours recommendedSemester recommendedSemestersByMajor"
             }
         });
 

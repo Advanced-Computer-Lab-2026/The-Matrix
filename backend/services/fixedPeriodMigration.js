@@ -21,7 +21,6 @@ function planFixedPeriods(offerings) {
 function clashKeys(offerings, schedules = []) {
     const clashes = new Set();
     const overlaps = (a, b) => normalized(a.day) === normalized(b.day) && a.startTime < b.endTime && b.startTime < a.endTime;
-    const intersects = (a = [], b = []) => a.some(value => b.includes(value));
     const slots = offerings.flatMap(offering => (offering.slots || []).map(slot => ({ offering, slot })));
     const pair = (reason, a, b) => clashes.add([reason, ...[`${id(a.offering)}:${id(a.slot)}`, `${id(b.offering)}:${id(b.slot)}`].sort()].join('|'));
     for (let i = 0; i < slots.length; i++) for (let j = i + 1; j < slots.length; j++) {
@@ -31,7 +30,6 @@ function clashKeys(offerings, schedules = []) {
         if (id(a.offering) === id(b.offering)) {
             if (normalized(a.slot.groupNumber) === normalized(b.slot.groupNumber)) pair('course-group', a, b);
         } else {
-            if (intersects(a.offering.eligibleMajors, b.offering.eligibleMajors) && intersects(a.offering.eligibleSemesters, b.offering.eligibleSemesters)) pair('cohort', a, b);
             const sharedTeacher = (a.offering.instructors || []).some(left => (b.offering.instructors || []).some(right =>
                 (normalized(left.email) && normalized(left.email) === normalized(right.email)) ||
                 (normalized(left.name) && normalized(left.name) === normalized(right.name))));
@@ -56,7 +54,7 @@ function validateFixedPeriodMigration(offerings, schedules = []) {
     const plan = planFixedPeriods(offerings);
     const before = clashKeys(offerings, schedules), after = clashKeys(plan.proposed, schedules);
     const newClashes = [...after].filter(key => !before.has(key));
-    if (newClashes.length) throw new Error(`Migration introduces ${newClashes.length} new room, instructor, cohort or student clashes; review before saving.`);
+    if (newClashes.length) throw new Error(`Migration introduces ${newClashes.length} new room, instructor or student clashes; review before saving.`);
     return { ...plan, existingClashes: before.size, newClashes: 0 };
 }
 

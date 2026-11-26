@@ -645,7 +645,7 @@ export function Calendar({ courses = [], overview = false }) {
           {!overview && <span>{pretty(slot.type)} · G{slot.groupNumber}</span>}
         </div>)} />
   </div>;
-}function AvailableCourseSlots({ student, courseCode, ctx, onAssigned }) {
+}function AvailableCourseSlots({ student, courseCode, ctx }) {
   const resource = useResource(
     (signal) => ctx.api(
       `/student-schedules/${encodeURIComponent(student.studentId)}/courses/${encodeURIComponent(courseCode)}/available-slots`,
@@ -653,74 +653,10 @@ export function Calendar({ courses = [], overview = false }) {
     ),
     [ctx.api, student.studentId, courseCode],
   );
-  const [choices, setChoices] = useState({});
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState(null);
-  const slots = resource.data?.slots || [];
-  const groups = [...new Map(slots.map(s => [`${s.type}:${s.groupNumber}`, {
-    key: `${s.type}:${s.groupNumber}`, type: s.type, number: s.groupNumber,
-    slots: slots.filter(x => x.type === s.type && x.groupNumber === s.groupNumber),
-  }])).values()];
-  const types = [...new Set(slots.map(s => s.type))];
-  useEffect(() => {
-    const selected = resource.data?.selectedSlots || [];
-    const next = {};
-    for (const slot of resource.data?.slots || []) {
-      if (selected.includes(slot._id)) next[slot.type] = `${slot.type}:${slot.groupNumber}`;
-    }
-    setChoices(next);
-  }, [resource.data]);
   return (
-    <Panel title="Available lecture, tutorial and lab slots">
-      <ErrorBox error={resource.error || saveError} retry={resource.reload} />
-      {resource.data?.status === "Draft" && slots.length > 0 && (
-        <form onSubmit={async (event) => {
-          event.preventDefault();
-          setSaving(true); setSaveError(null);
-          try {
-            const selectedSlots = groups.filter(g => choices[g.type] === g.key)
-              .flatMap(g => g.slots.map(s => s._id));
-            await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/courses/${encodeURIComponent(courseCode)}/slots`, {
-              method: "PUT", body: { selectedSlots },
-            });
-            resource.reload(); onAssigned?.();
-          } catch (error) { setSaveError(error); }
-          finally { setSaving(false); }
-        }}>
-          {types.map(type => <label key={type} style={{ display: "block", marginBottom: "12px" }}>
-            {pretty(type)} group{" "}
-            <select required disabled={saving} value={choices[type] || ""}
-              onChange={e => { setChoices({ ...choices, [type]: e.target.value }); }}>
-              <option value="">Select a group</option>
-              {groups.filter(g => g.type === type).map(g => {
-                const seats = Math.min(...g.slots.map(s => s.remainingCapacity));
-                const current = g.slots.every(s => resource.data.selectedSlots.includes(s._id));
-                return <option key={g.key} value={g.key} disabled={seats === 0 && !current}>
-                  Group {g.number} · {g.slots.map(s => `${s.day} ${s.startTime}–${s.endTime}`).join(", ")} · {seats} seats{current ? " (assigned)" : ""}
-                </option>;
-              })}
-            </select>{" "}
-            <button type="button" disabled={saving ||
-              !slots.some(s => s.type === type && resource.data.selectedSlots.includes(s._id))}
-              onClick={async () => {
-                setSaving(true); setSaveError(null);
-                try {
-                  await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/courses/${encodeURIComponent(courseCode)}/slots/${type}`, {
-                    method: "DELETE",
-                  });
-                  resource.reload();
-                  onAssigned?.(`${pretty(type)} group removed from ${courseCode}. Its seats have been released.`);
-                } catch (error) { setSaveError(error); }
-                finally { setSaving(false); }
-              }}>
-              Remove assigned {type}
-            </button>
-          </label>)}
-          <button type="submit" disabled={saving || types.some(type => !choices[type])}>
-            {saving ? "Assigning…" : "Assign slots"}
-          </button>
-        </form>
-      )}
+    <Panel title="Available lecture, tutorial and lab slots" className="course-slot-panel">
+      <ErrorBox error={resource.error} retry={resource.reload} />
+      <p className="course-slot-guidance">To assign, change or remove teaching groups, use the Draft editor and save your changes.</p>
       {resource.loading ? <Loading /> : resource.data ? (
         resource.data.slots.length ? <Table
           rows={resource.data.slots}
@@ -749,23 +685,35 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
   const [saving, setSaving] = useState(false);
   const [transitionError, setTransitionError] = useState(null);
   const canMarkReady = resource.data?.valid === true && resource.data.issues.length === 0;
-  const issues = [...(resource.data?.issues || []), ...(resource.data?.processingIssues || [])];
-  const allChecksPassed = resource.data?.valid === true && issues.length === 0;
+  const isDraft = resource.data?.status === "Draft";
+  const isProcessed = resource.data?.status === "Processed";
+  const processingReasons = [...new Set((resource.data?.processingIssues || []).map(issue => issue.message))];
+  const validationReasons = [...new Set([
+    ...(resource.data?.issues || []),
+    ...(!isDraft && !isProcessed ? resource.data?.processingIssues || [] : []),
+  ].map(issue => issue.message))];
+  const checksPassed = isDraft ? canMarkReady : isProcessed
+    ? resource.data?.valid === true : resource.data?.canProcess === true && validationReasons.length === 0;
+  const summaryTitle = checksPassed
+    ? isDraft ? "Ready for student review" : isProcessed ? "Schedule processed" : "Ready to process"
+    : isDraft ? "Resolve these issues" : isProcessed ? "Schedule needs attention" : "Can’t process schedule";
+  const summaryHelp = isDraft ? "The student can review this schedule once you mark it ready."
+    : isProcessed ? "The final schedule is available to the student." : "All checks passed. You can finalize this schedule.";
   return (
     <Modal title="Schedule validation" className="schedule-validation-dialog" onClose={onClose} busy={saving}>
     <div id="schedule-validation" className="validation-content">
-      <p className="validation-intro">Review all required checks before sharing or processing this schedule.</p>
       <ErrorBox error={resource.error || transitionError} retry={resource.reload} />
       {resource.loading ? <Loading /> : resource.data && <>
-        <div className={`validation-result ${allChecksPassed ? "is-valid" : "has-issues"}`} role="status">
+        <div className={`validation-result ${checksPassed ? "is-valid" : "has-issues"}`} role="status">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
-            {allChecksPassed ? <path d="m7.5 12 3 3 6-6" /> : <path d="M12 7v6m0 3v1" />}
+            {checksPassed ? <path d="m7.5 12 3 3 6-6" /> : <path d="M12 7v6m0 3v1" />}
           </svg>
           <div className="validation-result-copy">
-            <strong>{allChecksPassed ? "All checks passed" : `${issues.length} blocking issue${issues.length === 1 ? "" : "s"} to resolve`}</strong>
-            {allChecksPassed ? <p>No blocking validation issues found.</p> :
-              <ul>{resource.data.issues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul>}
+            <strong>{summaryTitle}</strong>
+            {checksPassed ? <p>{summaryHelp}</p> : validationReasons.length > 0 ?
+              <ol>{validationReasons.map(message => <li key={message}>{message}</li>)}</ol>
+              : <p>Validate the schedule again to check what remains.</p>}
           </div>
           <Badge>{resource.data.status}</Badge>
         </div>
@@ -774,13 +722,12 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
           <div><dt>Allowed credits</dt><dd>{resource.data.allowedCreditHours} <span>CH</span></dd></div>
           <div><dt>Approved extra hours</dt><dd>{resource.data.approvedExtraCreditHours} <span>CH</span></dd></div>
         </dl>
-        {resource.data.processingIssues?.length > 0 && <Notice kind="error">
-          <strong>Resolve before processing</strong>
-          <ul>{resource.data.processingIssues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul>
-        </Notice>}
+        {isDraft && processingReasons.length > 0 && <div className="validation-later-checks">
+          <strong>Before final processing</strong>
+          <ol>{processingReasons.map(message => <li key={message}>{message}</li>)}</ol>
+        </div>}
         {resource.data.status === "Draft" && <div className="validation-actions">
-          <p>{resource.data.valid ? "The schedule can be shared with the student for review." : "Resolve all blocking issues to enable student review."}</p>
-          <button className="primary" disabled={saving || !canMarkReady} onClick={async () => {
+          <button className="primary validation-process-button" disabled={saving || !canMarkReady} onClick={async () => {
             setSaving(true); setTransitionError(null);
             try {
               await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/status`, {
@@ -792,8 +739,7 @@ function ScheduleValidation({ student, ctx, revision, onReady, onProcessed, onRe
           }}>{saving ? "Checking schedule…" : "Mark ready for student review"}</button>
         </div>}
         {["Ready for Student Review", "Ready to Process"].includes(resource.data.status) && <div className="validation-workflow">
-          <p className="validation-help">The student can review this schedule. Processing finalizes it and closes slot-change requests.</p>
-          <button className="primary" disabled={saving || !resource.data.canProcess} onClick={async () => {
+          <button className="primary validation-process-button" disabled={saving || !resource.data.canProcess} onClick={async () => {
             setSaving(true); setTransitionError(null);
             try {
               await ctx.api(`/student-schedules/${encodeURIComponent(student.studentId)}/status`, {
@@ -905,12 +851,7 @@ export function Schedule({ student, ctx, alternatives = false, view = "combined"
                     <AvailableCourseSlots
                       key={`${student.studentId}-${selected}`}
                       student={student} courseCode={selected} ctx={ctx}
-                      onAssigned={(message) => {
-                        setAssignmentMessage(message || `Slots assigned successfully for ${selected}.`);
-                        setValidationRevision(value => value + 1);
-                        resource.reload();
-                        onUpdated?.();
-                      }}
+
                     />
                   )}
 

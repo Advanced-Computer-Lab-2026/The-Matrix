@@ -413,19 +413,25 @@ export function MandatoryRemovalRequests({ ctx }) {
     </div>
     {selected && <DetailScreen title="Removal request details" backLabel="Back to removal requests"
       busy={busy} onBack={() => setSelected("")}>
-    <Panel title="Removal request details">
+    <Panel className="removal-request-detail">
       <ErrorBox error={detail.error || error || terms.error} retry={detail.reload} />
       {detail.loading ? <Loading /> : request && <>
-        <p>{request.student?.studentId} · {request.course?.code} · {request.course?.name}</p>
-        <p>Advisor: {request.advisor?.fullName} · {request.advisor?.email}</p>
-        <p>Term: {request.term ? `${request.term.season} ${request.term.academicYear}` : "Legacy request: term must be selected"}</p>
-        <p>Case: {caseOptions.find(c => c.value === request.removalCase)?.label || "Legacy request"}</p>
-        {request.pairedCourse && <p>Other course in the pair: {request.pairedCourse.code} — {request.pairedCourse.name}</p>}
-        <p>Reason: {request.reason}</p><p>Submitted: {date(request.submittedAt)} · <Badge>{request.status}</Badge></p>
+        <header className="removal-detail-heading">
+          <div><h2>{request.course?.code} · {request.course?.name}</h2><p>Student {request.student?.studentId}</p></div>
+          <Badge>{request.status}</Badge>
+        </header>
+        <dl className="removal-detail-facts">
+          <div><dt>Advisor</dt><dd>{request.advisor?.fullName}<small>{request.advisor?.email}</small></dd></div>
+          <div><dt>Term</dt><dd>{request.term ? `${request.term.season} ${request.term.academicYear}` : "Select a term below"}</dd></div>
+          <div><dt>Removal case</dt><dd>{caseOptions.find(c => c.value === request.removalCase)?.label || "Legacy request"}</dd></div>
+          <div><dt>Submitted</dt><dd>{date(request.submittedAt)}</dd></div>
+          {request.pairedCourse && <div><dt>Paired course</dt><dd>{request.pairedCourse.code} · {request.pairedCourse.name}</dd></div>}
+        </dl>
+        <section className="removal-detail-reason"><h3>Reason for removal</h3><p>{request.reason}</p></section>
         {request.status === "Pending" ? <>
           {!request.term && <Select required label="Applicable term" value={legacyTerm} onChange={setLegacyTerm} options={termOptions(terms.data?.terms || [])} />}
-          <Field label="Response note (required)"><textarea required maxLength={5000} value={note} onChange={e => setNote(e.target.value)} /></Field>
-          <div className="form-actions"><Button variant="contained" type="submit" disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Approved")}>Approve</Button><button disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Rejected")}>Reject</button></div>
+          <Field label="Response note"><textarea required rows={3} placeholder="Explain your decision" maxLength={5000} value={note} onChange={e => setNote(e.target.value)} /></Field>
+          <div className="form-actions removal-detail-actions"><span>A response note is required.</span><Button variant="outlined" color="error" disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Rejected")}>Reject</Button><Button variant="contained" color="success" type="button" disabled={busy || !note.trim() || (!request.term && !legacyTerm)} onClick={() => decide("Approved")}>{busy ? "Saving…" : "Approve"}</Button></div>
         </> : <><p>Response: {request.responseNote}</p><p>Decided: {date(request.decidedAt)} · {request.coordinator?.fullName}</p></>}
       </>}
     </Panel>

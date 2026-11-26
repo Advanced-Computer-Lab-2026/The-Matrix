@@ -54,7 +54,7 @@ test("requirement 24 HTTP duplication on an isolated database", {
                 offeringSeasons: ["Winter", "Spring", "Summer"] }));
             const slots = ["lecture", "tutorial", "lab"].map((type, i) => ({ type, groupNumber: `${i + 1}`,
                 day: ["Sunday", "Monday", "Tuesday"][i], startTime: "10:00", endTime: "11:30",
-                room: `C${i + 1}`, maximumCapacity: 40 + i, assignedStudentCount: 10 + i }));
+                room: i === 0 ? "H1" : `C${i + 1}`, maximumCapacity: 40 + i, assignedStudentCount: 10 + i }));
             const original = await Offering.create({ course: courses[0]._id, term: source._id, isPublished: true,
                 instructors: [{ name: "Teacher", email: "teacher@guc.edu.eg" }], eligibleMajors: ["CSEN", "DMET"],
                 eligibleSemesters: [3, 5], slots });
@@ -130,7 +130,7 @@ test("requirement 24 HTTP duplication on an isolated database", {
         await t.test("existing offering stays byte-for-byte unchanged and retry skips the copy", async () => {
             const f = await reset();
             const existing = await Offering.create({ course: f.courses[0]._id, term: f.target._id,
-                isPublished: true, slots: [{ ...f.original.slots[0].toObject(), room: "KEEP", assignedStudentCount: 5 }] });
+                isPublished: true, slots: [{ ...f.original.slots[0].toObject(), room: "H77", assignedStudentCount: 5 }] });
             const before = await Offering.collection.findOne({ _id: existing._id });
             const result = await api();
             assert.equal(result.body.copiedCount, 0); assert.equal(result.body.skippedCount, 1);
@@ -145,7 +145,7 @@ test("requirement 24 HTTP duplication on an isolated database", {
             const f = await reset();
             await Offering.create({ course: f.courses[1]._id, term: f.target._id, isPublished: false,
                 instructors: [{ name: "Teacher", email: "teacher@guc.edu.eg" }],
-                slots: [{ ...f.original.slots[0].toObject(), room: " c1 ", startTime: "10:00", endTime: "11:30" }] });
+                slots: [{ ...f.original.slots[0].toObject(), room: " h 1 ", startTime: "10:00", endTime: "11:30" }] });
             const result = await api();
             assert.equal(result.status, 201); assert.equal(result.body.copiedCount, 1);
             assert.deepEqual(result.body.conflicts.map(c => c.type).sort(), ["Instructor", "Room"]);
@@ -171,7 +171,7 @@ test("requirement 24 HTTP duplication on an isolated database", {
                     eligibleMajors: ["CSEN", "DMET"], eligibleSemesters: [3, 5],
                     slots: Array.from({ length: 6 }, (_, i) => ({ type: ["lecture", "tutorial", "lab"][i % 3],
                         groupNumber: String(i + 1), day: "Sunday", startTime: "10:00", endTime: "11:30",
-                        room: `R${i}`, maximumCapacity: 30, assignedStudentCount: 4 })) });
+                        room: i % 3 === 0 ? `H${i + 1}` : `R${i}`, maximumCapacity: 30, assignedStudentCount: 4 })) });
             }
             const original = await Offering.collection.find({ term: f.source._id }).toArray();
             const first = await api();

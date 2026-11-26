@@ -147,11 +147,10 @@ function Login({ onLogin, onPreview }) {
       <section className="login-form">
         <div className="login-inner">
           <div className="login-identity">
-            <img className="login-logo" src="/favicon.svg" alt="GUC logo" width="72" height="76" />
-            <span>German University in Cairo</span>
+            <div className="linear-login-wordmark"><strong>Linear<span aria-hidden="true">·</span></strong><small>Academic Advising &amp; Course Management</small></div>
           </div>
           <h1>{reset ? !resetSent ? "Reset your password" : resetToken ? "Choose a new password" : "Check your email" : "Welcome back"}</h1>
-          <p className="muted">{reset ? resetToken ? "Step 2 of 2 · Set your new password." : resetSent ? "Step 1 of 2 · Verify your code." : "We'll send you a code to verify your account." : "Sign in with your GUC account."}</p>
+          {reset && <p className="muted">{resetToken ? "Step 2 of 2 · Set your new password." : resetSent ? "Step 1 of 2 · Verify your code." : "We'll send you a code to verify your account."}</p>}
           <ErrorBox error={error} />
           {reset ? (
             <>
@@ -842,10 +841,10 @@ export default function App() {
             type="button"
             className="portal-wordmark"
             onClick={() => go("home")}
-            aria-label="German University in Cairo (GUC) dashboard"
+            aria-label="Linear dashboard"
             aria-current={page === "home" && !selected ? "page" : undefined}
           >
-            <b><span className="portal-university-name">German University in Cairo</span><abbr className="portal-university-short" title="German University in Cairo">GUC</abbr></b>
+            <span className="header-logo-image"><img src="/linear-logo.png" alt="Linear — Academic Advising & Course Management" /></span>
           </button>
           <PortalNavigation currentNav={currentNav} page={page}
             activeSection={page === "schedule" ? (scheduleView === "courses" ? "registered-courses" : "weekly-timetable") : page === "history" ? historyView : undefined}
@@ -889,7 +888,7 @@ export default function App() {
         )}
         <main id="main-content" tabIndex={-1} key={user.id}>{content}</main>
         <footer>
-          THE MATRIX <span>GUC · Academic workspace</span>
+          Linear <span>Academic Advising &amp; Course Management</span>
         </footer>
       </div>
       <Snackbar open={Boolean(toast)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
@@ -1404,14 +1403,14 @@ function SampleAcademicHistory({ student, ctx }) {
 }
 
 function HistorySection({ title, id, count, view, children }) {
-  if (view) return view === id ? <Panel title={title}>{children}</Panel> : null;
+  if (view) return view === id ? <Panel title={title}><div className="academic-history-tables">{children}</div></Panel> : null;
   return (
     <details className="history-disclosure" id={id} tabIndex={-1}>
       <summary>
         <span>{title}</span>
         {count !== undefined && <span className="history-count">{count} {count === 1 ? "course" : "courses"}</span>}
       </summary>
-      <div className="history-disclosure-content">{children}</div>
+      <div className="history-disclosure-content academic-history-tables">{children}</div>
     </details>
   );
 }
@@ -1477,6 +1476,7 @@ function LiveAcademicHistory({ student, ctx, view }) {
       ) : (
         <>
           <HistorySection view={view} title="Completed courses" id="completed-courses" count={body.completedCourses?.length || 0}>
+            <div className="completed-courses-table">
             <Table
               rows={body.completedCourses || []}
               columns={[
@@ -1487,6 +1487,7 @@ function LiveAcademicHistory({ student, ctx, view }) {
               ]}
               empty="No completed courses found."
             />
+            </div>
           </HistorySection>
           <HistorySection view={view} title="Current courses" id="current-courses" count={body.currentCourses?.length || 0}>
             <Table

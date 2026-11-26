@@ -437,13 +437,17 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
           busy={busy}
           onBack={() => setSelected("")}
         >
-          <Panel title="Slot-change request details">
+          <Panel className="slot-request-detail">
             <ErrorBox error={detail.error || error} retry={detail.reload} />
             {detail.loading ? (
               <Loading />
             ) : request ? (
               <>
-                <div className="detail-grid">
+                <header className="slot-request-detail-heading">
+                  <div><h2>{request.course?.code} · {request.course?.name}</h2><p>{pretty(request.componentType)} change request</p></div>
+                  <Badge>{request.status}</Badge>
+                </header>
+                <div className="slot-request-facts">
                   <div>
                     <small>Student</small>
                     <b>
@@ -465,37 +469,11 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                     </b>
                   </div>
                   <div>
-                    <small>Course & Component</small>
-                    <b>
-                      {request.course?.code} · {request.course?.name} ({pretty(request.componentType)})
-                    </b>
-                  </div>
-                  <div>
-                    <small>Current slot</small>
-                    <b>{formatSlotSummary(request.currentSlotDetails, request.componentType)}</b>
-                  </div>
-                  <div>
-                    <small>Request status</small>
-                    <b>
-                      <Badge>{request.status}</Badge>
-                    </b>
-                  </div>
-                  <div>
                     <small>Submitted at</small>
                     <b>{date(request.submittedAt)}</b>
                   </div>
-                  <div>
-                    <small>Preference note</small>
-                    <b>{request.preferenceNote || "No preference note provided"}</b>
-                  </div>
-                  {request.replacementSlotDetails && (
-                    <div>
-                      <small>Approved replacement slot</small>
-                      <b>{formatSlotSummary(request.replacementSlotDetails, request.componentType)}</b>
-                    </div>
-                  )}
                   {request.decidedBy && (
-                    <div>
+                    <div className="slot-request-decision">
                       <small>Decided by</small>
                       <b>
                         {request.decidedBy.fullName} ({pretty(request.decidedBy.role)}) ·{" "}
@@ -509,12 +487,17 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                       <b>{date(request.withdrawnAt)}</b>
                     </div>
                   )}
-                  {request.responseNote && (
-                    <div>
-                      <small>Advisor / Coordinator response</small>
-                      <b>{request.responseNote}</b>
-                    </div>
-                  )}
+                </div>
+                {(request.preferenceNote || request.responseNote) && <section className="slot-request-notes">
+                  {request.preferenceNote && <div><h3>Student’s note</h3><p>{request.preferenceNote}</p></div>}
+                  {request.responseNote && <div><h3>Response</h3><p>{request.responseNote}</p></div>}
+                </section>}
+                <div className="slot-request-change">
+                  <section className="slot-request-current"><h3>Original slot</h3><p>{formatSlotSummary(request.currentSlotDetails, request.componentType)}</p></section>
+                  {request.replacementSlotDetails && <>
+                    <span className="slot-request-change-arrow" aria-hidden="true">→</span>
+                    <section className="slot-request-replacement"><h3>Approved replacement</h3><p>{formatSlotSummary(request.replacementSlotDetails, request.componentType)}</p></section>
+                  </>}
                 </div>
 
                 {isStudent && request.status === "Pending" && (
@@ -532,8 +515,8 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                 )}
 
                 {comparison && (
-                  <div style={{ marginTop: "24px" }}>
-                    <h3>Current slot & available alternatives comparison</h3>
+                  <details className="slot-request-comparison" open={request.status === "Pending"}>
+                    <summary>Available alternatives and capacity</summary>
                     {comparison.currentSlot && (
                       <p>
                         <strong>Current slot:</strong>{" "}
@@ -625,7 +608,7 @@ export function SlotChangeRequests({ ctx, student, embedded = false, onScheduleU
                       ]}
                       empty="No alternative slots exist in this course offering for this component type."
                     />
-                  </div>
+                  </details>
                 )}
 
                 {isStaff && request.status === "Pending" && (

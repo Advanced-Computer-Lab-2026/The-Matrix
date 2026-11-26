@@ -1,14 +1,15 @@
 ﻿.panel.bachelor-project { container-type:inline-size; padding-top:0; border:0; }
-.bp-term-picker { display:flex; flex-wrap:wrap; align-items:end; gap:16px 24px; padding:0 0 20px; border-bottom:1px solid var(--border); }
+.portal-app .bp-term-picker { display:flex; flex-wrap:wrap; align-items:flex-end; gap:16px 24px; padding:0 0 20px; border-bottom:1px solid var(--border); }
 .bp-season { margin:0; padding:0; border:0; min-width:0; }
 .bp-season legend { margin-bottom:5px; font-size: var(--text-small); color:var(--muted); }
-.bp-season > div { display:inline-flex; padding:3px; border:1px solid var(--border); border-radius:7px; }
+.bp-season > div { display:inline-flex; box-sizing:border-box; height:44px; padding:3px; border:1px solid var(--border); border-radius:7px; }
 .bp-season label { position:relative; cursor:pointer; }
 .bp-season input { position:absolute; width:1px; height:1px; opacity:0; }
-.bp-season label span { display:block; padding:8px 16px; font-size: var(--text-small); border-radius:4px; }
+.bp-season label span { display:flex; align-items:center; box-sizing:border-box; height:100%; padding:8px 16px; font-size: var(--text-small); border-radius:4px; }
 .bp-season input:checked + span { background:var(--accent); color:white; }
 .bp-season input:focus-visible + span { outline:2px solid var(--teal); outline-offset:2px; }
-.bp-term-picker .field-control { width:min(100%,300px); margin:0; }
+.portal-app .bp-term-picker .field-control { width:min(100%,300px); margin:0; align-self:flex-end; }
+.portal-app .bp-term-picker .field-control .MuiInputBase-root { height:44px; }
 .bp-decision,.bp-row,.bp-drawer-head { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
 .bp-decision { padding:22px 0 16px; }
 .bp-decision h2,.bp-row h3,.bp-drawer h2,.bp-drawer h3 { margin:0; color:var(--accent); }
@@ -79,6 +80,36 @@
 }
 @media (max-width:360px) { .bp-records { grid-template-columns:1fr; } }
 /* Status, actions and companion courses form one full-width flow. */
+.bp-eligibility-overview { box-sizing:border-box; border-top:1px solid var(--border); padding:18px 0; }
+.bp-eligibility-overview > summary { cursor:pointer; color:var(--muted); font-size:var(--text-body); font-weight:600; }
+.bp-eligibility-overview > summary:focus-visible { outline:2px solid var(--teal); outline-offset:4px; }
+.bp-eligibility-overview > header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+.portal-app .bp-eligibility-overview h3 { margin:0; font-size:1.15rem; }
+.portal-app .bp-eligibility-overview h4 { margin:0 0 10px; font-size:var(--text-body); }
+.portal-app .bp-eligibility-overview p { margin:6px 0 14px; color:var(--muted); font-size:var(--text-small); line-height:1.6; }
+.bp-eligibility-overview .bp-checklist { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:18px 0; }
+.bp-eligibility-overview .bp-checklist > div { display:flex; flex-direction:column; align-items:flex-start; gap:8px; padding:14px; background:#f5f7fa; border:0; border-radius:7px; font-size:var(--text-small); }
+.bp-results-needed { padding:0; margin-top:10px; }
+.bp-results-needed > summary { cursor:pointer; color:var(--muted); font-size:var(--text-body); font-weight:600; }
+.bp-results-needed > summary:focus-visible { outline:2px solid var(--teal); outline-offset:4px; }
+.bp-project-rules { margin-top:16px; font-size:var(--text-small); }
+.bp-project-rules > summary { cursor:pointer; color:var(--muted); font-weight:600; }
+.bp-project-rules > summary:focus-visible { outline:2px solid var(--teal); outline-offset:4px; }
+.bp-project-rules ul { padding-left:20px; line-height:1.6; }
+.bp-results-needed h4 > span { font-size:var(--text-small); font-weight:400; color:var(--muted); margin-left:8px; }
+.bp-results-needed ul { list-style:none; display:flex; flex-wrap:wrap; gap:6px; padding:0; margin:0; }
+.bp-results-needed li { display:block; padding:0; font-size:var(--text-small); line-height:1.5; }
+.bp-results-needed li > span { display:block; padding:4px 9px; border-radius:4px; background:#f0f3f7; color:var(--accent); cursor:help; }
+.bp-results-needed li > span:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+.bp-results-needed li b { flex:0 0 9ch; font-weight:600; }
+.bp-results-needed li span { color:var(--muted); }
+.bp-next-steps { padding:18px 0 0; }
+.bp-next-steps ul { padding-left:20px; margin:0; font-size:var(--text-small); line-height:1.7; }
+.bp-next-steps li + li { margin-top:8px; }
+.bp-policy-summary { margin-top:18px; padding-top:18px; border-top:1px solid var(--border); }
+.bp-policy-summary > div { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+.bp-policy-summary b { display:block; color:var(--accent); margin-bottom:4px; }
+@media(max-width:650px) { .bp-results-needed ul,.bp-eligibility-overview .bp-checklist,.bp-policy-summary > div { grid-template-columns:1fr; } }
 .portal-app .bachelor-project .bp-layout { display:flex; flex-direction:column; gap:18px; }
 .portal-app .bachelor-project .bp-layout > * { width:100%; min-width:0; }
 .portal-app .bachelor-project .bp-layout > .MuiButton-root { width:auto; align-self:flex-start; }

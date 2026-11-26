@@ -1,0 +1,3038 @@
+{
+  "checkedAt": "2026-11-26T16:00:10.484Z",
+  "counts": {
+    "users": 30,
+    "students": 23,
+    "courses": 79,
+    "academicterms": 20,
+    "courseofferings": 137,
+    "scheduletemplates": 7,
+    "schedules": 19,
+    "academicrecords": 665,
+    "swaprequests": 10,
+    "slotchangerequests": 7,
+    "mandatoryremovalrequests": 6,
+    "extrahoursrequests": 10,
+    "exitexamrequests": 3,
+    "graduationplans": 6,
+    "financialrecords": 8,
+    "wallettransactions": 12,
+    "notifications": 136,
+    "calendarconnections": 0,
+    "scheduleactivities": 23,
+    "schedulingpreferences": 4,
+    "studenttermstandings": 23,
+    "probationwarnings": 0
+  },
+  "accounts": [
+    {
+      "email": "omar.elsherif@guc.edu.eg",
+      "role": "administrator",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "mariam.abdelrahman@guc.edu.eg",
+      "role": "coordinator",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "ahmed.hassan@guc.edu.eg",
+      "role": "advisor",
+      "active": "active",
+      "advisingEnabled": true
+    },
+    {
+      "email": "nour.mahmoud@guc.edu.eg",
+      "role": "advisor",
+      "active": "active",
+      "advisingEnabled": true
+    },
+    {
+      "email": "sara.mohamed@guc.edu.eg",
+      "role": "advisor",
+      "active": "active",
+      "advisingEnabled": true
+    },
+    {
+      "email": "noha.hamid@guc.edu.eg",
+      "role": "advisor",
+      "active": "active",
+      "advisingEnabled": true
+    },
+    {
+      "email": "yasmine.khaled@guc.edu.eg",
+      "role": "advisor",
+      "active": "active",
+      "advisingEnabled": true
+    },
+    {
+      "email": "fares.abdelgawad@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "hana.abdelhalim@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "abdullah.reda@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "amr.obaia@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "eman.abdelbary@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "merna.sabra@student.guc.edu.eg",
+      "role": "normal_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "salma.anwarmohamed@student.guc.edu.eg",
+      "role": "normal_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "jana.alsayed@student.guc.edu.eg",
+      "role": "normal_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "fatma.hammouda@student.guc.edu.eg",
+      "role": "normal_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "abdelrahman.aiad@student.guc.edu.eg",
+      "role": "normal_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "seif.amin@student.guc.edu.eg",
+      "role": "normal_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "nour.nabil@student.guc.edu.eg",
+      "role": "normal_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "yassin.kamel@student.guc.edu.eg",
+      "role": "normal_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "youssef-mostafa@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "malak.hassan@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "youssef.mostafa@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "farida.ibrahim@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "omar.mahmoud@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "jana.adel@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "ziad.fathy@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "omar.nabil@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "mariam.saad@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    },
+    {
+      "email": "adam.salah@student.guc.edu.eg",
+      "role": "advising_student",
+      "active": "active",
+      "advisingEnabled": false
+    }
+  ],
+  "terms": [
+    {
+      "term": "Winter 2026/2027",
+      "active": true,
+      "advisingDeadline": "2026-11-30T00:00:00.000Z",
+      "swapDeadline": "2026-12-31T00:00:00.000Z",
+      "offeringCount": 30
+    },
+    {
+      "term": "Spring 2026/2027",
+      "active": false,
+      "advisingDeadline": "2027-02-10T20:59:59.000Z",
+      "swapDeadline": "2027-02-25T20:59:59.000Z",
+      "offeringCount": 12
+    },
+    {
+      "term": "Summer 2026/2027",
+      "active": false,
+      "advisingDeadline": "2027-06-25T20:59:59.000Z",
+      "swapDeadline": "2027-07-08T20:59:59.000Z",
+      "offeringCount": 1
+    },
+    {
+      "term": "Winter 2027/2028",
+      "active": false,
+      "advisingDeadline": "2026-10-15T00:00:00.000Z",
+      "swapDeadline": "2027-09-25T00:00:00.000Z",
+      "offeringCount": 30
+    },
+    {
+      "term": "Spring 2027/2028",
+      "active": false,
+      "advisingDeadline": "2027-02-05T00:00:00.000Z",
+      "swapDeadline": "2027-02-12T00:00:00.000Z",
+      "offeringCount": 13
+    },
+    {
+      "term": "Winter 2022/2023",
+      "active": false,
+      "advisingDeadline": "2022-09-15T20:59:59.000Z",
+      "swapDeadline": "2022-10-01T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Spring 2022/2023",
+      "active": false,
+      "advisingDeadline": "2023-02-10T20:59:59.000Z",
+      "swapDeadline": "2023-02-25T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Summer 2022/2023",
+      "active": false,
+      "advisingDeadline": "2023-06-25T20:59:59.000Z",
+      "swapDeadline": "2023-07-08T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Winter 2023/2024",
+      "active": false,
+      "advisingDeadline": "2023-09-15T20:59:59.000Z",
+      "swapDeadline": "2023-10-01T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Spring 2023/2024",
+      "active": false,
+      "advisingDeadline": "2024-02-10T20:59:59.000Z",
+      "swapDeadline": "2024-02-25T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Summer 2023/2024",
+      "active": false,
+      "advisingDeadline": "2024-06-25T20:59:59.000Z",
+      "swapDeadline": "2024-07-08T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Winter 2024/2025",
+      "active": false,
+      "advisingDeadline": "2024-09-15T20:59:59.000Z",
+      "swapDeadline": "2024-10-01T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Spring 2024/2025",
+      "active": false,
+      "advisingDeadline": "2025-02-10T20:59:59.000Z",
+      "swapDeadline": "2025-02-25T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Summer 2024/2025",
+      "active": false,
+      "advisingDeadline": "2025-06-25T20:59:59.000Z",
+      "swapDeadline": "2025-07-08T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Winter 2025/2026",
+      "active": false,
+      "advisingDeadline": "2025-09-15T20:59:59.000Z",
+      "swapDeadline": "2025-10-01T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Spring 2025/2026",
+      "active": false,
+      "advisingDeadline": "2026-02-10T20:59:59.000Z",
+      "swapDeadline": "2026-02-25T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Summer 2025/2026",
+      "active": false,
+      "advisingDeadline": "2026-06-25T20:59:59.000Z",
+      "swapDeadline": "2026-07-08T20:59:59.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Winter 2028/2029",
+      "active": false,
+      "advisingDeadline": "2029-01-25T00:00:00.000Z",
+      "swapDeadline": "2029-02-20T00:00:00.000Z",
+      "offeringCount": 22
+    },
+    {
+      "term": "Spring 2029/2030",
+      "active": false,
+      "advisingDeadline": "2026-10-16T00:00:00.000Z",
+      "swapDeadline": "2026-10-16T00:00:00.000Z",
+      "offeringCount": 0
+    },
+    {
+      "term": "Winter 2099/2100",
+      "active": false,
+      "advisingDeadline": "2099-08-25T00:00:00.000Z",
+      "swapDeadline": "2099-09-15T00:00:00.000Z",
+      "offeringCount": 29
+    }
+  ],
+  "courseData": {
+    "withPrerequisites": [
+      {
+        "code": "MATH203",
+        "prerequisites": [
+          "MATH103"
+        ]
+      },
+      {
+        "code": "PHYS202",
+        "prerequisites": [
+          "PHYS101"
+        ]
+      },
+      {
+        "code": "CSEN202",
+        "prerequisites": [
+          "6ac0221da070c4df2c1c2e27"
+        ]
+      },
+      {
+        "code": "MATH301",
+        "prerequisites": [
+          "MATH103",
+          "MATH203"
+        ]
+      },
+      {
+        "code": "PHYST301",
+        "prerequisites": [
+          "PHYS101",
+          "PHYS202"
+        ]
+      },
+      {
+        "code": "CSEN301",
+        "prerequisites": [
+          "6ac0221da070c4df2c1c2e27",
+          "CSEN202"
+        ]
+      },
+      {
+        "code": "MATH401",
+        "prerequisites": [
+          "MATH103",
+          "MATH203",
+          "MATH301"
+        ]
+      },
+      {
+        "code": "CSEN403",
+        "prerequisites": [
+          "CSEN202"
+        ]
+      },
+      {
+        "code": "CSIS402",
+        "prerequisites": [
+          "ELCT201"
+        ]
+      },
+      {
+        "code": "CSEN401",
+        "prerequisites": [
+          "CSEN202",
+          "CSEN301"
+        ]
+      },
+      {
+        "code": "ELCT401",
+        "prerequisites": [
+          "ELCT301"
+        ]
+      },
+      {
+        "code": "COMM401",
+        "prerequisites": [
+          "MATH103"
+        ]
+      },
+      {
+        "code": "DMET501",
+        "prerequisites": [
+          "CSEN202"
+        ]
+      },
+      {
+        "code": "CSEN503",
+        "prerequisites": [
+          "CSEN301"
+        ]
+      },
+      {
+        "code": "CSEN502",
+        "prerequisites": [
+          "CSEN202"
+        ]
+      },
+      {
+        "code": "DMET502",
+        "prerequisites": [
+          "CSEN202",
+          "CSEN301"
+        ]
+      },
+      {
+        "code": "CSEN601",
+        "prerequisites": [
+          "ELCT201",
+          "CSIS402"
+        ]
+      },
+      {
+        "code": "CSEN602",
+        "prerequisites": [
+          "CSEN301"
+        ]
+      },
+      {
+        "code": "DMET602",
+        "prerequisites": [
+          "CSEN503"
+        ]
+      },
+      {
+        "code": "CSEN604",
+        "prerequisites": [
+          "CSEN501"
+        ]
+      },
+      {
+        "code": "DMET601",
+        "prerequisites": [
+          "CSEN202"
+        ]
+      },
+      {
+        "code": "DMET603",
+        "prerequisites": [
+          "COMM401"
+        ]
+      },
+      {
+        "code": "CSEN702",
+        "prerequisites": [
+          "CSEN601"
+        ]
+      },
+      {
+        "code": "DMET702",
+        "prerequisites": [
+          "CSEN202",
+          "CSEN301",
+          "DMET502"
+        ]
+      },
+      {
+        "code": "DMET703",
+        "prerequisites": [
+          "DMET603"
+        ]
+      },
+      {
+        "code": "DMET704",
+        "prerequisites": [
+          "CSEN503"
+        ]
+      },
+      {
+        "code": "DMET901",
+        "prerequisites": [
+          "DMET502"
+        ]
+      },
+      {
+        "code": "CSEN901",
+        "prerequisites": [
+          "CSEN301"
+        ]
+      },
+      {
+        "code": "DMET902",
+        "prerequisites": [
+          "DMET603",
+          "DMET703"
+        ]
+      },
+      {
+        "code": "CSEN1003",
+        "prerequisites": [
+          "CSEN502"
+        ]
+      },
+      {
+        "code": "DMET1001",
+        "prerequisites": [
+          "DMET603"
+        ]
+      },
+      {
+        "code": "DMET1003",
+        "prerequisites": [
+          "DMET603",
+          "COMM401"
+        ]
+      },
+      {
+        "code": "TEST102",
+        "prerequisites": [
+          "6ac380f444b37132e086e6e0"
+        ]
+      }
+    ],
+    "publishedByTerm": {
+      "Winter 2026/2027": 30,
+      "Spring 2027/2028": 13,
+      "Winter 2027/2028": 22,
+      "Winter 2028/2029": 19,
+      "Spring 2026/2027": 12,
+      "Summer 2026/2027": 1,
+      "Winter 2099/2100": 1
+    },
+    "fullSlots": [],
+    "lastSeats": [
+      {
+        "course": "CSEN301",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "type": "tutorial",
+        "group": "1",
+        "day": "Monday",
+        "time": "13:45-15:15",
+        "capacity": 1,
+        "storedCount": 0,
+        "actualCount": 0
+      },
+      {
+        "course": "CSEN301",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "type": "tutorial",
+        "group": "1",
+        "day": "Monday",
+        "time": "10:00-11:30",
+        "capacity": 1,
+        "storedCount": 0,
+        "actualCount": 0
+      },
+      {
+        "course": "CSEN301",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "type": "tutorial",
+        "group": "1",
+        "day": "Monday",
+        "time": "11:45-13:15",
+        "capacity": 1,
+        "storedCount": 0,
+        "actualCount": 0
+      },
+      {
+        "course": "CSEN301",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "type": "tutorial",
+        "group": "1",
+        "day": "Monday",
+        "time": "10:00-11:30",
+        "capacity": 1,
+        "storedCount": 0,
+        "actualCount": 0
+      },
+      {
+        "course": "CSEN301",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "type": "tutorial",
+        "group": "1",
+        "day": "Monday",
+        "time": "13:45-15:15",
+        "capacity": 1,
+        "storedCount": 0,
+        "actualCount": 0
+      }
+    ],
+    "multipleSlots": [
+      {
+        "course": "CSEN102",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN601",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN701",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN702",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN704",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "DMET502",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN703",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "MATH501",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN605",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "DMET501",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN301",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN102",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN601",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN701",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN702",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN704",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "DMET502",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN703",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "MATH501",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN605",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "DMET501",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN301",
+        "term": "Spring 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "AS102",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "DE101",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "PHYSP301",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "PHYST301",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "ELCT301",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "DE303",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "CHEMP102",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "CSEN501",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "EDPT201",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "CHEMT102",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "CSEN102",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN601",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN701",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN702",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN704",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "DMET502",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN703",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "MATH501",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN605",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "DMET501",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN301",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CHEMP102",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "AS102",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "DE101",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "PHYSP301",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "PHYST301",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "ELCT301",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "DE303",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "CSEN501",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "EDPT201",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "CHEMT102",
+        "term": "Winter 2027/2028",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "CSEN601",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN701",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN702",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN704",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "DMET502",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN703",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "MATH501",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN605",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "DMET501",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN301",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CHEMP102",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "AS102",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "DE101",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "PHYSP301",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "PHYST301",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "ELCT301",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "DE303",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "CSEN501",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "EDPT201",
+        "term": "Winter 2028/2029",
+        "published": true,
+        "slots": 6
+      },
+      {
+        "course": "CHEMT102",
+        "term": "Winter 2028/2029",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "CSEN102",
+        "term": "Winter 2028/2029",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "ELCT201",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "MNGT601",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN602",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "DMET602",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN603",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN604",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN601",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN602",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "MNGT601",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "DMET602",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN603",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN604",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "COMM401",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "COMM401",
+        "term": "Summer 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN901",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN102",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "CSEN601",
+        "term": "Winter 2099/2100",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "CSEN701",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "CSEN702",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "CSEN704",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "DMET502",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "CSEN703",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "MATH501",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "CSEN605",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "DMET501",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "CSEN301",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "AS102",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "DE101",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "PHYSP301",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "PHYST301",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "ELCT301",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "DE303",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "CHEMP102",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "CSEN501",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "EDPT201",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "CHEMT102",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 6
+      },
+      {
+        "course": "ELCT201",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "MNGT601",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "CSEN602",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "DMET602",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "CSEN603",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "CSEN604",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "CSEN901",
+        "term": "Winter 2099/2100",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "ELCT201",
+        "term": "Winter 2027/2028",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "MNGT601",
+        "term": "Winter 2027/2028",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "CSEN602",
+        "term": "Winter 2027/2028",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "DMET602",
+        "term": "Winter 2027/2028",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "CSEN603",
+        "term": "Winter 2027/2028",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "CSEN604",
+        "term": "Winter 2027/2028",
+        "published": false,
+        "slots": 3
+      },
+      {
+        "course": "CSEN901",
+        "term": "Winter 2027/2028",
+        "published": false,
+        "slots": 2
+      },
+      {
+        "course": "CSEN1001",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN1002",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "HUMA1001",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "CSEN1003",
+        "term": "Spring 2026/2027",
+        "published": true,
+        "slots": 2
+      },
+      {
+        "course": "PHYS101",
+        "term": "Winter 2026/2027",
+        "published": true,
+        "slots": 3
+      },
+      {
+        "course": "MATH203",
+        "term": "Winter 2027/2028",
+        "published": false,
+        "slots": 2
+      }
+    ]
+  },
+  "students": [
+    {
+      "studentId": "61-10001",
+      "email": "fares.abdelgawad@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "noha.hamid@guc.edu.eg",
+      "semester": 3,
+      "major": "CSEN",
+      "gpa": 2.35,
+      "standing": "Good Academic Standing",
+      "wallet": 550,
+      "academicStatuses": {
+        "completed": 12,
+        "failed": 7,
+        "current": 7
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH301, MATH401, CSEN403, CSIS402, CSEN401, ELCT401, COMM401, MATH501, DMET501, CSEN501, CSEN503, CSEN605, CSEN502, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, CPS402, RPW401, DE404, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete all English courses, including RPW: AS102.",
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": true,
+        "course": "MATH203",
+        "reason": null
+      },
+      "schedule": {
+        "id": "6af0caa61d45b047759cccda",
+        "status": "Processed",
+        "courseCount": 6,
+        "issues": {
+          "valid": true,
+          "issues": [],
+          "selectedCreditHours": 23,
+          "allowedCreditHours": 34,
+          "approvedExtraCreditHours": 0,
+          "maximumCreditHours": 34
+        }
+      }
+    },
+    {
+      "studentId": "61-10002",
+      "email": "hana.abdelhalim@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "sara.mohamed@guc.edu.eg",
+      "semester": 4,
+      "major": "DMET",
+      "gpa": 3.82,
+      "standing": "Probation",
+      "wallet": 400,
+      "academicStatuses": {
+        "completed": 12,
+        "failed": 9,
+        "current": 9
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: ENGD301, PHYST301, MATH401, CSEN403, CSIS402, CSEN401, ELCT401, COMM401, DMET502, CSEN601, CSEN602, MNGT601, DMET602, DMET601, DMET603, CPS402, RPW401, DE202, DE404, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete all English courses, including RPW: AS102.",
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has 2 remaining failed courses. An exit exam is only possible when exactly one remains."
+      },
+      "schedule": {
+        "id": "6af0caa61d45b047759ccce1",
+        "status": "Ready for Student Review",
+        "courseCount": 5,
+        "issues": {
+          "valid": true,
+          "issues": [],
+          "selectedCreditHours": 16,
+          "allowedCreditHours": 26,
+          "approvedExtraCreditHours": 0,
+          "maximumCreditHours": 26
+        }
+      }
+    },
+    {
+      "studentId": "61-10003",
+      "email": "abdullah.reda@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "sara.mohamed@guc.edu.eg",
+      "semester": 5,
+      "major": "CSEN",
+      "gpa": 2.71,
+      "standing": "Good Academic Standing",
+      "wallet": 150,
+      "academicStatuses": {
+        "completed": 17,
+        "failed": 7,
+        "unattended": 5,
+        "current": 6
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: ENGD301, CSEN301, CSEN403, CSIS402, CSEN401, DMET501, CSEN503, CSEN502, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has 2 remaining failed courses. An exit exam is only possible when exactly one remains."
+      },
+      "schedule": {
+        "id": "6af0caa61d45b047759ccce6",
+        "status": "Draft",
+        "courseCount": 6,
+        "issues": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course ELCT201, or obtain approval for its removal.",
+              "courseCode": "ELCT201"
+            },
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course MATH401, or obtain approval for its removal.",
+              "courseCode": "MATH401"
+            },
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course ELCT401, or obtain approval for its removal.",
+              "courseCode": "ELCT401"
+            },
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course COMM401, or obtain approval for its removal.",
+              "courseCode": "COMM401"
+            }
+          ],
+          "selectedCreditHours": 24,
+          "allowedCreditHours": 30,
+          "approvedExtraCreditHours": 0,
+          "maximumCreditHours": 30
+        }
+      }
+    },
+    {
+      "studentId": "61-10004",
+      "email": "amr.obaia@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 5,
+      "major": "DMET",
+      "gpa": 3.12,
+      "standing": "Good Academic Standing",
+      "wallet": 300,
+      "academicStatuses": {
+        "completed": 18,
+        "failed": 9,
+        "current": 7
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH203, MATH301, MATH401, CSEN401, ELCT401, COMM401, CSEN503, CSEN605, DMET502, CSEN601, CSEN602, MNGT601, DMET602, DMET601, DMET603, DE202, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "course": "DE101",
+        "reason": "DE101 can still be taken in Winter 2026/2027. Place it in the graduation plan instead."
+      },
+      "schedule": {
+        "id": "6af0caa61d45b047759ccced",
+        "status": "Draft",
+        "courseCount": 7,
+        "issues": {
+          "valid": true,
+          "issues": [],
+          "selectedCreditHours": 29,
+          "allowedCreditHours": 30,
+          "approvedExtraCreditHours": 0,
+          "maximumCreditHours": 30
+        }
+      }
+    },
+    {
+      "studentId": "61-10005",
+      "email": "eman.abdelbary@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "yasmine.khaled@guc.edu.eg",
+      "semester": 6,
+      "major": "CSEN",
+      "gpa": 2.94,
+      "standing": "Good Academic Standing",
+      "wallet": 4200,
+      "academicStatuses": {
+        "completed": 22,
+        "failed": 12,
+        "current": 6
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH203, MATH301, MATH401, CSEN401, ELCT401, COMM401, CSEN503, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, CPS402, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has 2 remaining failed courses. An exit exam is only possible when exactly one remains."
+      },
+      "schedule": {
+        "id": "6b0836ba7a4cd8c7a93e0dda",
+        "status": "Draft",
+        "courseCount": 0,
+        "issues": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course MATH103, or obtain approval for its removal.",
+              "courseCode": "MATH103"
+            },
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course CHEMT102, or obtain approval for its removal.",
+              "courseCode": "CHEMT102"
+            },
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course ENGD301, or obtain approval for its removal.",
+              "courseCode": "ENGD301"
+            },
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course ELCT301, or obtain approval for its removal.",
+              "courseCode": "ELCT301"
+            },
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course CSEN301, or obtain approval for its removal.",
+              "courseCode": "CSEN301"
+            },
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course DE303, or obtain approval for its removal.",
+              "courseCode": "DE303"
+            },
+            {
+              "code": "EMPTY_SCHEDULE",
+              "message": "Select at least one course.",
+              "courseCode": null
+            }
+          ],
+          "selectedCreditHours": 0,
+          "allowedCreditHours": 30,
+          "approvedExtraCreditHours": 0,
+          "maximumCreditHours": 30
+        }
+      }
+    },
+    {
+      "studentId": "61-10006",
+      "email": "merna.sabra@student.guc.edu.eg",
+      "type": "normal",
+      "semester": 6,
+      "major": "CSEN",
+      "gpa": 3.76,
+      "standing": "Good Academic Standing",
+      "wallet": 300,
+      "academicStatuses": {
+        "completed": 22,
+        "failed": 8,
+        "current": 7
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH203, ENGD301, MATH301, PHYST301, MATH401, CSEN401, COMM401, CSEN503, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, DE303, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": true,
+        "course": "PHYS202",
+        "reason": null
+      },
+      "schedule": {
+        "id": "6afa2c0c41a390ab19c625f1",
+        "status": "Processed",
+        "courseCount": 6,
+        "issues": []
+      }
+    },
+    {
+      "studentId": "61-10007",
+      "email": "salma.anwarmohamed@student.guc.edu.eg",
+      "type": "normal",
+      "semester": 7,
+      "major": "DMET",
+      "gpa": 2.53,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {
+        "completed": 21,
+        "failed": 18,
+        "current": 8
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: CSIS402, CSEN401, ELCT401, CSEN601, MNGT601, DMET602, DE202, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete all English courses, including RPW: AS102, SM101.",
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has 7 remaining failed courses. An exit exam is only possible when exactly one remains."
+      },
+      "schedule": {
+        "id": "6accc6cd38deababb8f82ecb",
+        "status": "Processed",
+        "courseCount": 1,
+        "issues": []
+      }
+    },
+    {
+      "studentId": "61-10008",
+      "email": "jana.alsayed@student.guc.edu.eg",
+      "type": "normal",
+      "semester": 7,
+      "major": "CSEN",
+      "gpa": 3.04,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {
+        "completed": 23,
+        "failed": 9,
+        "unattended": 2,
+        "current": 8
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: CSEN202, CSEN301, CSEN403, CSEN401, COMM401, DMET501, CSEN503, CSEN502, CSEN602, DMET602, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete all English courses, including RPW: SM101, CPS402, RPW401.",
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has 3 remaining failed courses. An exit exam is only possible when exactly one remains."
+      },
+      "schedule": {
+        "id": "6aca37ab38deababb8f6165c",
+        "status": "Processed",
+        "courseCount": 5,
+        "issues": []
+      }
+    },
+    {
+      "studentId": "61-10009",
+      "email": "fatma.hammouda@student.guc.edu.eg",
+      "type": "normal",
+      "semester": 8,
+      "major": "DMET",
+      "gpa": 3.33,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {
+        "completed": 28,
+        "failed": 13,
+        "current": 6
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH203, MATH301, MATH401, COMM401, CSEN601, DMET603, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete all English courses, including RPW: RPW401.",
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has 6 remaining failed courses. An exit exam is only possible when exactly one remains."
+      },
+      "schedule": null
+    },
+    {
+      "studentId": "61-10010",
+      "email": "abdelrahman.aiad@student.guc.edu.eg",
+      "type": "normal",
+      "semester": 6,
+      "major": "CSEN",
+      "gpa": 2.86,
+      "standing": "Good Academic Standing",
+      "wallet": 50,
+      "academicStatuses": {
+        "completed": 27,
+        "failed": 9,
+        "unattended": 7,
+        "current": 8
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH401, COMM401, DMET602, CSEN603, CSEN604, DE404, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has no remaining failed course."
+      },
+      "schedule": {
+        "id": "6afcce816791e9598db733ab",
+        "status": "Processed",
+        "courseCount": 6,
+        "issues": []
+      }
+    },
+    {
+      "studentId": "64-18811",
+      "email": "seif.amin@student.guc.edu.eg",
+      "type": "normal",
+      "semester": 6,
+      "major": "CSEN",
+      "gpa": 2.5,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {},
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH103, CHEMP102, CHEMT102, PHYS101, EDPT201, MATH203, PHYS202, CSEN202, ENGD301, ELCT201, MATH301, PHYSP301, PHYST301, ELCT301, CSEN301, MATH401, CSEN403, CSIS402, CSEN401, ELCT401, COMM401, MATH501, DMET501, CSEN501, CSEN503, CSEN605, CSEN502, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, AS102, SM101, CPS402, RPW401, DE101, DE202, DE303, DE404, TEST102, CSEN102, DEMO101."
+        ],
+        "issues": []
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has no remaining failed course."
+      },
+      "schedule": {
+        "id": "6af42716bb420389fac48b7f",
+        "status": "Processed",
+        "courseCount": 1,
+        "issues": []
+      }
+    },
+    {
+      "studentId": "64-18823",
+      "email": "nour.nabil@student.guc.edu.eg",
+      "type": "normal",
+      "semester": 6,
+      "major": "CSEN",
+      "gpa": 2.5,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {},
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH103, CHEMP102, CHEMT102, PHYS101, EDPT201, MATH203, PHYS202, CSEN202, ENGD301, ELCT201, MATH301, PHYSP301, PHYST301, ELCT301, CSEN301, MATH401, CSEN403, CSIS402, CSEN401, ELCT401, COMM401, MATH501, DMET501, CSEN501, CSEN503, CSEN605, CSEN502, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, AS102, SM101, CPS402, RPW401, DE101, DE202, DE303, DE404, TEST102, CSEN102, DEMO101."
+        ],
+        "issues": []
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has no remaining failed course."
+      },
+      "schedule": {
+        "id": "6af42767bb420389fac48b84",
+        "status": "Processed",
+        "courseCount": 6,
+        "issues": []
+      }
+    },
+    {
+      "studentId": "64-18839",
+      "email": "yassin.kamel@student.guc.edu.eg",
+      "type": "normal",
+      "semester": 6,
+      "major": "CSEN",
+      "gpa": 2.5,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {},
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH103, CHEMP102, CHEMT102, PHYS101, EDPT201, MATH203, PHYS202, CSEN202, ENGD301, ELCT201, MATH301, PHYSP301, PHYST301, ELCT301, CSEN301, MATH401, CSEN403, CSIS402, CSEN401, ELCT401, COMM401, MATH501, DMET501, CSEN501, CSEN503, CSEN605, CSEN502, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, AS102, SM101, CPS402, RPW401, DE101, DE202, DE303, DE404, TEST102, CSEN102, DEMO101."
+        ],
+        "issues": []
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has no remaining failed course."
+      },
+      "schedule": {
+        "id": "6af4277bbb420389fac48b86",
+        "status": "Processed",
+        "courseCount": 6,
+        "issues": []
+      }
+    },
+    {
+      "studentId": "64-18741",
+      "email": "youssef-mostafa@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 5,
+      "major": "CSEN",
+      "gpa": 2.45,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {
+        "failed": 5
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: MATH103, CHEMT102, PHYS101, EDPT201, MATH203, PHYS202, CSEN202, ENGD301, ELCT201, MATH301, PHYST301, CSEN301, MATH401, CSEN403, CSIS402, CSEN401, ELCT401, COMM401, MATH501, DMET501, CSEN501, CSEN503, CSEN605, CSEN502, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, AS102, SM101, CPS402, RPW401, DE202, DE404, TEST102, CSEN102, DEMO101."
+        ],
+        "issues": [
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has 5 remaining failed courses. An exit exam is only possible when exactly one remains."
+      },
+      "schedule": {
+        "id": "6b07329d7a4cd8c7a93badb2",
+        "status": "Ready for Student Review",
+        "courseCount": 8,
+        "issues": {
+          "valid": true,
+          "issues": [],
+          "selectedCreditHours": 32,
+          "allowedCreditHours": 30,
+          "approvedExtraCreditHours": 2,
+          "maximumCreditHours": 32
+        }
+      }
+    },
+    {
+      "studentId": "63-16284",
+      "email": "malak.hassan@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 7,
+      "major": "CSEN",
+      "gpa": 3.8,
+      "standing": "Probation",
+      "wallet": 0,
+      "academicStatuses": {
+        "completed": 44
+      },
+      "bachelor": {
+        "status": "Eligible",
+        "exception": false,
+        "missing": [],
+        "issues": []
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has no remaining failed course."
+      },
+      "schedule": {
+        "id": "6b0836247a4cd8c7a93e0dd6",
+        "status": "Draft",
+        "courseCount": 2,
+        "issues": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "MISSING_REQUIRED_SLOTS",
+              "message": "CSEN701: assign a lecture group.",
+              "courseCode": "CSEN701"
+            },
+            {
+              "code": "MISSING_REQUIRED_SLOTS",
+              "message": "CSEN701: assign a tutorial group.",
+              "courseCode": "CSEN701"
+            },
+            {
+              "code": "MISSING_REQUIRED_SLOTS",
+              "message": "CSEN702: assign a tutorial group.",
+              "courseCode": "CSEN702"
+            },
+            {
+              "code": "MISSING_REQUIRED_SLOTS",
+              "message": "CSEN702: assign a lecture group.",
+              "courseCode": "CSEN702"
+            }
+          ],
+          "selectedCreditHours": 10,
+          "allowedCreditHours": 21,
+          "approvedExtraCreditHours": 0,
+          "maximumCreditHours": 21
+        }
+      }
+    },
+    {
+      "studentId": "61-10011",
+      "email": "youssef.mostafa@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 8,
+      "major": "CSEN",
+      "gpa": 2.2,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {
+        "completed": 44
+      },
+      "bachelor": {
+        "status": "Eligible",
+        "exception": false,
+        "missing": [],
+        "issues": []
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has no remaining failed course."
+      },
+      "schedule": {
+        "id": "6b075f4e7a4cd8c7a93c0ffe",
+        "status": "Draft",
+        "courseCount": 0,
+        "issues": {
+          "valid": true,
+          "issues": [],
+          "selectedCreditHours": 0,
+          "allowedCreditHours": 0,
+          "approvedExtraCreditHours": 0,
+          "maximumCreditHours": 0
+        }
+      }
+    },
+    {
+      "studentId": "63-16327",
+      "email": "farida.ibrahim@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 8,
+      "major": "DMET",
+      "gpa": 2.6,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {
+        "completed": 42,
+        "failed": 2
+      },
+      "bachelor": {
+        "status": "Eligible",
+        "exception": true,
+        "missing": [],
+        "issues": []
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has 2 remaining failed courses. An exit exam is only possible when exactly one remains."
+      },
+      "schedule": {
+        "id": "6b07624d7a4cd8c7a93c200a",
+        "status": "Draft",
+        "courseCount": 0,
+        "issues": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course CSEN601, or obtain approval for its removal.",
+              "courseCode": "CSEN601"
+            },
+            {
+              "code": "MISSING_MANDATORY_COURSE",
+              "message": "Add mandatory course CSEN602, or obtain approval for its removal.",
+              "courseCode": "CSEN602"
+            }
+          ],
+          "selectedCreditHours": 0,
+          "allowedCreditHours": 0,
+          "approvedExtraCreditHours": 0,
+          "maximumCreditHours": 0
+        }
+      }
+    },
+    {
+      "studentId": "65-12956",
+      "email": "omar.mahmoud@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 3,
+      "major": "undeclared",
+      "gpa": 2.4,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {},
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "A declared CSEN or DMET major is required.",
+          "Curriculum data is missing for semesters: 1, 2, 3, 4, 5, 6.",
+          "English curriculum data is missing: AS102, SM101, CPS402, RPW401."
+        ],
+        "issues": []
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has no remaining failed course."
+      },
+      "schedule": null
+    },
+    {
+      "studentId": "63-16418",
+      "email": "jana.adel@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 8,
+      "major": "DMET",
+      "gpa": 3.9,
+      "standing": "Probation",
+      "wallet": 0,
+      "academicStatuses": {
+        "completed": 43,
+        "failed": 1
+      },
+      "bachelor": {
+        "status": "Not eligible",
+        "exception": false,
+        "missing": [],
+        "issues": [
+          "Complete all English courses, including RPW: RPW401.",
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": true,
+        "course": "RPW401",
+        "reason": null
+      },
+      "schedule": null
+    },
+    {
+      "studentId": "66-11873",
+      "email": "ziad.fathy@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 2,
+      "major": "CSEN",
+      "gpa": 2.5,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {
+        "unattended": 1
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: CHEMP102, CHEMT102, PHYS101, EDPT201, MATH203, PHYS202, CSEN202, ENGD301, ELCT201, MATH301, PHYSP301, PHYST301, ELCT301, CSEN301, MATH401, CSEN403, CSIS402, CSEN401, ELCT401, COMM401, MATH501, DMET501, CSEN501, CSEN503, CSEN605, CSEN502, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, AS102, SM101, CPS402, RPW401, DE101, DE202, DE303, DE404, TEST102, CSEN102, DEMO101."
+        ],
+        "issues": [
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "error": "The advising credit-hour allowance is configured for semester 3 onward"
+      },
+      "schedule": null
+    },
+    {
+      "studentId": "61-10012",
+      "email": "omar.nabil@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 9,
+      "major": "CSEN",
+      "gpa": 2.4,
+      "standing": "Good Academic Standing",
+      "wallet": 0,
+      "academicStatuses": {
+        "completed": 44
+      },
+      "bachelor": {
+        "status": "Eligible",
+        "exception": false,
+        "missing": [],
+        "issues": []
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has no remaining failed course."
+      },
+      "schedule": {
+        "id": "6b07668b7a4cd8c7a93c3016",
+        "status": "Draft",
+        "courseCount": 1,
+        "issues": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "MISSING_REQUIRED_SLOTS",
+              "message": "CSEN901: assign a lecture group.",
+              "courseCode": "CSEN901"
+            },
+            {
+              "code": "MISSING_REQUIRED_SLOTS",
+              "message": "CSEN901: assign a tutorial group.",
+              "courseCode": "CSEN901"
+            }
+          ],
+          "selectedCreditHours": 4,
+          "allowedCreditHours": 4,
+          "approvedExtraCreditHours": 4,
+          "maximumCreditHours": 4
+        }
+      }
+    },
+    {
+      "studentId": "62-15632",
+      "email": "mariam.saad@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 10,
+      "major": "CSEN",
+      "gpa": 2.5,
+      "standing": "Good Academic Standing",
+      "wallet": 20000,
+      "academicStatuses": {
+        "completed": 44
+      },
+      "bachelor": {
+        "status": "Eligible",
+        "exception": false,
+        "missing": [],
+        "issues": []
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has no remaining failed course."
+      },
+      "schedule": null
+    },
+    {
+      "studentId": "64-18906",
+      "email": "adam.salah@student.guc.edu.eg",
+      "type": "advising",
+      "advisor": "ahmed.hassan@guc.edu.eg",
+      "semester": 5,
+      "major": "CSEN",
+      "gpa": 2.5,
+      "standing": "Good Academic Standing",
+      "wallet": 5000,
+      "academicStatuses": {
+        "failed": 6
+      },
+      "bachelor": {
+        "status": "Cannot determine eligibility",
+        "exception": false,
+        "missing": [
+          "Academic results are missing for: CHEMP102, MATH203, PHYS202, CSEN202, ENGD301, ELCT201, MATH301, PHYSP301, PHYST301, ELCT301, CSEN301, MATH401, CSEN403, CSIS402, CSEN401, ELCT401, COMM401, MATH501, DMET501, CSEN501, CSEN503, CSEN605, CSEN502, CSEN601, CSEN602, MNGT601, DMET602, CSEN603, CSEN604, AS102, SM101, CPS402, RPW401, DE202, DE303, DE404, TEST102, DEMO101."
+        ],
+        "issues": [
+          "Complete semesters 1–6. Only one or two failed courses may remain, and all English courses must be complete."
+        ]
+      },
+      "exit": {
+        "eligible": false,
+        "reason": "The student has 6 remaining failed courses. An exit exam is only possible when exactly one remains."
+      },
+      "schedule": null
+    }
+  ],
+  "normalSchedules": [
+    {
+      "student": "61-10008",
+      "status": "Processed",
+      "group": "G1",
+      "codes": [
+        "CSEN701",
+        "CSEN702",
+        "CSEN703",
+        "CSEN704",
+        "DMET502"
+      ],
+      "term": "Winter 2026/2027"
+    },
+    {
+      "student": "61-10007",
+      "status": "Processed",
+      "group": "G1",
+      "codes": [
+        "CSEN704"
+      ],
+      "term": "Winter 2026/2027"
+    },
+    {
+      "student": "64-18811",
+      "status": "Processed",
+      "group": "G2",
+      "codes": [
+        "CSEN601"
+      ],
+      "term": "Winter 2026/2027"
+    },
+    {
+      "student": "64-18823",
+      "status": "Processed",
+      "group": "G3",
+      "codes": [
+        "CSEN601",
+        "CSEN602",
+        "CSEN603",
+        "CSEN604",
+        "DMET602",
+        "MNGT601"
+      ],
+      "term": "Winter 2026/2027"
+    },
+    {
+      "student": "64-18839",
+      "status": "Processed",
+      "group": "G3",
+      "codes": [
+        "CSEN601",
+        "CSEN602",
+        "CSEN603",
+        "CSEN604",
+        "DMET602",
+        "MNGT601"
+      ],
+      "term": "Winter 2026/2027"
+    },
+    {
+      "student": "61-10006",
+      "status": "Processed",
+      "group": "G4",
+      "codes": [
+        "CSEN601",
+        "CSEN602",
+        "CSEN603",
+        "CSEN604",
+        "DMET602",
+        "MNGT601"
+      ],
+      "term": "Winter 2026/2027"
+    },
+    {
+      "student": "61-10010",
+      "status": "Processed",
+      "group": "G3",
+      "codes": [
+        "CSEN601",
+        "CSEN602",
+        "CSEN603",
+        "CSEN604",
+        "DMET602",
+        "MNGT601"
+      ],
+      "term": "Winter 2026/2027"
+    }
+  ],
+  "requestTypes": {
+    "swaprequests": {
+      "statuses": {
+        "Completed": 4,
+        "Withdrawn": 4,
+        "Expired": 1,
+        "Open": 1
+      },
+      "records": [
+        {
+          "id": "6af42c886d6ef9d495a80fca",
+          "student": "64-18811",
+          "status": "Completed",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-11T08:51:20.756Z",
+          "submitted": "2026-11-11T08:51:20.753Z"
+        },
+        {
+          "id": "6af42f0e6d6ef9d495a8103b",
+          "student": "64-18839",
+          "status": "Withdrawn",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-11T09:02:06.211Z",
+          "submitted": "2026-11-11T09:02:06.210Z"
+        },
+        {
+          "id": "6af42f716d6ef9d495a81064",
+          "student": "64-18839",
+          "status": "Completed",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-11T09:03:45.074Z",
+          "submitted": "2026-11-11T09:03:45.073Z"
+        },
+        {
+          "id": "6af42f846d6ef9d495a81094",
+          "student": "64-18823",
+          "status": "Withdrawn",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-11T09:04:04.451Z",
+          "submitted": "2026-11-11T09:04:04.451Z"
+        },
+        {
+          "id": "6af430946d6ef9d495a810e3",
+          "student": "64-18839",
+          "status": "Completed",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-11T09:08:36.133Z",
+          "submitted": "2026-11-11T09:08:36.132Z"
+        },
+        {
+          "id": "6af431836d6ef9d495a81133",
+          "student": "64-18811",
+          "status": "Expired",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-11T09:12:35.524Z",
+          "submitted": "2026-11-11T09:12:35.524Z"
+        },
+        {
+          "id": "6b07492b278be5c038612c15",
+          "student": "61-10010",
+          "status": "Completed",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-25T20:46:35.507Z",
+          "submitted": "2026-11-25T20:46:35.503Z"
+        },
+        {
+          "id": "6b074b60278be5c038613053",
+          "student": "61-10006",
+          "status": "Withdrawn",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-25T20:56:00.372Z",
+          "submitted": "2026-11-25T20:56:00.371Z"
+        },
+        {
+          "id": "6b08170ab140796fc8b0fba3",
+          "student": "61-10006",
+          "status": "Withdrawn",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-26T11:24:58.901Z",
+          "submitted": "2026-11-26T11:24:58.899Z"
+        },
+        {
+          "id": "6b081794b140796fc8b0fd9f",
+          "student": "61-10010",
+          "status": "Open",
+          "term": "Winter 2026/2027",
+          "created": "2026-11-26T11:27:16.788Z",
+          "submitted": "2026-11-26T11:27:16.787Z"
+        }
+      ]
+    },
+    "slotchangerequests": {
+      "statuses": {
+        "Withdrawn": 4,
+        "Rejected": 2,
+        "Approved": 1
+      },
+      "records": [
+        {
+          "id": "6af4368f6d6ef9d495a81567",
+          "student": "61-10001",
+          "status": "Withdrawn",
+          "term": "",
+          "course": "AS102",
+          "created": "2026-11-11T09:34:07.774Z",
+          "submitted": "2026-11-11T09:34:07.774Z"
+        },
+        {
+          "id": "6af4369d6d6ef9d495a8158a",
+          "student": "61-10001",
+          "status": "Rejected",
+          "term": "",
+          "course": "AS102",
+          "created": "2026-11-11T09:34:21.844Z",
+          "submitted": "2026-11-11T09:34:21.844Z"
+        },
+        {
+          "id": "6b07512f278be5c038613328",
+          "student": "61-10004",
+          "status": "Withdrawn",
+          "term": "Winter 2026/2027",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "course": "DE101",
+          "created": "2026-11-25T21:20:47.962Z",
+          "submitted": "2026-11-25T21:20:47.961Z"
+        },
+        {
+          "id": "6b081961b140796fc8b0ff64",
+          "student": "61-10004",
+          "status": "Withdrawn",
+          "term": "Winter 2026/2027",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "course": "DE101",
+          "created": "2026-11-26T11:34:57.864Z",
+          "submitted": "2026-11-26T11:34:57.863Z"
+        },
+        {
+          "id": "6b081cef36176f6c2f2abfb2",
+          "student": "61-10004",
+          "status": "Rejected",
+          "term": "Winter 2026/2027",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "course": "PHYSP301",
+          "created": "2026-11-26T11:50:07.116Z",
+          "submitted": "2026-11-26T11:50:07.115Z"
+        },
+        {
+          "id": "6b081faa95a3e0af14fb0e3f",
+          "student": "61-10004",
+          "status": "Withdrawn",
+          "term": "Winter 2026/2027",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "course": "DE101",
+          "created": "2026-11-26T12:01:46.788Z",
+          "submitted": "2026-11-26T12:01:46.787Z"
+        },
+        {
+          "id": "6b08276a95a3e0af14fb1044",
+          "student": "61-10004",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "course": "DE101",
+          "created": "2026-11-26T12:34:50.136Z",
+          "submitted": "2026-11-26T12:34:50.136Z"
+        }
+      ]
+    },
+    "mandatoryremovalrequests": {
+      "statuses": {
+        "Approved": 3,
+        "Pending": 2,
+        "Rejected": 1
+      },
+      "records": [
+        {
+          "id": "6af0b2b6259da501c4e48808",
+          "student": "61-10002",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "sara.mohamed@guc.edu.eg",
+          "course": "PHYS202",
+          "created": "2026-11-08T17:34:46.577Z",
+          "submitted": "2026-11-08T17:34:46.577Z"
+        },
+        {
+          "id": "6af0edae05be84e20933a2f8",
+          "student": "61-10001",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "noha.hamid@guc.edu.eg",
+          "course": "MATH203",
+          "created": "2026-11-08T21:46:22.263Z",
+          "submitted": "2026-11-08T21:46:22.259Z"
+        },
+        {
+          "id": "6af3ae926657620bef93a0c6",
+          "student": "61-10003",
+          "status": "Pending",
+          "term": "Winter 2026/2027",
+          "advisor": "sara.mohamed@guc.edu.eg",
+          "course": "CHEMP102",
+          "created": "2026-11-10T23:53:54.143Z",
+          "submitted": "2026-11-10T23:53:54.141Z"
+        },
+        {
+          "id": "6af3aede6657620bef93a0cb",
+          "student": "61-10003",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "sara.mohamed@guc.edu.eg",
+          "course": "CSEN202",
+          "created": "2026-11-10T23:55:10.785Z",
+          "submitted": "2026-11-10T23:55:10.785Z"
+        },
+        {
+          "id": "6af5b74ce89a2db6ab745534",
+          "student": "61-10004",
+          "status": "Rejected",
+          "term": "Winter 2026/2027",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "course": "EDPT201",
+          "created": "2026-11-12T12:55:40.663Z",
+          "submitted": "2026-11-12T12:55:40.660Z"
+        },
+        {
+          "id": "6b083e793c239aeb6b457449",
+          "student": "61-10001",
+          "status": "Pending",
+          "term": "Winter 2027/2028",
+          "advisor": "noha.hamid@guc.edu.eg",
+          "course": "AS102",
+          "created": "2026-11-26T14:13:13.848Z",
+          "submitted": "2026-11-26T14:13:13.847Z"
+        }
+      ]
+    },
+    "extrahoursrequests": {
+      "statuses": {
+        "Approved": 7,
+        "Withdrawn": 1,
+        "Cancelled": 2
+      },
+      "records": [
+        {
+          "id": "6af0d1a60699e36ad3f4213c",
+          "student": "61-10003",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "sara.mohamed@guc.edu.eg",
+          "settlement": "Awaiting Payment Choice",
+          "total": 2000,
+          "created": "2026-11-08T19:46:46.383Z",
+          "submitted": "2026-11-08T19:46:46.374Z"
+        },
+        {
+          "id": "6af0d4870699e36ad3f4216c",
+          "student": "61-10005",
+          "status": "Withdrawn",
+          "term": "Winter 2026/2027",
+          "advisor": "yasmine.khaled@guc.edu.eg",
+          "settlement": "Cancelled",
+          "total": 2400,
+          "created": "2026-11-08T19:59:03.189Z",
+          "submitted": "2026-11-08T19:59:03.188Z"
+        },
+        {
+          "id": "6af0d7f80699e36ad3f42223",
+          "student": "61-10004",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "noha.hamid@guc.edu.eg",
+          "settlement": "Paid",
+          "total": 2400,
+          "created": "2026-11-08T20:13:44.155Z",
+          "submitted": "2026-11-08T20:13:44.154Z"
+        },
+        {
+          "id": "6af4e7a431b5299ea5899c8d",
+          "student": "61-10005",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "yasmine.khaled@guc.edu.eg",
+          "settlement": "Paid",
+          "total": 800,
+          "created": "2026-11-11T22:09:40.303Z",
+          "submitted": "2026-11-11T22:09:40.301Z"
+        },
+        {
+          "id": "6af4e86031b5299ea5899cb7",
+          "student": "61-10003",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "sara.mohamed@guc.edu.eg",
+          "settlement": "Awaiting Payment Choice",
+          "total": 800,
+          "created": "2026-11-11T22:12:48.805Z",
+          "submitted": "2026-11-11T22:12:48.804Z"
+        },
+        {
+          "id": "6af4ef3931b5299ea5899d86",
+          "student": "61-10005",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "yasmine.khaled@guc.edu.eg",
+          "settlement": "Deferred to Next Installment",
+          "total": 800,
+          "created": "2026-11-11T22:42:01.835Z",
+          "submitted": "2026-11-11T22:42:01.834Z"
+        },
+        {
+          "id": "6b0732415dc7e6ed5b19d6d7",
+          "student": "64-18741",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "settlement": "Paid",
+          "total": 1600,
+          "created": "2026-11-25T19:08:49.233Z",
+          "submitted": "2026-11-25T19:08:48.851Z"
+        },
+        {
+          "id": "6b076699d4bd1147f694a6e5",
+          "student": "61-10012",
+          "status": "Approved",
+          "term": "Winter 2026/2027",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "settlement": "Deferred to Next Installment",
+          "total": 3200,
+          "created": "2026-11-25T22:52:09.321Z",
+          "submitted": "2026-11-25T22:52:09.318Z"
+        },
+        {
+          "id": "6b084d125a9190153ee8e0b0",
+          "student": "64-18906",
+          "status": "Cancelled",
+          "term": "Winter 2028/2029",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "settlement": "Refunded",
+          "total": 800,
+          "created": "2026-11-26T15:15:30.752Z",
+          "submitted": "2026-11-26T15:15:30.752Z"
+        },
+        {
+          "id": "6b084d195a9190153ee8e10f",
+          "student": "64-18741",
+          "status": "Cancelled",
+          "term": "Winter 2028/2029",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "settlement": "Cancelled",
+          "total": 1600,
+          "created": "2026-11-26T15:15:37.734Z",
+          "submitted": "2026-11-26T15:15:37.734Z"
+        }
+      ]
+    },
+    "exitexamrequests": {
+      "statuses": {
+        "Approved": 3
+      },
+      "records": [
+        {
+          "id": "6af225b7b2f3556894c2f166",
+          "student": "61-10002",
+          "status": "Approved",
+          "term": "",
+          "advisor": "sara.mohamed@guc.edu.eg",
+          "course": "CSEN403",
+          "created": "2026-11-09T19:57:43.525Z",
+          "submitted": "2026-11-03T19:57:43.511Z"
+        },
+        {
+          "id": "6af225b7b2f3556894c2f167",
+          "student": "61-10005",
+          "status": "Approved",
+          "term": "",
+          "advisor": "yasmine.khaled@guc.edu.eg",
+          "course": "CSEN401",
+          "created": "2026-11-09T19:57:43.938Z",
+          "submitted": "2026-11-07T19:57:43.937Z"
+        },
+        {
+          "id": "6b074e0c48a91e0d5ab318c5",
+          "student": "63-16418",
+          "status": "Approved",
+          "term": "",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "course": "RPW401",
+          "created": "2026-11-25T21:07:24.421Z",
+          "submitted": "2026-11-25T21:07:24.421Z"
+        }
+      ]
+    },
+    "graduationplans": {
+      "statuses": {
+        "Submitted": 3,
+        "Accepted": 1,
+        "Draft": 2
+      },
+      "records": [
+        {
+          "id": "6af225b9b2f3556894c2f16e",
+          "student": "61-10002",
+          "status": "Submitted",
+          "term": "",
+          "advisor": "sara.mohamed@guc.edu.eg",
+          "created": "2026-11-09T19:57:45.159Z",
+          "submitted": "2026-11-06T19:57:44.328Z"
+        },
+        {
+          "id": "6af225b9b2f3556894c2f171",
+          "student": "61-10003",
+          "status": "Accepted",
+          "term": "",
+          "advisor": "sara.mohamed@guc.edu.eg",
+          "created": "2026-11-09T19:57:45.556Z",
+          "submitted": "2026-10-30T19:57:44.328Z"
+        },
+        {
+          "id": "6af225bab2f3556894c2f176",
+          "student": "61-10004",
+          "status": "Submitted",
+          "term": "",
+          "advisor": "noha.hamid@guc.edu.eg",
+          "created": "2026-11-09T19:57:46.007Z",
+          "submitted": "2026-11-04T19:57:44.328Z"
+        },
+        {
+          "id": "6af225bab2f3556894c2f17b",
+          "student": "61-10005",
+          "status": "Submitted",
+          "term": "",
+          "advisor": "yasmine.khaled@guc.edu.eg",
+          "created": "2026-11-09T19:57:46.406Z",
+          "submitted": "2026-11-08T19:57:44.328Z"
+        },
+        {
+          "id": "6af920e864c49487d0f968a8",
+          "student": "61-10001",
+          "status": "Draft",
+          "term": "",
+          "advisor": "noha.hamid@guc.edu.eg",
+          "created": "2026-11-15T03:03:04.971Z",
+          "submitted": null
+        },
+        {
+          "id": "6b0752b848a91e0d5ab31911",
+          "student": "63-16327",
+          "status": "Draft",
+          "term": "",
+          "advisor": "ahmed.hassan@guc.edu.eg",
+          "created": "2026-11-25T21:27:20.063Z",
+          "submitted": null
+        }
+      ]
+    }
+  },
+  "payments": [
+    {
+      "id": "6af4ed1f31b5299ea5899d5e",
+      "student": "61-10005",
+      "status": "Paid",
+      "amount": 800,
+      "provider": null,
+      "request": "6af4e7a431b5299ea5899c8d",
+      "date": "2026-11-11T22:33:03.849Z"
+    },
+    {
+      "id": "6af4f00d31b5299ea5899dfc",
+      "student": "61-10005",
+      "status": "Deferred",
+      "amount": 800,
+      "provider": null,
+      "request": "6af4ef3931b5299ea5899d86",
+      "date": "2026-11-11T22:45:33.379Z"
+    },
+    {
+      "id": "6af4f1a731b5299ea5899eb4",
+      "student": "61-10004",
+      "status": "Failed",
+      "amount": 2400,
+      "provider": "sandbox",
+      "request": "6af0d7f80699e36ad3f42223",
+      "date": "2026-11-11T22:52:23.587Z"
+    },
+    {
+      "id": "6af4f1d731b5299ea5899eeb",
+      "student": "61-10004",
+      "status": "Paid",
+      "amount": 2400,
+      "provider": "sandbox",
+      "request": "6af0d7f80699e36ad3f42223",
+      "date": "2026-11-11T22:53:11.613Z"
+    },
+    {
+      "id": "6b0732415dc7e6ed5b19d6dd",
+      "student": "64-18741",
+      "status": "Paid",
+      "amount": 1600,
+      "provider": null,
+      "request": "6b0732415dc7e6ed5b19d6d7",
+      "date": "2026-11-25T19:08:49.588Z"
+    },
+    {
+      "id": "6b08351f131e0a624f368bfc",
+      "student": "61-10012",
+      "status": "Deferred",
+      "amount": 3200,
+      "provider": null,
+      "request": "6b076699d4bd1147f694a6e5",
+      "date": "2026-11-26T13:33:19.384Z"
+    },
+    {
+      "id": "6b084d135a9190153ee8e0b5",
+      "student": "64-18906",
+      "status": "Refunded",
+      "amount": 800,
+      "provider": null,
+      "request": "6b084d125a9190153ee8e0b0",
+      "date": "2026-11-26T15:15:31.110Z"
+    },
+    {
+      "id": "6b084d1a5a9190153ee8e114",
+      "student": "64-18741",
+      "status": "Cancelled",
+      "amount": 1600,
+      "provider": null,
+      "request": "6b084d195a9190153ee8e10f",
+      "date": "2026-11-26T15:15:38.088Z"
+    }
+  ],
+  "history": {
+    "notifications": {
+      "advisor_assigned": 15,
+      "advisor_unassigned": 13,
+      "advising_deadline_reminder": 15,
+      "swap_opened": 10,
+      "swap_available": 20,
+      "swap_completed": 8,
+      "swap_expired": 1,
+      "schedule_processed": 5,
+      "schedule_reopened": 4,
+      "schedule_ready_for_review": 6,
+      "slot_change_submitted": 7,
+      "slot_change_withdrawn": 4,
+      "slot_change_decided": 3,
+      "extra_hours_requested": 4,
+      "extra_hours_decided": 5,
+      "payment_completed": 2,
+      "deferred_charge_created": 2,
+      "payment_failed": 1,
+      "graduation_plan_decided": 1,
+      "exit_exam_decided": 4,
+      "exit_exam_requested": 1,
+      "mandatory_removal_requested": 1,
+      "financial_reversal_requested": 2,
+      "refund_issued": 1,
+      "deferred_charge_cancelled": 1
+    },
+    "activities": {
+      "Processed": 13,
+      "Reopened": 10
+    },
+    "preferenceStudents": [
+      {
+        "student": "61-10004",
+        "term": "Winter 2026/2027",
+        "preferences": 4
+      },
+      {
+        "student": "61-10002",
+        "term": "Winter 2026/2027",
+        "preferences": 3
+      },
+      {
+        "student": "63-16284",
+        "term": "Winter 2026/2027",
+        "preferences": 3
+      },
+      {
+        "student": "62-15632",
+        "term": "Spring 2026/2027",
+        "preferences": 2
+      }
+    ],
+    "reminderKeys": [
+      "advising-reminder:6ac0221da070c4df2c1c2e87:7d:6ac0221aa070c4df2c1c2e1b",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:7d:6ac0221aa070c4df2c1c2e1a",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:7d:6ac0221ba070c4df2c1c2e1c",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:7d:6ac02219a070c4df2c1c2e17",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:7d:6ac0221aa070c4df2c1c2e18",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:3d:6ac0221aa070c4df2c1c2e1b",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:3d:6ac0221aa070c4df2c1c2e1a",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:3d:6ac0221aa070c4df2c1c2e18",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:3d:6ac0221ba070c4df2c1c2e1c",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:3d:6ac02219a070c4df2c1c2e17",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:1d:6ac0221aa070c4df2c1c2e1b",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:1d:6ac0221aa070c4df2c1c2e1a",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:1d:6ac0221aa070c4df2c1c2e18",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:1d:6ac0221ba070c4df2c1c2e1c",
+      "advising-reminder:6ac0221da070c4df2c1c2e87:1d:6ac02219a070c4df2c1c2e17"
+    ]
+  },
+  "integrations": {
+    "email": "configuration valid (not delivery-tested)",
+    "calendar": {
+      "configured": true,
+      "tokenEncryptionKeyPresent": true,
+      "connections": []
+    },
+    "payment": {
+      "provider": "sandbox",
+      "stripeTestKeyPresent": false
+    },
+    "scheduledJobsDisabled": false
+  }
+}

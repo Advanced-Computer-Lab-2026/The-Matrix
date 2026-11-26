@@ -33,7 +33,7 @@ export function ScheduleActivityHistory({ ctx, student }) {
   }
 
   return (
-    <Panel title={student ? "Schedule activity history" : "All advising students"}
+    <Panel className="schedule-activity-history" title={student ? "Schedule activity history" : "All advising students"}
       action={<Button variant="outlined" disabled={exporting || list.loading || !total || ctx.demo} onClick={exportCsv}>
         {exporting ? "Exporting…" : `Export CSV (${total})`}
       </Button>}>

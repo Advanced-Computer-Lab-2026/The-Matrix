@@ -12,6 +12,24 @@
 }
 
 body { font-family: var(--font-body); }
+.portal-app .slot-request-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; max-width: 1200px; margin: 12px 0 32px; }
+.portal-app .slot-request-facts > div { min-width: 0; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.portal-app .slot-request-facts small { display: block; margin-bottom: 5px; color: var(--muted); font-size: var(--text-small); }
+.portal-app .slot-request-facts b { display: block; font-size: var(--text-body); font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.portal-app .slot-request-facts .slot-request-current,
+.portal-app .slot-request-facts .slot-request-replacement { order: 1; margin-top: 24px; padding: 20px; border: 1px solid #dce1e8; border-radius: 8px; background: #f8f9fb; }
+.portal-app .slot-request-facts .slot-request-replacement { border-top: 3px solid #49648c; padding-top: 18px; }
+.portal-app .slot-request-facts .slot-request-note { order: 2; grid-column: 1 / -1; margin-top: 12px; }
+.portal-app .slot-request-facts .slot-request-response { order: 3; grid-column: 1 / -1; border-bottom: 0; padding: 20px 0; }
+.portal-app .slot-request-response b { max-width: 90ch; white-space: pre-wrap; }
+.slot-request-comparison { margin-top: 28px; }
+.slot-request-comparison h3 { margin: 0 0 14px; font-size: var(--text-subheading); }
+.slot-request-comparison > p { padding: 14px 18px; margin: 0 0 18px; border-radius: 8px; background: #f5f7fa; font-size: var(--text-small); line-height: 1.6; }
+@media (max-width: 600px) { .portal-app .slot-request-facts { grid-template-columns: minmax(0, 1fr); } }
+.preference-note-editor .preference-note-trigger.MuiButton-root { min-height: 36px; padding: 7px 13px; margin: 0; gap: 0; border: 1px solid #d5dce5; border-radius: 8px; background: #f8fafc; color: #334761; font-size: .8rem; font-weight: 600; line-height: 1.4; text-transform: none; white-space: nowrap; }
+.preference-note-editor .preference-note-trigger.MuiButton-root:hover { border-color: #9baec3; background: #edf2f7; }
+.preference-note-editor .preference-note-trigger.MuiButton-root:focus-visible { outline: 2px solid #49648c; outline-offset: 3px; }
+.preference-note-editor .preference-note-trigger.Mui-disabled { color: #9099a5; border-color: #e1e5eb; background: #f5f6f8; }
 h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .portal-app, .portal-app .workspace { background: var(--paper); }
 .portal-app .page-heading { margin-bottom: 32px; }
@@ -250,10 +268,11 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 }
 
 .portal-app .academic-summary { border-radius: 8px; }
+.portal-app .academic-profile-header { background: linear-gradient(110deg, #152641d9, #15264180), var(--campus-image) center / cover; }
 .portal-app .summary-status { background: var(--surface-subtle); }
 .portal-app .payment-document-head { background: var(--accent); border-radius: 6px; }
 .portal-app .payment-document-head.deferred { background: var(--accent); }
-.portal-app .semester-banner-image { background: var(--campus-gradient), var(--campus-image) center / cover; }
+.portal-app .semester-banner-image { background: var(--campus-image) center / cover; }
 .portal-app .semester-banner { border-radius: 8px; }
 .portal-app .semester-banner h1 { font-weight: 700; font-size: clamp(1.75rem, 2.5vw, 2.5rem); line-height: 1.25; }
 .portal-app :is(.schedule-summary, .wallet-balance) {
@@ -279,6 +298,9 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   border-bottom: 2px solid #c6dbd9;
 }
 .portal-app .table-wrap .MuiTableBody-root tr:hover { background: #f0f7f5; }
+.portal-app .completed-courses-table .table-wrap .MuiTableBody-root tr:hover { background: transparent; }
+.portal-app .academic-history-tables .table-wrap .MuiTableBody-root tr:hover { background: transparent; }
+.portal-app .schedule-activity-history .table-wrap .MuiTableBody-root tr:hover { background: transparent; }
 .portal-app :is(.metrics, .profile-metrics, .settlement-summary, .draft-credit-grid) {
   background: linear-gradient(100deg, #e7f3ef80, #eef3f650 65%, transparent);
   border-top-color: #c6dbd9;

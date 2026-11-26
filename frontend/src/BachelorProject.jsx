@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Button, Drawer } from "@mui/material";
+import { Button, Drawer, Tooltip } from "@mui/material";
 import { Badge, ErrorBox, Loading, Notice, Panel, Select, pretty, useResource } from "./components.jsx";
 import "./BachelorProject.css";
 
@@ -10,16 +10,13 @@ export function BachelorProjectStatus({ data, busy, onAdd, onOpenDraft, onOpenEx
     <section className={`bachelor-project-status${assigned ? " is-assigned" : ""}`} aria-label="Bachelor project assignment">
       <div className="bachelor-project-status-icon" aria-hidden="true">{assigned ? "✓" : "◇"}</div>
       <div className="bachelor-project-status-copy">
-        <span className="bachelor-project-eyebrow">{assigned ? "Assignment confirmed" : "Project assignment"}</span>
         <h3>{assigned ? "Bachelor project assigned" : "Bachelor project not assigned yet"}</h3>
         <p className="bachelor-project-term">{termLabel}</p>
-        <p>{assigned ? "The project has been added to this term’s schedule. Additional courses are optional." : "Check eligibility, then add the project to this term’s draft schedule."}</p>
+        {assigned && <p>Added to this term’s schedule. Additional courses are optional.</p>}
       </div>
       {!assigned && <button type="button" className="primary" disabled={busy || !data.canAdd} onClick={onAdd}>{busy ? "Adding…" : "Add bachelor project"}</button>}
     </section>
-    {onOpenEligibility && <Button variant="outlined" aria-haspopup="dialog" onClick={onOpenEligibility}>View eligibility details</Button>}
-    {!assigned && <p><Badge>{data.eligibility.status || (data.eligibility.eligible ? "Eligible" : "Not eligible")}</Badge></p>}
-    {!!data.issues.length && <Notice kind="error"><strong>{assigned ? "Schedule needs attention" : "Before you can add the project"}</strong><ul>{data.issues.map((issue,index) => <li key={index}>{issue}</li>)}</ul></Notice>}
+    <ProjectEligibilityDetails data={data} />
     {assigned && <section className="bachelor-companions" aria-labelledby="bachelor-companions-title">
       <header className="bachelor-companions-heading">
         <div><span className="bachelor-project-eyebrow">Optional</span><h3 id="bachelor-companions-title">Courses alongside the project</h3></div>
@@ -43,6 +40,39 @@ export function BachelorProjectStatus({ data, busy, onAdd, onOpenDraft, onOpenEx
       </details>
     </section>}
   </>;
+}
+
+function ProjectEligibilityDetails({ data }) {
+  const eligibility = data.eligibility;
+  const records = eligibility.missingRecords || [];
+  const issues = [...new Set(data.issues || [])];
+  const missingMessage = issues.find(issue => /Academic results are missing for:/.test(issue));
+  const codes = records.length ? records : (missingMessage?.split("Academic results are missing for:")[1] || "").replace(/\.$/, "").split(",").map(code => ({ code: code.trim() })).filter(course => course.code);
+  const otherIssues = issues.filter(issue => !/Academic results are missing for:/.test(issue)).map(issue => {
+    if (issue.startsWith("Complete semesters")) return "Academic requirements are not met.";
+    if (issue.startsWith("A bachelor project permits")) return "Too many additional courses selected.";
+    if (issue.startsWith("Settle all companion")) return "Extra hours need approval and settlement.";
+    return issue;
+  });
+  const status = eligibility.eligible == null ? "Needs academic results" : eligibility.eligible ? "Eligible" : "Not eligible yet";
+  return <details className="bp-eligibility-overview">
+    <summary>Eligibility details</summary>
+    <p><strong>{status}</strong></p>
+    {!!codes.length && <details className="bp-results-needed">
+      <summary>Courses with missing results ({codes.length})</summary>
+      <p>Update academic history</p>
+      <ul>{codes.map((course, index) => <li key={course._id || course.code || index}><Tooltip title={course.name || course.code} arrow><span tabIndex={0}>{course.code}</span></Tooltip></li>)}</ul>
+    </details>}
+    {!!otherIssues.length && <section className="bp-next-steps"><ul>{otherIssues.map(issue => <li key={issue}>{issue}</li>)}</ul></section>}
+    <details className="bp-project-rules">
+      <summary>Project rules</summary>
+      <ul>
+        <li>Complete semesters 1–6 and English/RPW. Up to 2 failed semester courses may remain if English/RPW is complete.</li>
+        <li>Up to 4 additional courses: 2 core and 2 humanities.</li>
+        <li>Additional courses require extra-hours approval and payment or confirmed deferral.</li>
+      </ul>
+    </details>
+  </details>;
 }
 
 function RequirementList({ items }) {

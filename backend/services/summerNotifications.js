@@ -39,9 +39,9 @@ async function runSummerNotifications({ now = new Date() } = {}) {
             recipients = (await Student.find({ _id: { $in: students } }).select('user').lean()).map(s => id(s.user));
         } else recipients = (await User.find({ enrollmentStatus: 'active', role: { $in: ['normal_student', 'advising_student'] } }).select('_id').lean()).map(id);
         for (const recipient of new Set(qa.recipients(period, recipients))) {
-            const key = `${period._id}:reminder:${confirmation ? 'confirmation' : 'requests'}:${window}:${recipient}`;
+            const key = `${period._id}:reminder:${confirmation ? 'confirmation' : 'requests'}:${deadline.toISOString()}:${window}:${recipient}`;
             try { await Event.updateOne({ key }, { $setOnInsert: { period: period._id, recipient, title: 'Summer request deadline reminder',
-                message: `${confirmation ? 'Confirmation' : 'Submission'} closes ${deadline.toLocaleString('en-GB', { timeZone: 'Africa/Cairo' })} (Cairo).` } }, { upsert: true }); }
+                message: `${confirmation ? 'Confirmation' : 'Submission'} closes ${new Date(deadline.getTime() - 1).toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' })} (Cairo).` } }, { upsert: true }); }
             catch (error) { if (error.code !== 11000) throw error; }
         }
     }

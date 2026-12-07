@@ -15,7 +15,7 @@ test('wrong major is ineligible', () => assert.equal(check({ student: { ...stude
 test('completed courses cannot be repeated', () => assert.equal(check({ records: [{ course, term: past, status: 'completed', attemptNumber: 1, assessmentPeriod: 'Regular' }] }).eligible, false));
 test('missing prerequisites are rejected', () => assert.equal(check({ course: { ...course, prerequisites: ['p'] } }).eligible, false));
 test('failed courses remain eligible', () => assert.equal(check({ records: [{ course, term: past, status: 'failed', attemptNumber: 1, assessmentPeriod: 'Regular' }] }).eligible, true));
-test('non-Summer catalog courses are ineligible', () => assert.equal(check({ course: { ...course, offeringSeasons: ['Winter'] } }).eligible, false));
+test('explicit coordinator authorization permits catalog courses without a Summer season tag', () => assert.equal(check({ course: { ...course, offeringSeasons: ['Winter'] } }).eligible, true));
 test('conditional prerequisite becomes invalid at final revalidation', () => {
     const extra = { course: { ...course, prerequisites: ['p'] }, records: [{ course: { ...course, _id: 'p', code: 'PRE' }, term: past, status: 'current', attemptNumber: 1 }], policy: { ...policy, prerequisites: 'conditional_current' } };
     assert.equal(check(extra).conditional, true); assert.equal(check(extra).eligible, true);
@@ -57,3 +57,6 @@ test('proposed schedules detect overlapping sessions', () => {
     assert.throws(() => P.validateProposal({ sessions: [{ day: 'Sunday', startTime: '25:00', endTime: '26:00' }] }));
 });
 test('missing proposal data is explicitly conditional', () => assert.equal(P.proposalConditions({}).length, 3));
+
+test('confirmation cannot be bypassed to enter review', () => { const p = { ...period(), status: 'REQUESTS_CLOSED' }; assert.throws(() => P.assertTransition(p, 'UNDER_REVIEW', new Date('2091-06-21Z'))); });
+test('missing confirmation boundaries fail closed', () => assert.throws(() => P.assertWindow({ ...period(), status: 'CONFIRMATION_OPEN', confirmationOpen: undefined }, 'confirmation', new Date('2091-06-15Z'))));

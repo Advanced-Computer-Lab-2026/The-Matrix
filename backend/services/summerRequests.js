@@ -14,9 +14,11 @@ const Offering = require('../models/CourseOffering');
 const GraduationPlan = require('../models/GraduationPlan');
 const Schedule = require('../models/Schedule');
 const P = require('./summerRequestPolicy');
+const { dateWindow } = require('./summerDates');
 const { buildAcademicHistory } = require('../utils/academicHistory');
 const { resolvePolicy, assertApprovedPolicy } = require('./summerPolicyRegistry');
 const qa = require('./summerQa');
+const { closeExpiredPeriods } = require('./summerLifecycle');
 
 async function assertTransactions() {
     if (mongoose.connection.readyState !== 1) P.fail(503, 'Summer requests require a connected transaction-capable database.');
@@ -28,7 +30,7 @@ async function assertTransactions() {
 async function transaction(work) {
     await assertTransactions();
     // No implicit collection creation when an operator has not applied setup.
-    for (const Model of [Period, Listing, Request, Account, Activity, Event]) {
+    await Promise.all([Period, Listing, Request, Account, Activity, Event].map(async Model => {
         let indexes;
         try { indexes = await Model.collection.indexes(); }
         catch { P.fail(503, 'Summer request setup has not been applied. Ask the database owner to review the additive setup instructions.'); }
@@ -38,7 +40,7 @@ async function transaction(work) {
                 P.fail(503, 'Required summer uniqueness indexes are missing. No summer changes were made.');
             }
         }
-    }
+    }));
     // Unique-key upsert races can occur when a student's lock is first created.
     for (let attempt = 0; attempt < 4; attempt++) {
         const session = await mongoose.startSession();
@@ -113,11 +115,13 @@ function publicPeriod(p) {
         confirmationOpen: p.confirmationOpen, confirmationClose: p.confirmationClose, policyReference: p.policy?.reference, ...qa.describe(p) };
 }
 async function periods(user) {
+    await closeExpiredPeriods({ user });
     const list = await Period.find(user.role === 'coordinator' ? {} : { status: { $ne: 'DRAFT' } }).populate('term').sort({ createdAt: -1 }).lean();
     const qaConfig = qa.config();
     return { periods: list.filter(p => qa.mayAccess(p, user) && (!qaConfig || P.id(p) === qaConfig.periodId)).map(p => user.role === 'coordinator' ? { ...p, ...qa.describe(p) } : publicPeriod(p)) };
 }
 async function studentView(periodId, user) {
+    await closeExpiredPeriods({ user });
     const period = await periodById(periodId);
     qa.assertAccess(period, user);
     if (period.status === 'DRAFT') P.fail(404, 'Summer period is not published.');
@@ -131,16 +135,17 @@ async function studentView(periodId, user) {
         _id: l._id, course: l.course ? { _id: l.course._id, code: l.course.code, name: l.course.name, creditHours: l.course.creditHours,
             prerequisites: (l.course.prerequisites || []).map(p => ({ code: courseById.get(P.id(p))?.code || P.id(p), name: courseById.get(P.id(p))?.name })) } : null,
         proposal: l.proposal, conditions: P.proposalConditions(l.proposal), decision: l.decision,
-        rejectionReason: l.rejectionReason, eligibility: evaluate(context, l, period, term),
+        rejectionReason: l.rejectionReason, eligibility: evaluate(context, l, period, term, ['CONFIRMATION_OPEN', 'UNDER_REVIEW', 'FINALIZED'].includes(period.status)),
+        retake: context.records.some(r => P.id(r.course) === P.id(l.course) && r.status === 'failed'),
         request: (() => { const r = requests.find(r => P.id(r.listing) === P.id(l)); return r ? {
             status: r.status, preference: r.preference, firstSubmittedAt: r.firstSubmittedAt, intentAt: r.intentAt, confirmedAt: r.confirmedAt,
-            displayStatus: P.ACTIVE.includes(r.status) && !evaluate(context, l, period, term, r.status === 'Confirmed').eligible ? 'Academically invalid' :
-                r.status === 'Requested' && ['UNDER_REVIEW', 'FINALIZED'].includes(period.status) ? 'Unconfirmed' : r.status
+            displayStatus: P.ACTIVE.includes(r.status) && !evaluate(context, l, period, term, r.status === 'Confirmed' || ['CONFIRMATION_OPEN', 'UNDER_REVIEW', 'FINALIZED'].includes(period.status)).eligible ? 'Academically invalid' :
+                r.status === 'Requested' && ['UNDER_REVIEW', 'FINALIZED'].includes(period.status) ? 'Not Confirmed' : r.status
         } : null; })()
     }));
     const used = requests.filter(r => P.ACTIVE.includes(r.status)).reduce((sum, r) => sum + Number(courseById.get(P.id(r.course))?.creditHours || 0), 0);
     const limit = P.creditLimit(student, period.policy);
-    return { period: publicPeriod(period), courses: courses.filter(c => c.eligibility.eligible || c.request),
+    return { student: { academicStanding: student.academicStanding, major: student.major, studentId: student.studentId }, period: publicPeriod({ ...period.toObject(), term }), courses: courses.filter(c => c.eligibility.eligible || c.request),
         creditHours: { used, limit, remaining: Math.max(0, limit - used) }, serverTime: new Date() };
 }
 async function studentAction(periodId, listingId, user, action, body, clock = () => new Date()) {
@@ -228,7 +233,7 @@ async function calculateDemand(period, session) {
         const issues = selectionIssues(context, confirmed, period.policy);
         if (issues.length) invalid.set(studentId, issues.join(' '));
         for (let i = 0; i < confirmed.length; i++) for (let j = i + 1; j < confirmed.length; j++) {
-            if (P.conflicts(listings.find(l => P.id(l) === P.id(confirmed[i].listing))?.proposal, listings.find(l => P.id(l) === P.id(confirmed[j].listing))?.proposal)) invalid.set(studentId, 'Confirmed proposed schedules overlap.');
+            if (P.conflicts(listings.find(l => P.id(l) === P.id(confirmed[i].listing))?.proposal, listings.find(l => P.id(l) === P.id(confirmed[j].listing))?.proposal)) invalid.set(studentId, 'Selected proposed schedules overlap.');
         }
     }
     const results = [];
@@ -255,7 +260,7 @@ async function calculateDemand(period, session) {
         results.push(row);
     }
     results.sort((a, b) => b.confirmed - a.confirmed || String(a.course?.code).localeCompare(String(b.course?.code)));
-    return { calculatedAt: new Date(), courses: results, graduationUrgency: 'Unavailable: accepted planning evidence is shown separately and does not prove graduation delay.' };
+    return { calculatedAt: new Date(), courses: results, graduationUrgency: '' };
 }
 
 async function coordinatorAction(periodId, user, action, body, listingId, clock = () => new Date()) {
@@ -265,6 +270,7 @@ async function coordinatorAction(periodId, user, action, body, listingId, clock 
             if (!mongoose.isValidObjectId(body.term)) P.fail(400, 'Choose a Summer academic term.');
             const term = await Term.findById(body.term).session(session);
             if (!term || term.season !== 'Summer') P.fail(400, 'Choose an existing Summer academic term.');
+            if (!require('./summerYearEligibility').summerYearAllowed(term.academicYear, clock())) P.fail(400, 'New Summer petitions must start in the current year or later.');
             const [period] = await Period.create([{ term: term._id, createdBy: user._id }], { session });
             await audit(period, user, 'created', {}, session); return { period };
         }
@@ -275,41 +281,62 @@ async function coordinatorAction(periodId, user, action, body, listingId, clock 
         if (!Number.isInteger(body.revision) || body.revision !== period.revision) P.fail(409, 'This period changed. Reload before saving.');
         await Period.updateOne({ _id: period._id, revision: period.revision }, { $inc: { revision: 1 } }, { session });
         period.revision++;
-        let decisionEvidence;
+        let decisionEvidence, savedListing;
         if (action === 'configure') {
             if (period.status !== 'DRAFT') P.fail(409, 'Policies and deadlines are locked after publication.');
-            if (Object.keys(body).some(k => !['revision', 'requestsOpen', 'requestsClose', 'confirmationOpen', 'confirmationClose', 'policyId'].includes(k))) P.fail(400, 'Only deadlines and an approved policy selection can be changed.');
+            if (Object.keys(body).some(k => !['revision', 'requestsOpen', 'requestsClose', 'requestStartDate', 'requestEndDate', 'confirmationOpen', 'confirmationClose', 'confirmationStartDate', 'confirmationEndDate', 'policyId'].includes(k))) P.fail(400, 'Only deadlines and an approved policy selection can be changed.');
             for (const key of ['requestsOpen', 'requestsClose', 'confirmationOpen', 'confirmationClose']) {
                 if (body[key] !== undefined && (typeof body[key] !== 'string' || !/(Z|[+-]\d{2}:\d{2})$/.test(body[key]))) P.fail(400, 'Deadlines require an explicit timezone offset or Z.');
             }
             for (const field of ['requestsOpen', 'requestsClose', 'confirmationOpen', 'confirmationClose']) if (body[field] !== undefined) period[field] = body[field];
+            if (body.requestStartDate !== undefined || body.requestEndDate !== undefined) Object.assign(period, dateWindow(body.requestStartDate, body.requestEndDate));
+            if (body.confirmationStartDate !== undefined || body.confirmationEndDate !== undefined) { const window = dateWindow(body.confirmationStartDate, body.confirmationEndDate); period.confirmationOpen = window.requestsOpen; period.confirmationClose = window.requestsClose; }
             if (body.policyId !== undefined) period.policy = resolvePolicy(body.policyId);
             P.validateConfiguration(period); await period.save({ session });
+        } else if (action === 'deadline') {
+            if (Object.keys(body).some(key => !['revision', 'endDate'].includes(key))) P.fail(400, 'Only the deadline can be edited here.');
+            const deadline = dateWindow(body.endDate, body.endDate).requestsClose;
+            const term = await Term.findById(period.term).session(session).lean();
+            const previous = new Date(period.requestsClose);
+            const changes = require('./summerDeadlineEditing').deadlineUpdate(period.toObject(), deadline, clock(), term?.academicYear);
+            Object.assign(period, changes);
+            await period.save({ session });
+            if (+previous !== +deadline) {
+                const users = await User.find({ enrollmentStatus: 'active', role: { $in: period.policy.participation === 'advising_only' ? ['advising_student'] : ['normal_student', 'advising_student'] } }).select('_id').session(session).lean();
+                const label = new Date(new Date(deadline).getTime() - 1).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' });
+                await event(period, users.map(P.id), 'deadline:' + period.revision, +deadline > +previous ? 'Summer petition deadline extended' : 'Summer petition deadline changed', 'Summer ' + term.academicYear + ': the petition deadline is now ' + label + ' (Cairo). You can submit or edit your selections until this deadline.', session);
+            }
         } else if (action === 'generate') {
             if (period.status !== 'DRAFT') P.fail(409, 'Authorized courses are locked after publication.');
-            const courses = await Course.find({ offeringSeasons: 'Summer' }).select('_id').session(session).lean();
+            const courses = await Course.find({}).select('_id').session(session).lean();
             for (const course of courses) await Listing.updateOne({ period: period._id, course: course._id }, { $setOnInsert: { included: false, decision: 'Pending' } }, { upsert: true, session });
         } else if (action === 'listing') {
             if (!mongoose.isValidObjectId(listingId)) P.fail(400, 'Invalid listing.');
-            const listing = await Listing.findOne({ _id: listingId, period: period._id }).session(session);
+            let listing = await Listing.findOne({ _id: listingId, period: period._id }).session(session);
+            // Draft catalog rows have a course ID until the coordinator first edits them.
+            if (!listing && period.status === 'DRAFT') {
+                const course = await Course.findById(listingId).session(session);
+                if (course) listing = await Listing.findOne({ course: course._id, period: period._id }).session(session) || new Listing({ period: period._id, course: course._id, included: false });
+            }
             if (!listing) P.fail(404, 'Listing not found.');
             if (body.included !== undefined) {
                 if (period.status !== 'DRAFT' || typeof body.included !== 'boolean') P.fail(409, 'Course authorization is locked after publication.');
                 listing.included = body.included;
             }
             if (body.proposal !== undefined) {
-                if (!['DRAFT', 'REQUESTS_OPEN', 'REQUESTS_CLOSED'].includes(period.status)) P.fail(409, 'Proposed details are locked once confirmation begins.');
+                if (!['DRAFT', 'REQUESTS_OPEN', 'REQUESTS_CLOSED'].includes(period.status)) P.fail(409, 'Proposed details are locked during review.');
                 listing.proposal = P.validateProposal(body.proposal);
             }
             if (Object.keys(body).some(k => !['revision', 'included', 'proposal'].includes(k))) P.fail(400, 'Only authorization and proposed details can be edited here.');
             await listing.save({ session });
+            savedListing = listing.toObject();
         } else if (action === 'transition') {
             P.assertTransition(period, body.status, clock());
             const listings = await Listing.find({ period: period._id, included: true }).populate('course').session(session);
             if (!listings.length) P.fail(409, 'Authorize at least one catalog course.');
             if (body.status === 'REQUESTS_OPEN') {
                 assertApprovedPolicy(period.policy);
-                if (listings.some(l => !l.course?.offeringSeasons?.includes('Summer'))) P.fail(409, 'Every authorized course must still be a Summer catalog course.');
+                if (listings.some(l => !l.course)) P.fail(409, 'Every selected course must still exist in the catalog.');
                 period.publishedAt = clock();
             }
             if (body.status === 'UNDER_REVIEW') period.reviewSnapshot = await calculateDemand(period, session);
@@ -369,13 +396,19 @@ async function coordinatorAction(periodId, user, action, body, listingId, clock 
             listing.offering = offering._id; await listing.save({ session });
         } else P.fail(400, 'Unknown summer action.');
         await audit(period, user, action, { ...body, revision: period.revision, ...(decisionEvidence ? { demand: decisionEvidence } : {}) }, session, { listing: listingId });
-        return { message: 'Summer period saved.', period };
+        return { message: 'Summer period saved.', period, ...(savedListing ? { listing: savedListing } : {}) };
     });
 }
 async function coordinatorView(periodId, user) {
+    await closeExpiredPeriods({ user });
     const period = await periodById(periodId);
     if (user) qa.assertAccess(period, user);
-    const listings = await Listing.find({ period: period._id }).populate('course').lean();
+    let listings = await Listing.find({ period: period._id }).populate('course').lean();
+    if (period.status === 'DRAFT') {
+        const catalog = await Course.find({}).sort({ code: 1 }).lean();
+        const existing = new Map(listings.filter(l => l.course).map(l => [P.id(l.course), l]));
+        listings = catalog.map(course => existing.get(P.id(course)) || { _id: course._id, course, included: false, decision: 'Pending', proposal: {} });
+    }
     const demand = period.status === 'FINALIZED' ? period.finalSnapshot : await calculateDemand(period);
     return { period: { ...period.toObject(), ...qa.describe(period) }, listings, demand };
 }

@@ -24,6 +24,7 @@ router.post('/periods', coordinator, limit, controller.coordinator('create'));
 router.get('/periods/:id', coordinator, controller.view);
 router.get('/periods/:id/demand', coordinator, controller.view);
 router.get('/periods/:id/activity', coordinator, controller.activity);
+router.patch('/periods/:id/deadline', coordinator, limit, controller.coordinator('deadline'));
 router.patch('/periods/:id', coordinator, limit, controller.coordinator('configure'));
 router.post('/periods/:id/generate-candidates', coordinator, limit, controller.coordinator('generate'));
 router.patch('/periods/:id/listings/:listingId', coordinator, limit, controller.coordinator('listing'));

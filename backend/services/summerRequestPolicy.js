@@ -20,7 +20,9 @@ function validateConfiguration(period) {
     if (dates.some(n => !Number.isFinite(n)) || !(dates[0] < dates[1] && dates[1] <= dates[2] && dates[2] < dates[3])) fail(400, 'Submission and confirmation windows must be valid and ordered.');
 }
 function assertWindow(period, kind, now) {
+    if (!['requests', 'confirmation'].includes(kind)) fail(409, 'Invalid request window.');
     const request = kind === 'requests';
+    if (![period[request ? 'requestsOpen' : 'confirmationOpen'], period[request ? 'requestsClose' : 'confirmationClose']].every(value => value && Number.isFinite(new Date(value).getTime()))) fail(409, 'The request window is not configured.');
     if (period.status !== (request ? 'REQUESTS_OPEN' : 'CONFIRMATION_OPEN') ||
         now < new Date(period[request ? 'requestsOpen' : 'confirmationOpen']) ||
         now >= new Date(period[request ? 'requestsClose' : 'confirmationClose'])) fail(409, `${request ? 'Submission' : 'Confirmation'} is not open.`);
@@ -49,7 +51,6 @@ function eligibility({ student, user, course, records, courses, terms, term, pol
     if (state.completed.has(key) || state.uncertainCompletions.has(key)) reasons.push('Completed courses cannot be repeated without authoritative authorization.');
     const majorOK = student.major === 'undeclared' ? ['CSEN', 'DMET'].every(m => course.majors?.includes(m)) : course.majors?.includes(student.major);
     if (!majorOK) reasons.push('Course is outside your major curriculum.');
-    if (!course.offeringSeasons?.includes('Summer')) reasons.push('The catalog does not authorize Summer for this course.');
     if (!Number.isFinite(course.creditHours) || course.creditHours < 0) reasons.push('Course credit hours are unavailable.');
     const remaining = history.remainingCourses.some(c => c.code === course.code) ||
         (course.courseType === 'elective' && history.remainingCourses.some(c => c.kind === 'elective_slot'));

@@ -1,0 +1,289 @@
+.summer-new-period { margin: 18px 0; color: var(--muted); }
+.summer-new-period summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+.summer-coordinator { margin-top: 24px; }
+.summer-coordinator [role="tabpanel"][hidden] { display: none; }
+.summer-overview { padding: 26px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(120deg, var(--selection), var(--paper) 75%); }
+.summer-overview-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.summer-eyebrow { font-size: .75rem; letter-spacing: .12em; font-weight: 750; color: var(--muted); }
+.summer-overview h2 { margin: 8px 0; color: var(--navy); font-size: clamp(1.35rem, 2vw, 1.75rem); }
+.summer-overview p { margin: 0; color: var(--muted); }
+.summer-progress { display: flex; list-style: none; padding: 24px 0 0; margin: 22px 0 0; border-top: 1px solid var(--border); gap: 18px; justify-content: space-between; }
+.summer-progress li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .8rem; }
+.summer-progress li > span { display: grid; place-items: center; width: 26px; height: 26px; flex: 0 0 26px; border-radius: 50%; border: 1px solid var(--border); background: var(--paper); }
+.summer-progress .is-current { color: var(--navy); font-weight: 750; }
+.summer-progress .is-current > span { background: var(--accent); color: white; border-color: var(--accent); }
+.summer-progress .is-done > span { color: var(--mui-palette-success-main); border-color: var(--mui-palette-success-main); }
+.summer-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 18px 0 24px; }
+.summer-metrics > div { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--paper); }
+.summer-metrics span { color: var(--muted); font-size: .85rem; }
+.summer-metrics strong { color: var(--navy); font-size: 1.8rem; font-variant-numeric: tabular-nums; }
+.summer-tabs { display: flex; gap: 12px; border-bottom: 1px solid var(--border); margin-bottom: 24px; overflow-x: auto; }
+.summer-tabs .MuiButton-root { border: 0; border-radius: 0; padding: 12px 16px; color: var(--muted); flex-shrink: 0; }
+.summer-tabs .MuiButton-root[aria-selected="true"] { color: var(--accent); border-bottom: 3px solid var(--accent); }
+.summer-test-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
+.summer-test-cards article { padding: 20px; border-radius: 10px; background: var(--selection); border: 1px solid var(--border); }
+.summer-test-cards article > span { font-size: .85rem; font-weight: 700; color: var(--muted); }
+.summer-test-cards h3 { margin: 10px 0; font-size: 1.05rem; color: var(--navy); }
+.summer-test-cards p { font-weight: 600; }
+.summer-test-cards small, .summer-help { color: var(--muted); line-height: 1.65; }
+.summer-next-action { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+.summer-next-action p { color: var(--muted); margin: 6px 0 0; font-size: .85rem; }
+.summer-next-action .MuiButton-root { flex-shrink: 0; }
+.summer-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; }
+.summer-form-actions small { color: var(--muted); }
+@media (max-width: 800px) {
+  .summer-progress { flex-wrap: wrap; justify-content: flex-start; }
+  .summer-progress li { flex-basis: calc(33.333% - 18px); }
+  .summer-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .summer-overview { padding: 18px; }
+  .summer-overview-top, .summer-next-action, .summer-form-actions { align-items: stretch; flex-direction: column; }
+  .summer-test-cards { grid-template-columns: 1fr; }
+  .summer-progress li { flex-basis: calc(50% - 18px); }
+  .summer-metrics > div { padding: 14px; }
+}
+
+/* Keep course selection prominent; supporting setup stays compact. */
+.summer-coordinator .summer-overview { padding: 20px 24px; background: var(--paper); border-left: 4px solid var(--accent); }
+.summer-coordinator .summer-overview h2 { font-size: 1.35rem; }
+.summer-coordinator .summer-tabs { margin-top: 20px; margin-bottom: 20px; gap: 4px; }
+.summer-coordinator .summer-course-panel { padding: 22px; border: 1px solid var(--border); border-radius: 12px; }
+.summer-course-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 20px; }
+.summer-course-toolbar > :first-child { flex: 1 1 260px; }
+.summer-course-toolbar .MuiFormControlLabel-root { margin: 16px 0 0; }
+.summer-course-count { margin-top: 16px; color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.summer-proposal { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.summer-proposal summary { color: var(--muted); font-size: .85rem; cursor: pointer; }
+.summer-proposal p { font-size: .85rem; }
+.summer-disclosure { border: 1px solid var(--border); border-radius: 10px; margin: 12px 0; background: var(--paper); }
+.summer-disclosure > summary { padding: 18px 22px; cursor: pointer; font-weight: 650; color: var(--navy); }
+.summer-disclosure > summary > span { margin-left: 12px; font-weight: 400; font-size: .8rem; color: var(--muted); }
+.summer-coordinator .summer-disclosure > .panel { margin: 0; padding: 4px 22px 22px; border: 0; box-shadow: none; }
+.summer-disclosure > .panel > .panel-heading { display: none; }
+.summer-coordinator .summer-next-action { padding: 20px 24px; border: 1px solid var(--border); border-radius: 10px; background: var(--selection); }
+@media (max-width: 600px) {
+  .summer-coordinator .summer-course-panel { padding: 14px; }
+  .summer-disclosure > summary > span { display: block; margin: 6px 0 0 16px; }
+  .summer-course-toolbar { gap: 8px; }
+  .summer-course-toolbar .MuiFormControlLabel-root, .summer-course-count { margin-top: 0; }
+}
+.summer-coordinator [hidden] { display: none !important; }
+.summer-simple-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+.summer-simple-heading h2 { color: var(--navy); margin: 0 0 6px; font-size: 1.4rem; }
+.summer-simple-heading p { color: var(--muted); margin: 0; font-size: .9rem; }
+.summer-setup-steps { display: flex; gap: 8px; padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+.summer-setup-steps .MuiButton-root { padding: 10px 20px; border-radius: 8px; color: var(--muted); }
+.summer-setup-steps .MuiButton-root[aria-current="step"] { color: var(--accent); background: var(--selection); font-weight: 700; }
+.summer-continue { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; color: var(--muted); }
+.summer-coordinator .summer-course-panel .MuiTableCell-root:first-child { width: 64px; }
+.summer-coordinator .summer-course-panel tbody p { margin: 4px 0; color: var(--muted); }
+.summer-coordinator .summer-course-panel .panel-heading h2 { border: 0; padding: 0; }
+@media (max-width: 600px) {
+  .summer-simple-heading { align-items: flex-start; }
+  .summer-setup-steps .MuiButton-root { flex: 1; padding: 10px 8px; font-size: .8rem; }
+}
+.summer-student .summer-deadline { margin: 18px 0 16px; color: var(--muted); font-size: .95rem; }
+.summer-student .summer-deadline strong { color: var(--navy); font-weight: 600; }
+.summer-credit-meter { max-width: 720px; margin-bottom: 24px; }
+.summer-credit-label { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 10px; color: var(--navy); }
+.summer-credit-label span { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.summer-credit-track { height: 12px; border-radius: 999px; background: var(--selection); overflow: hidden; }
+.summer-credit-fill { height: 100%; background: var(--accent); border-radius: inherit; transition: width 250ms ease; }
+.summer-credit-meter small { display: block; margin-top: 8px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .summer-credit-fill { transition: none; } }
+@media (max-width: 480px) { .summer-credit-label { flex-wrap: wrap; gap: 4px; } }
+/* Desktop composition: course catalog with a persistent credit summary. */
+.summer-student-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
+.summer-student-catalog { min-width: 0; }
+.summer-student-catalog > .panel { margin-top: 0; }
+.summer-student-layout > .summer-credit-meter { position: sticky; top: 24px; max-width: none; margin: 0; padding: 22px; border: 1px solid var(--border); border-radius: 12px; background: var(--paper); }
+.summer-student-layout .summer-credit-label { flex-direction: column; align-items: flex-start; gap: 12px; }
+.summer-student-layout .summer-credit-label strong { font-size: 1.05rem; }
+.summer-student-layout .summer-credit-label span { font-size: 1.15rem; }
+@media (max-width: 1100px) {
+  .summer-student-layout { grid-template-columns: minmax(0, 1fr); }
+  .summer-student-layout > .summer-credit-meter { position: static; grid-row: 1; }
+  .summer-student-layout .summer-credit-label { flex-direction: row; align-items: baseline; }
+}
+/* Reference composition, using the portal's existing palette. */
+.summer-planning { max-width: 1360px; margin-inline: auto; }
+
+
+
+
+
+
+.summer-planning .summer-student-layout { grid-template-columns: minmax(0, 1.85fr) minmax(280px, 1fr); gap: 28px; }
+.summer-catalog-card { padding: 26px 28px; border: 1px solid var(--border); border-radius: 14px; background: var(--paper); }
+.summer-planning :is(.summer-catalog-card, .summer-plan-card) h2 { margin: 0 0 18px; font-size: 1.2rem; color: var(--navy); border: 0; padding: 0; }
+.summer-catalog-search { width: 100%; padding: 13px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--paper); color: var(--navy); font: inherit; }
+.summer-catalog-search:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.summer-course-list { padding: 0; margin: 10px 0 0; list-style: none; }
+.summer-course-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 22px; padding: 23px 0; border-bottom: 1px solid var(--border); }
+.summer-course-copy small { color: var(--muted); font-size: .8rem; }
+.summer-course-copy h3 { margin: 5px 0; font-size: 1.05rem; color: var(--navy); font-weight: 600; }
+.summer-course-copy :is(p, details) { color: var(--muted); font-size: .8rem; margin: 6px 0 0; line-height: 1.5; }
+.summer-course-copy summary { cursor: pointer; }
+.summer-course-hours { font-size: .9rem; white-space: nowrap; color: var(--navy); }
+.summer-course-list .summer-course-toggle.MuiButton-root { min-width: 44px; width: 44px; height: 44px; padding: 0; border-radius: 10px; border: 0; background: var(--selection); color: var(--accent); }
+.summer-course-list .is-selected .summer-course-toggle.MuiButton-root { background: var(--accent); color: var(--paper); }
+.summer-course-list .summer-course-toggle.Mui-disabled { opacity: .45; }
+.summer-planning .summer-plan-card { padding: 26px 28px; min-height: 370px; border-radius: 14px; }
+.summer-plan-total { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 0 14px; gap: 16px; color: var(--navy); }
+.summer-plan-total > strong { font-size: clamp(2rem, 3vw, 2.7rem); font-weight: 650; line-height: 1.2; }
+.summer-plan-total > span { color: var(--muted); }
+.summer-plan-courses { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 10px; }
+.summer-plan-courses li { display: flex; align-items: center; gap: 16px; background: var(--selection); padding: 16px; border-radius: 8px; font-size: .85rem; color: var(--navy); }
+.summer-plan-courses li > span:first-child { color: var(--muted); }
+.summer-plan-courses li > span:last-child { margin-left: auto; white-space: nowrap; }
+.summer-plan-card .summer-review-button { width: 100%; margin-top: 18px; padding: 12px; gap: 10px; }
+.summer-plan-note { text-align: center; color: var(--muted); font-size: .75rem; line-height: 1.6; margin: 14px 0 0; }
+.summer-plan-empty, .summer-catalog-empty { font-size: .9rem; color: var(--muted); line-height: 1.6; }
+.summer-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.summer-save-spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: summer-spin 800ms linear infinite; }
+@keyframes summer-spin { to { transform: rotate(360deg); } }
+@media (max-width: 900px) {
+  .summer-planning .summer-student-layout { grid-template-columns: minmax(0, 1fr); }
+  .summer-planning .summer-plan-card { position: static; grid-row: auto; min-height: 0; }
+}
+@media (max-width: 520px) {
+
+
+  .summer-catalog-card, .summer-planning .summer-plan-card { padding: 20px 16px; }
+  .summer-course-list > li { gap: 12px; grid-template-columns: minmax(0, 1fr) auto 40px; }
+  .summer-course-hours { font-size: .8rem; }
+}
+
+
+
+.summer-review-courses { list-style: none; margin: 20px 0; padding: 0; }
+.summer-review-courses li { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px 0; border-bottom: 1px solid var(--border); }
+.summer-review-courses li > div { min-width: 0; }
+.summer-review-courses small { display: block; color: var(--muted); margin-bottom: 5px; }
+.summer-review-courses strong { display: block; font-size: 1rem; color: var(--navy); }
+.summer-review-courses li > span { flex-shrink: 0; font-weight: 600; }
+.summer-review-total { display: flex; justify-content: space-between; gap: 20px; padding: 18px; background: var(--selection); border-radius: 8px; color: var(--navy); }
+.summer-review-note { color: var(--muted); font-size: .8rem; line-height: 1.6; margin: 16px 0 0; }
+.summer-review-modal .summer-cancel-button.MuiButton-root { color: var(--mui-palette-error-main); border-color: var(--mui-palette-error-main); background: transparent; min-width: 110px; }
+.summer-review-modal .summer-submit-button.MuiButton-root { color: var(--mui-palette-success-contrastText); background: var(--mui-palette-success-main); min-width: 110px; }
+.summer-review-modal .summer-submit-button.MuiButton-root:hover { background: var(--mui-palette-success-dark); }
+.summer-review-modal .summer-submit-button.Mui-disabled { opacity: .45; }
+/* Three-stage student planning, within Linear's established palette. */
+.summer-academic-year { color: var(--muted); font-size: .9rem; margin: 8px 0; }
+.summer-status-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin: 18px 0 24px; color: var(--muted); font-size: .85rem; }
+.summer-status-line strong { color: var(--navy); font-weight: 600; }
+.summer-catalog-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.summer-catalog-heading > span { font-size: .75rem; color: var(--muted); }
+.summer-catalog-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 16px 0 12px; border-bottom: 1px solid var(--border); }
+.summer-catalog-tabs .MuiButton-root { border: 0; min-height: 34px; padding: 7px 10px; color: var(--muted); font-size: .75rem; }
+.summer-catalog-tabs .MuiButton-root[aria-selected="true"] { color: var(--accent); background: var(--selection); }
+.summer-plan-card .summer-plan-courses li { display: block; padding: 14px 12px; }
+.summer-plan-row { display: flex; gap: 12px; align-items: flex-start; font-size: .8rem; }
+.summer-plan-row > span:first-child { opacity: .65; }
+.summer-plan-row > span:last-child { margin-left: auto; white-space: nowrap; }
+.summer-plan-row > div { min-width: 0; }
+.summer-plan-row small { margin-top: 4px; font-size: .7rem; line-height: 1.4; }
+.summer-plan-controls { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.summer-plan-controls .MuiButton-root { min-width: 30px; height: 30px; padding: 2px; border: 1px solid currentColor; font-size: .85rem; color: inherit; }
+.summer-plan-empty { display: grid; justify-items: center; gap: 12px; text-align: center; padding: 14px 0; }
+.summer-plan-count { display: block; font-size: .8rem; color: var(--muted); margin-top: -8px; }
+.summer-academic-overview { padding: 18px 0 0; margin: 14px 0; border-top: 1px solid var(--border); }
+.summer-academic-overview > div { display: flex; justify-content: space-between; gap: 12px; font-size: .75rem; margin-bottom: 9px; }
+.summer-academic-overview dt { opacity: .75; }
+.summer-academic-overview dd { margin: 0; text-align: right; }
+.summer-planning .summer-plan-card { background: var(--accent); color: var(--mui-palette-primary-contrastText); border-color: var(--accent); }
+.summer-planning .summer-plan-card :is(h2, .summer-plan-total, .summer-plan-total > span, small, .summer-plan-note, .summer-plan-count, .summer-plan-empty) { color: inherit; }
+.summer-plan-card .summer-credit-track { background: color-mix(in srgb, currentColor 20%, transparent); }
+.summer-plan-card .summer-credit-fill { background: currentColor; }
+.summer-plan-card .summer-plan-courses li { background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; }
+.summer-plan-card .summer-review-button.MuiButton-root { background: var(--paper); color: var(--accent); }
+.summer-plan-card .summer-review-button.Mui-disabled { opacity: .5; }
+.summer-saved-summary { padding: 18px 22px; margin-bottom: 20px; border: 1px solid var(--border); border-radius: 10px; }
+.summer-saved-summary > .MuiButton-root { margin-left: 16px; }
+.summer-saved-summary ul { padding-left: 18px; font-size: .85rem; }
+.summer-saved-summary li { margin: 10px 0; }
+.summer-saved-summary li .MuiChip-root { margin-left: 12px; }
+.summer-confirm-actions { display: grid; gap: 8px; }
+.summer-proposal-facts { color: var(--muted); font-size: .8rem; line-height: 1.5; }
+.summer-course-list > li:has(.summer-confirm-actions) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.summer-course-issue { color: var(--mui-palette-error-main) !important; }
+@media (max-width: 600px) {
+  .summer-catalog-heading { flex-direction: column; gap: 0; }
+
+
+  .summer-course-list > li:has(.summer-confirm-actions) { grid-template-columns: minmax(0, 1fr) auto; }
+  .summer-confirm-actions { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+}
+
+/* Student summer workspace, matched to the supplied page reference. */
+.summer-planning { --navy: #203b60; --accent: #3869a6; --muted: #75849a; --border: #d7dfeb; --selection: #e7edf7; --paper: #fff; color: var(--navy); background: #f5f7fb; max-width: 1200px; padding: 24px 28px 28px; border-radius: 10px; }
+.summer-page-heading { margin-bottom: 18px; }
+.summer-page-heading nav { font-size: .75rem; color: var(--muted); margin-bottom: 14px; }
+.summer-page-heading nav span { margin: 0 8px; }
+.summer-page-heading h1 { margin: 0 0 4px; font-size: clamp(1.6rem, 2.5vw, 2rem); font-weight: 650; letter-spacing: -.035em; line-height: 1.25; color: var(--navy); }
+.summer-page-heading p { margin: 0; font-size: .9rem; color: var(--muted); line-height: 1.5; }
+.summer-page-heading p span { margin: 0 6px; }
+
+
+
+
+
+.summer-student-facts { display: grid; grid-template-columns: 1fr .8fr 1.4fr 1.2fr; gap: 16px; margin: 0 0 15px; padding: 12px 19px; border: 1px solid var(--border); border-radius: 8px; background: var(--paper); }
+.summer-student-facts dt { color: var(--muted); font-size: .7rem; margin-bottom: 4px; }
+.summer-student-facts dd { margin: 0; font-size: .85rem; font-weight: 600; line-height: 1.4; }
+.summer-planning .summer-student-layout { grid-template-columns: minmax(0, 65fr) minmax(280px, 35fr); gap: 14px; }
+.summer-planning .summer-catalog-card { padding: 20px 19px; border-radius: 9px; }
+.summer-planning :is(.summer-catalog-card, .summer-plan-card) h2 { font-size: 1.15rem; margin: 0 0 14px; font-weight: 600; letter-spacing: -.025em; }
+.summer-planning .summer-catalog-search { background: #f5f7fb; font-size: .75rem; padding: 11px 12px; border-radius: 5px; }
+.summer-planning .summer-catalog-tabs { flex-wrap: nowrap; overflow-x: auto; justify-content: space-between; padding: 9px 0 0; gap: 16px; }
+.summer-planning .summer-catalog-tabs .MuiButton-root { flex-shrink: 0; min-height: 34px; padding: 6px 5px; border-radius: 0; font-size: .75rem; font-weight: 400; text-transform: none; color: var(--accent); }
+.summer-planning .summer-catalog-tabs .MuiButton-root[aria-selected="true"] { background: transparent; font-weight: 600; }
+.summer-planning .summer-course-list { margin-top: 4px; }
+.summer-planning .summer-course-list > li { padding: 12px 5px; gap: 16px; grid-template-columns: minmax(0, 1fr) auto 38px; border-color: #eaf0f7; }
+.summer-planning .summer-course-copy small { color: var(--muted); font-size: .72rem; font-weight: 400; }
+.summer-planning .summer-course-copy h3 { font-size: .95rem; line-height: 1.35; margin: 3px 0; font-weight: 600; }
+.summer-planning .summer-course-copy :is(p, details) { font-size: .72rem; margin-top: 3px; }
+.summer-planning .summer-course-hours { font-size: .9rem; }
+.summer-planning .summer-course-toggle.MuiButton-root { width: 38px; height: 38px; min-width: 38px; border-radius: 5px; color: var(--accent); background: #e2eaf6; }
+.summer-planning .is-selected .summer-course-toggle.MuiButton-root { background: #dce8f8; color: var(--accent); }
+.summer-planning .summer-plan-card { position: sticky; top: 24px; padding: 20px 19px 16px; border-radius: 9px; min-height: 420px; background: #203b60; border-color: #203b60; color: #f8faff; display: flex; flex-direction: column; }
+.summer-planning .summer-plan-total { justify-content: flex-start; align-items: baseline; gap: 10px; margin: 6px 0 6px; }
+.summer-planning .summer-plan-total strong { font-size: 2.6rem; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.summer-planning .summer-plan-total > span { font-size: .85rem; color: #b9cce6; }
+.summer-planning .summer-credit-track { height: 8px; background: #3d587c; }
+.summer-planning .summer-credit-fill { background: #9fbde5; }
+.summer-plan-card > small { font-size: .75rem; color: #b9cce6 !important; margin-top: 12px; }
+.summer-planning .summer-plan-courses { margin: 18px 0 24px; gap: 9px; }
+.summer-planning .summer-plan-courses li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 5px; background: #304f77; }
+.summer-plan-number { color: #b9cce6; font-size: .75rem; }
+.summer-plan-course { min-width: 0; flex: 1; font-size: .85rem; }
+.summer-plan-course small { display: block; margin-top: 2px; font-size: .7rem; color: #b9cce6 !important; }
+.summer-plan-card .summer-plan-controls { margin: 0; gap: 0; }
+.summer-plan-card .summer-plan-controls .MuiButton-root { min-width: 22px; width: 22px; height: 28px; border: 0; padding: 2px; color: inherit; }
+.summer-plan-card .summer-plan-controls .Mui-disabled { color: inherit; opacity: .3; }
+.summer-planning .summer-review-button.MuiButton-root { margin-top: auto; background: #dfeafa; color: #203b60; padding: 11px; border-radius: 5px; text-transform: none; box-shadow: none; font-size: .85rem; }
+.summer-plan-note { font-size: .7rem; color: #b9cce6 !important; margin-top: 11px; }
+.summer-course-copy { overflow-wrap: anywhere; }
+.summer-course-copy .summer-course-saved-status { display: block; font-size: .65rem; margin-top: 4px; }
+.summer-planning :is(.summer-course-toggle, .summer-plan-controls .MuiButton-root):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (max-width: 1050px) { .summer-student-facts { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 900px) { .summer-planning .summer-student-layout { grid-template-columns: minmax(0, 1fr); } .summer-planning .summer-plan-card { position: static; min-height: 320px; } }
+@media (max-width: 520px) { .summer-planning { padding: 16px 12px; } .summer-student-facts { padding: 12px; gap: 12px; } .summer-planning .summer-catalog-card { padding: 16px 12px; } .summer-planning .summer-course-list > li { gap: 10px; } .summer-planning .summer-course-list > li:has(.summer-confirm-actions) { grid-template-columns: minmax(0, 1fr) auto; } }
+.summer-planning .summer-course-list > li:has(.summer-confirm-actions) { grid-template-columns: minmax(0, 1fr) auto auto; }
+@media (max-width: 600px) { .summer-planning .summer-course-list > li:has(.summer-confirm-actions) { grid-template-columns: minmax(0, 1fr) auto; } }
+
+.summer-planning .summer-edit-selection.MuiButton-root { min-width: 220px; min-height: 46px; margin: 0 0 16px; padding: 12px 28px; border-radius: 7px; background: var(--accent); color: #fff; font-weight: 650; font-size: .9rem; text-transform: none; box-shadow: 0 2px 5px #203b6026; }
+.summer-planning .summer-edit-selection.MuiButton-root:hover { background: #28588f; box-shadow: 0 3px 8px #203b6033; }
+.summer-planning .summer-edit-selection.MuiButton-root:focus-visible { outline: 3px solid #9fbde5; outline-offset: 3px; }
+@media (max-width: 520px) { .summer-planning .summer-edit-selection.MuiButton-root { width: 100%; } }
+
+/* A red prohibited cursor explains the credit restriction without extra row copy. */
+.summer-planning .summer-course-list > .is-credit-blocked { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='10' fill='white' stroke='%23dc2626' stroke-width='2.5'/%3E%3Cpath d='M7 21L21 7' stroke='%23dc2626' stroke-width='2.5'/%3E%3C/svg%3E") 14 14, not-allowed; }
+
+.summer-petition-closed { padding: 52px 24px; text-align: center; background: var(--paper); border: 1px solid var(--border); border-radius: 10px; }
+.summer-closed-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--accent); background: var(--selection); margin-bottom: 16px; }
+.summer-closed-icon svg { width: 24px; height: 24px; }
+.summer-petition-closed h2 { margin: 0 0 10px; color: var(--navy); font-size: 1.4rem; }
+.summer-petition-closed p { color: var(--muted); line-height: 1.6; margin: 0 0 8px; }
+.summer-petition-closed small { color: var(--muted); }

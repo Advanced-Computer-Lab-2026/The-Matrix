@@ -21,4 +21,12 @@ exports.student = action => endpoint(req => {
     }
     return service.studentAction(req.params.id, req.params.listingId, req.user, action, req.body || {});
 });
-exports.coordinator = action => endpoint(req => service.coordinatorAction(req.params.id, req.user, action, req.body || {}, req.params.listingId));
+exports.coordinator = action => endpoint(async req => {
+    const result = await service.coordinatorAction(req.params.id, req.user, action, req.body || {}, req.params.listingId);
+    if (action === 'deadline') {
+        result.notificationStatus = 'queued';
+        try { await require('../services/summerNotifications').dispatch(); }
+        catch (error) { console.error('Summer deadline notifications remain queued:', error.message); }
+    }
+    return result;
+});

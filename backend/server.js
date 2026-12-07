@@ -30,6 +30,7 @@ const app = express();
 app.use(express.json());
 // Explicit activation only; importing disabled feature must not initialize its collections.
 if (process.env.SUMMER_REQUESTS_ENABLED === 'true') {
+    require('./services/summerLifecycle').startSummerLifecycle();
     app.use('/api/summer-requests', require('./routes/summerRequestRoutes'));
 }
 app.use("/api/auth", authRoutes);

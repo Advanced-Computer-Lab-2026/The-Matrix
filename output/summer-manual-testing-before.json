@@ -1,0 +1,151 @@
+{
+  "at": "2026-12-07T13:10:38.718Z",
+  "database": "test",
+  "period": {
+    "_id": "55943345cace08ba17d9c028",
+    "term": "6ac0221da070c4df2c1c2e89",
+    "status": "DRAFT",
+    "policy": {
+      "reference": "USER-APPROVED TEMPORARY QA ONLY — 7 December 2026; not university regulations",
+      "goodStandingHours": 10,
+      "probationHours": 6,
+      "participation": "both_student_types",
+      "curriculum": "major_requirements",
+      "prerequisites": "conditional_current"
+    },
+    "createdBy": "6ac02219a070c4df2c1c2e17",
+    "revision": 5,
+    "qaAudience": {
+      "students": [
+        "6ac0221ba070c4df2c1c2e1d",
+        "6ac0221ba070c4df2c1c2e1e",
+        "6ac0221ba070c4df2c1c2e1f",
+        "6ac0221ca070c4df2c1c2e20",
+        "6ac0221ca070c4df2c1c2e21"
+      ],
+      "coordinators": [
+        "6ac02219a070c4df2c1c2e17"
+      ]
+    },
+    "requestsOpen": "2027-06-01T08:00:00.000Z",
+    "requestsClose": "2027-06-02T08:00:00.000Z",
+    "confirmationOpen": "2027-06-03T08:00:00.000Z",
+    "confirmationClose": "2027-06-04T08:00:00.000Z",
+    "createdAt": "2026-12-07T01:24:39.952Z",
+    "updatedAt": "2026-12-07T13:05:44.552Z"
+  },
+  "listings": [
+    {
+      "_id": "6b16a9c3d39fe3a001633b39",
+      "period": "55943345cace08ba17d9c028",
+      "course": "6ac0221da070c4df2c1c2e2f",
+      "__v": 0,
+      "createdAt": "2026-12-07T12:42:43.156Z",
+      "decision": "Pending",
+      "included": true,
+      "offering": null,
+      "proposal": {
+        "sessions": []
+      },
+      "updatedAt": "2026-12-07T12:43:22.391Z"
+    },
+    {
+      "_id": "6b16a9c3d39fe3a001633b3a",
+      "period": "55943345cace08ba17d9c028",
+      "course": "6ac0221da070c4df2c1c2e37",
+      "__v": 0,
+      "createdAt": "2026-12-07T12:42:43.472Z",
+      "decision": "Pending",
+      "included": true,
+      "offering": null,
+      "proposal": {
+        "sessions": []
+      },
+      "updatedAt": "2026-12-07T12:47:21.738Z"
+    },
+    {
+      "_id": "6b16a9c3d39fe3a001633b3b",
+      "period": "55943345cace08ba17d9c028",
+      "course": "6ac0221da070c4df2c1c2e38",
+      "__v": 0,
+      "createdAt": "2026-12-07T12:42:43.832Z",
+      "decision": "Pending",
+      "included": false,
+      "offering": null,
+      "proposal": {
+        "sessions": []
+      },
+      "updatedAt": "2026-12-07T12:42:43.832Z"
+    },
+    {
+      "_id": "6b16a9c4d39fe3a001633b3c",
+      "period": "55943345cace08ba17d9c028",
+      "course": "6ac0221da070c4df2c1c2e3c",
+      "__v": 0,
+      "createdAt": "2026-12-07T12:42:44.145Z",
+      "decision": "Pending",
+      "included": false,
+      "offering": null,
+      "proposal": {
+        "sessions": []
+      },
+      "updatedAt": "2026-12-07T12:42:44.145Z"
+    },
+    {
+      "_id": "6b16a9c4d39fe3a001633b3d",
+      "course": "6ac0221da070c4df2c1c2e48",
+      "period": "55943345cace08ba17d9c028",
+      "__v": 0,
+      "createdAt": "2026-12-07T12:42:44.499Z",
+      "decision": "Pending",
+      "included": false,
+      "offering": null,
+      "proposal": {
+        "sessions": []
+      },
+      "updatedAt": "2026-12-07T12:42:44.499Z"
+    },
+    {
+      "_id": "6b16a9c4d39fe3a001633b3e",
+      "period": "55943345cace08ba17d9c028",
+      "course": "6ac0221da070c4df2c1c2e4a",
+      "__v": 0,
+      "createdAt": "2026-12-07T12:42:44.816Z",
+      "decision": "Pending",
+      "included": false,
+      "offering": null,
+      "proposal": {
+        "sessions": []
+      },
+      "updatedAt": "2026-12-07T12:42:44.816Z"
+    },
+    {
+      "_id": "6b16ac0ed14693aa16fa986d",
+      "period": "55943345cace08ba17d9c028",
+      "course": "6ac0221da070c4df2c1c2e60",
+      "included": true,
+      "proposal": {
+        "sessions": []
+      },
+      "decision": "Pending",
+      "offering": null,
+      "createdAt": "2026-12-07T12:52:30.629Z",
+      "updatedAt": "2026-12-07T12:52:30.629Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b16af29d14693aa16fa986f",
+      "period": "55943345cace08ba17d9c028",
+      "course": "6ac0221da070c4df2c1c2e66",
+      "included": true,
+      "proposal": {
+        "sessions": []
+      },
+      "decision": "Pending",
+      "offering": null,
+      "createdAt": "2026-12-07T13:05:45.828Z",
+      "updatedAt": "2026-12-07T13:05:45.828Z",
+      "__v": 0
+    }
+  ]
+}

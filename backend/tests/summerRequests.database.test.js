@@ -172,6 +172,50 @@ test('Summer requests on a verified isolated replica set', { skip: process.env.M
             for (let i = 0; i < 31; i++) response = await api(f.users[0], 'POST', `${url()}/requests/${f.listings[0]._id}/withdraw`, {});
             assert.equal(response.status, 429);
         });
+        await t.test('draft view includes the entire catalog without writing candidates; selecting saves only the chosen row', async () => {
+            await fixture(); await state('DRAFT');
+            const extra = await models.Course.create({ code: 'WIN' + serial, name: 'Winter catalog course', creditHours: 3, majors: ['CSEN'], courseType: 'core', recommendedSemester: 3, offeringSeasons: ['Winter'] });
+            const before = await models.SummerCourseListing.countDocuments({ period: f.period._id });
+            const view = await S.coordinatorView(String(f.period._id), f.coord);
+            assert.equal(view.listings.length, await models.Course.countDocuments());
+            assert.equal(await models.SummerCourseListing.countDocuments({ period: f.period._id }), before);
+            const row = view.listings.find(l => String(l.course._id) === String(extra._id)); assert.equal(row.included, false);
+            const saved = await S.coordinatorAction(String(f.period._id), f.coord, 'listing', { revision: f.period.revision, included: true }, String(row._id), () => now);
+            assert.equal(saved.listing.included, true); assert.equal(saved.period.revision, f.period.revision + 1);
+            assert.equal(await models.SummerCourseListing.countDocuments({ period: f.period._id }), before + 1);
+            await S.coordinatorAction(String(f.period._id), f.coord, 'listing', { revision: saved.period.revision, included: false }, String(saved.listing._id), () => now);
+            assert.equal((await models.SummerCourseListing.findById(saved.listing._id)).included, false);
+            assert.deepEqual((await models.Course.findById(extra._id)).offeringSeasons, ['Winter']);
+            // Selecting this catalog course permits publication without altering catalog seasons.
+            await S.coordinatorAction(String(f.period._id), f.coord, 'listing', { revision: saved.period.revision + 1, included: true }, String(saved.listing._id), () => now);
+            await admin('transition', { status: 'REQUESTS_OPEN' }, 0, now);
+            const student = await S.studentView(String(f.period._id), f.users[0]);
+            assert.ok(student.courses.some(c => String(c.course._id) === String(extra._id) && c.eligibility.eligible));
+        });
+        await t.test('expired periods close automatically at the boundary, once, without closing future periods', async () => {
+            await fixture();
+            const lifecycle = require('../services/summerLifecycle');
+            await lifecycle.closeExpiredPeriods({ clock: () => new Date('2091-06-09T23:59:59Z') });
+            assert.equal((await models.SummerRequestPeriod.findById(f.period._id)).status, 'REQUESTS_OPEN');
+            await Promise.all([lifecycle.closeExpiredPeriods({ clock: () => new Date('2091-06-10Z') }), lifecycle.closeExpiredPeriods({ clock: () => new Date('2091-06-10Z') })]);
+            let p = await models.SummerRequestPeriod.findById(f.period._id); assert.equal(p.status, 'REQUESTS_CLOSED'); assert.equal(p.revision, 1);
+            await lifecycle.closeExpiredPeriods({ clock: () => new Date('2091-06-11Z') });
+            p = await models.SummerRequestPeriod.findById(f.period._id); assert.equal(p.revision, 1);
+        });
+        await t.test('date-only windows preserve separate selection and confirmation deadlines without a migration', async () => {
+            await fixture(); await state('DRAFT');
+            await admin('configure', { policyId: 'synthetic-only', requestStartDate: '2091-06-01', requestEndDate: '2091-06-10', confirmationStartDate: '2091-06-11', confirmationEndDate: '2091-06-20' });
+            await admin('transition', { status: 'REQUESTS_OPEN' }, 0, now);
+            await request(); let row = (await S.calculateDemand(f.period)).courses.find(c => c.listingId === String(f.listings[0]._id));
+            assert.equal(row.confirmed, 0); assert.equal(row.unconfirmed, 1);
+            await admin('transition', { status: 'REQUESTS_CLOSED' });
+            await assert.rejects(admin('transition', { status: 'UNDER_REVIEW' }), /Invalid summer period transition/);
+            await admin('transition', { status: 'CONFIRMATION_OPEN' }, 0, confirm); await confirmation();
+            row = (await S.calculateDemand(f.period)).courses.find(c => c.listingId === String(f.listings[0]._id)); assert.equal(row.confirmed, 1);
+            const view = await S.studentView(String(f.period._id), f.users[0]);
+            assert.equal(view.student.major, 'CSEN'); assert.equal(view.student.studentId, f.students[0].studentId);
+            assert.ok(view.period.confirmationClose); assert.equal(typeof view.courses[0].retake, 'boolean');
+        });
         await t.test('coordinator generates catalog candidates and publishes authorized courses', async () => {
             await fixture(); await state('DRAFT'); await admin('generate'); await admin('transition', { status: 'REQUESTS_OPEN' }, 0, now);
             assert.equal((await models.SummerRequestPeriod.findById(f.period._id)).status, 'REQUESTS_OPEN');

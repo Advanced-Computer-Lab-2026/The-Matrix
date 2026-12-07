@@ -1,0 +1,73 @@
+{
+  "status": "REQUESTS_OPEN",
+  "startDate": "2026-12-07",
+  "endDate": "2026-12-21",
+  "selected": [
+    "AS102",
+    "COMM401",
+    "CSEN202",
+    "CSEN403",
+    "CSEN603",
+    "DE303",
+    "DMET601",
+    "MATH401"
+  ],
+  "students": [
+    {
+      "name": "Fares Abdelgawad",
+      "email": "fares.abdelgawad@student.guc.edu.eg",
+      "studentId": "61-10001",
+      "creditLimit": 10,
+      "eligible": [
+        "COMM401",
+        "CSEN403",
+        "CSEN603"
+      ]
+    },
+    {
+      "name": "Hana Abdelhalim",
+      "email": "hana.abdelhalim@student.guc.edu.eg",
+      "studentId": "61-10002",
+      "creditLimit": 6,
+      "eligible": [
+        "COMM401",
+        "CSEN403",
+        "DMET601",
+        "MATH401"
+      ]
+    },
+    {
+      "name": "Abdullah Reda",
+      "email": "abdullah.reda@student.guc.edu.eg",
+      "studentId": "61-10003",
+      "creditLimit": 10,
+      "eligible": [
+        "COMM401",
+        "CSEN202",
+        "CSEN603",
+        "MATH401"
+      ]
+    },
+    {
+      "name": "Amr Obaia",
+      "email": "amr.obaia@student.guc.edu.eg",
+      "studentId": "61-10004",
+      "creditLimit": 10,
+      "eligible": [
+        "COMM401",
+        "DMET601"
+      ]
+    },
+    {
+      "name": "Eman Abdelbary",
+      "email": "eman.abdelbary@student.guc.edu.eg",
+      "studentId": "61-10005",
+      "creditLimit": 10,
+      "eligible": [
+        "COMM401",
+        "CSEN603",
+        "DE303"
+      ]
+    }
+  ]
+}

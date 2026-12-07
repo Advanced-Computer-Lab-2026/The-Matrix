@@ -1,0 +1,28 @@
+[
+  {
+    "collection": "probationwarnings",
+    "before": {
+      "count": 1,
+      "sha256": "f26d74b8ada384d18de628dbf6652a078c86a4c2d1a469a2f2e15e72a7044604",
+      "indexes": "45a4ff46b7c3f67bef0ea48dcefed1ca3ca90ca415b4d8a0237925ad7ef5cecc"
+    },
+    "after": {
+      "count": 1,
+      "sha256": "949f82dee351cbd5bc9a00e51638214d7fbbd38c6de4fd297e91855d5fefc45b",
+      "indexes": "45a4ff46b7c3f67bef0ea48dcefed1ca3ca90ca415b4d8a0237925ad7ef5cecc"
+    }
+  },
+  {
+    "collection": "studenttermstandings",
+    "before": {
+      "count": 25,
+      "sha256": "e426b364007fccd19761308f5efcca2769e7c6ba3f92f1b3225b1bc128f81d46",
+      "indexes": "39cddbae1e3a808a20365c15c7508af7ff3bcab060ea2be1ccd8d9a37a2ae35c"
+    },
+    "after": {
+      "count": 25,
+      "sha256": "e3ef54ecc0c14ac75bcba267ce81b7b9be5d0ab4e7fcf4bb63422b7d5554ab74",
+      "indexes": "39cddbae1e3a808a20365c15c7508af7ff3bcab060ea2be1ccd8d9a37a2ae35c"
+    }
+  }
+]

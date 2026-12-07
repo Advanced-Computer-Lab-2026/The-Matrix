@@ -108,6 +108,8 @@ async function expireSwapsForActiveTerms(now = new Date()) {
 
 async function runAll() {
     const jobs = {
+        summerRequests: () => process.env.SUMMER_REQUESTS_ENABLED === 'true'
+            ? require('./summerNotifications').runSummerNotifications() : { disabled: true },
         reminders: runAdvisingDeadlineReminders,
         expiredSwaps: expireSwapsForActiveTerms,
         financialReversals: () => require('./coordinatorNotifications').runFinancialReversalAlerts(),

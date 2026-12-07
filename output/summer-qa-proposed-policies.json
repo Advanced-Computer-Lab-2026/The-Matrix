@@ -1,0 +1,22 @@
+{
+  "policies": [
+    {
+      "id": "summer-qa-both_student_types",
+      "reference": "SUMMERQA-20261207-v1: SYNTHETIC TEST ONLY — not university regulations",
+      "goodStandingHours": 8,
+      "probationHours": 5,
+      "participation": "both_student_types",
+      "curriculum": "major_requirements",
+      "prerequisites": "conditional_current"
+    },
+    {
+      "id": "summer-qa-advising_only",
+      "reference": "SUMMERQA-20261207-v1: SYNTHETIC TEST ONLY — not university regulations",
+      "goodStandingHours": 8,
+      "probationHours": 5,
+      "participation": "advising_only",
+      "curriculum": "major_requirements",
+      "prerequisites": "conditional_current"
+    }
+  ]
+}

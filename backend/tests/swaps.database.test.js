@@ -58,11 +58,11 @@ test("Whole-schedule swaps and reminders on an isolated MongoDB replica set", { 
             const courseInfo = { creditHours: 4, courseType: "core", majors: ["CSEN"], recommendedSemester: 3, offeringSeasons: ["Winter", "Spring"] };
             const a = await Course.create({ code: "TST101", name: "Course A", ...courseInfo });
             const b = await Course.create({ code: "TST102", name: "Course B", ...courseInfo });
-            const slot = (groupNumber, day, startTime, endTime) => ({ type: "lecture", groupNumber, day, startTime, endTime, room: "R1", maximumCapacity: 50, assignedStudentCount: 2 });
+            const slot = (groupNumber, day, startTime, endTime) => ({ type: "lecture", groupNumber, day, startTime, endTime, room: "H16", maximumCapacity: 50, assignedStudentCount: 2 });
             const offA = await Offering.create({ course: a._id, term: term._id, isPublished: true, eligibleMajors: ["CSEN"], eligibleSemesters: [3],
-                slots: [slot("1", "Sunday", "08:30", "10:00"), slot("2", "Monday", "08:30", "10:00")] });
+                slots: [slot("1", "Sunday", "08:15", "09:45"), slot("2", "Monday", "08:15", "09:45")] });
             const offB = await Offering.create({ course: b._id, term: term._id, isPublished: true, eligibleMajors: ["CSEN"], eligibleSemesters: [3],
-                slots: [slot("1", "Sunday", "10:15", "11:45"), slot("2", "Monday", "10:15", "11:45")] });
+                slots: [slot("1", "Sunday", "10:00", "11:30"), slot("2", "Monday", "10:00", "11:30")] });
             const items = (index, withB = true) => [
                 { courseOffering: offA._id, selectedSlots: [offA.slots[index]._id] },
                 ...(withB ? [{ courseOffering: offB._id, selectedSlots: [offB.slots[index]._id] }] : [])

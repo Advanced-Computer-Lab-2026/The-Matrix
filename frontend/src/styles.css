@@ -3598,3 +3598,9 @@ footer span {
   padding-inline-start: 14px;
   background: linear-gradient(to bottom, var(--teal) 65%, var(--gold) 65%) left center / 4px 100% no-repeat;
 }
+
+/* Jobs: keep line breaks in descriptions and space the editor's long text fields. */
+.job-text { white-space: pre-line; }
+.job-editor-text { display: grid; gap: 24px; }
+.job-apply-form { display: grid; gap: 24px; padding-top: 10px; }
+.job-review-heading { margin: 24px 0 4px; font-size: var(--text-body); }

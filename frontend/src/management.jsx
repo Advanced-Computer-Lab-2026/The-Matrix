@@ -58,7 +58,7 @@ function Choices({ label, options, value, onChange }) {
     </fieldset>
   );
 }
-function Editor({ title, description, onClose, onSave, children, valid = true, backLabel }) {
+export function Editor({ title, description, onClose, onSave, children, valid = true, backLabel }) {
   const formId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);

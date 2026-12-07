@@ -37,6 +37,7 @@ import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 import { NotificationFeed } from "./NotificationFeed.jsx";
 import { useNotifications } from "./useNotifications.js";
 import { PaymentHistory } from "./payments.jsx";
+import { Jobs } from "./jobs.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 import { SummerRequests } from "./summerRequests.jsx";
@@ -71,6 +72,7 @@ const navigation = {
     ["schedule", "My schedule", "▦"],
     ["alternatives", "Eligible groups", "▤"],
     ["swaps", "Schedule swaps", "⇄"],
+    ["jobs", "Jobs", "✦"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -85,6 +87,7 @@ const navigation = {
     ["preferences", "Preferences", "≡"],
     ["history", "Academic history", "▤"],
     ["payments", "Payments", "▣"],
+    ["jobs", "Jobs", "✦"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -113,6 +116,7 @@ const navigation = {
     ["schedule-activity", "Schedule activity", "↻"],
     ["advisors", "Advisors", "♧"],
     ["templates", "Schedule groups", "▦"],
+    ["jobs", "Jobs", "✦"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -124,6 +128,7 @@ const navigation = {
     ["terms", "Academic terms", "◷"],
     ["courses", "Course catalogue", "▤"],
     ["offerings", "Course offerings", "▦"],
+    ["jobs", "Jobs", "✦"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -352,6 +357,7 @@ const portalGroups = [
   ["requests", "Requests", ["summer-requests", "extra-hours", "slot-changes", "mandatory-removals", "pending-work"]],
   ["people", "Users", ["students", "advisors"]],
   ["finance", "Finances", ["payments", "financial-records"]],
+  ["jobs", "Jobs", ["jobs"]],
 ];
 
 function portalMenus(currentNav) {
@@ -836,6 +842,7 @@ export default function App() {
       <PaymentHistory ctx={ctx} />
     </>
   );
+  else if (page === "jobs") content = <Jobs ctx={ctx} />;
   else if (page === "checklist") content = <Checklist go={go} role={role} />;
   const isProfilePage = page === "profile" && !selected;
   return (

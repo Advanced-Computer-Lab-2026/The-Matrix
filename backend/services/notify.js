@@ -129,6 +129,9 @@ const TYPES = Object.freeze({
     DEFERRED_CHARGE_CANCELLED: "deferred_charge_cancelled",
     GRADUATION_PLAN_DECIDED: "graduation_plan_decided",
     EXIT_EXAM_DECIDED: "exit_exam_decided",
+    // Students (job applications)
+    JOB_INTERVIEW_SCHEDULED: "job_interview_scheduled",
+    JOB_APPLICATION_REJECTED: "job_application_rejected",
     // Advisors
     ADVISOR_ASSIGNED: "advisor_assigned",
     SLOT_CHANGE_SUBMITTED: "slot_change_submitted",

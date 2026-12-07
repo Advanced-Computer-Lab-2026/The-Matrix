@@ -1,0 +1,36 @@
+const express = require('express');
+const { rateLimit } = require('express-rate-limit');
+const { protect, authorize } = require('../middleware/auth');
+const controller = require('../controllers/summerRequestController');
+const router = express.Router();
+router.use(protect);
+router.param('id', (req, res, next, value) => {
+    const config = require('../services/summerQa').config();
+    if (config && value !== config.periodId) return res.status(403).json({ message: 'This QA runtime is restricted to its approved period.' });
+    next();
+});
+const student = authorize('normal_student', 'advising_student');
+const coordinator = authorize('coordinator');
+const limit = rateLimit({ windowMs: 60 * 1000, limit: 30, keyGenerator: req => String(req.user._id),
+    standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many summer request changes. Please wait a minute.' } });
+router.get('/periods', authorize('normal_student', 'advising_student', 'coordinator'), controller.periods);
+router.get('/policies', coordinator, controller.policies);
+router.get('/periods/:id/me', student, controller.me);
+router.put('/periods/:id/requests/:listingId', student, limit, controller.student('submit'));
+router.patch('/periods/:id/preferences', student, limit, controller.student('preferences'));
+router.post('/periods/:id/requests/:listingId/withdraw', student, limit, controller.student('withdraw'));
+router.post('/periods/:id/requests/:listingId/confirmation', student, limit, controller.student('confirmation'));
+router.post('/periods', coordinator, limit, controller.coordinator('create'));
+router.get('/periods/:id', coordinator, controller.view);
+router.get('/periods/:id/demand', coordinator, controller.view);
+router.get('/periods/:id/activity', coordinator, controller.activity);
+router.patch('/periods/:id/deadline', coordinator, limit, controller.coordinator('deadline'));
+router.patch('/periods/:id', coordinator, limit, controller.coordinator('configure'));
+router.post('/periods/:id/generate-candidates', coordinator, limit, controller.coordinator('generate'));
+router.patch('/periods/:id/listings/:listingId', coordinator, limit, controller.coordinator('listing'));
+router.post('/periods/:id/transitions', coordinator, limit, controller.coordinator('transition'));
+router.post('/periods/:id/listings/:listingId/decision', coordinator, limit, controller.coordinator('decision'));
+router.post('/periods/:id/listings/:listingId/transfer', coordinator, limit, controller.coordinator('transfer'));
+router.post('/periods/:id/qa/clock', coordinator, limit, controller.qa('clock'));
+router.post('/periods/:id/qa/notifications', coordinator, limit, controller.qa('notifications'));
+module.exports = router;

@@ -3,6 +3,7 @@ export function notificationDestination(notification, role) {
   const type = notification?.type || "";
   const entity = notification?.relatedEntityType;
   const student = role === "advising_student" || role === "normal_student";
+  if (/^summer_request_/.test(type) || entity === 'SummerRequestPeriod') return student || role === 'coordinator' ? 'summer-requests' : null;
   if (/^slot_change_/.test(type) || entity === "SlotChangeRequest") return "slot-changes";
   if (/^swap_/.test(type) || entity === "SwapRequest") return "swaps";
   if (/^schedule_/.test(type) || entity === "Schedule") return student ? "schedule" : "students";

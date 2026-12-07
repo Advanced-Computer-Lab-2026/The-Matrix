@@ -1,0 +1,122 @@
+[
+  {
+    "operation": "createCollection",
+    "name": "summerrequestperiods"
+  },
+  {
+    "operation": "createIndex",
+    "collection": "summerrequestperiods",
+    "name": "term_1",
+    "keys": {
+      "term": 1
+    },
+    "unique": true
+  },
+  {
+    "operation": "createCollection",
+    "name": "summercourselistings"
+  },
+  {
+    "operation": "createIndex",
+    "collection": "summercourselistings",
+    "name": "period_1_course_1",
+    "keys": {
+      "period": 1,
+      "course": 1
+    },
+    "unique": true
+  },
+  {
+    "operation": "createCollection",
+    "name": "summercourserequests"
+  },
+  {
+    "operation": "createIndex",
+    "collection": "summercourserequests",
+    "name": "period_1_student_1_course_1",
+    "keys": {
+      "period": 1,
+      "student": 1,
+      "course": 1
+    },
+    "unique": true
+  },
+  {
+    "operation": "createIndex",
+    "collection": "summercourserequests",
+    "name": "period_1_student_1_preference_1",
+    "keys": {
+      "period": 1,
+      "student": 1,
+      "preference": 1
+    },
+    "unique": true,
+    "partialFilterExpression": {
+      "preference": {
+        "$type": "number"
+      }
+    }
+  },
+  {
+    "operation": "createIndex",
+    "collection": "summercourserequests",
+    "name": "period_1_listing_1_status_1",
+    "keys": {
+      "period": 1,
+      "listing": 1,
+      "status": 1
+    },
+    "unique": false
+  },
+  {
+    "operation": "createCollection",
+    "name": "summerrequestaccounts"
+  },
+  {
+    "operation": "createIndex",
+    "collection": "summerrequestaccounts",
+    "name": "period_1_student_1",
+    "keys": {
+      "period": 1,
+      "student": 1
+    },
+    "unique": true
+  },
+  {
+    "operation": "createCollection",
+    "name": "summerrequestactivities"
+  },
+  {
+    "operation": "createIndex",
+    "collection": "summerrequestactivities",
+    "name": "period_1_at_-1",
+    "keys": {
+      "period": 1,
+      "at": -1
+    },
+    "unique": false
+  },
+  {
+    "operation": "createCollection",
+    "name": "summernotificationevents"
+  },
+  {
+    "operation": "createIndex",
+    "collection": "summernotificationevents",
+    "name": "key_1",
+    "keys": {
+      "key": 1
+    },
+    "unique": true
+  },
+  {
+    "operation": "createIndex",
+    "collection": "summernotificationevents",
+    "name": "deliveredAt_1_createdAt_1",
+    "keys": {
+      "deliveredAt": 1,
+      "createdAt": 1
+    },
+    "unique": false
+  }
+]

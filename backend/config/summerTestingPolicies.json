@@ -1,0 +1,13 @@
+{
+  "policies": [
+    {
+      "id": "approved-reused-summer-qa-20261207",
+      "reference": "USER-APPROVED TEMPORARY QA ONLY — 7 December 2026; not university regulations",
+      "goodStandingHours": 10,
+      "probationHours": 6,
+      "participation": "both_student_types",
+      "curriculum": "major_requirements",
+      "prerequisites": "conditional_current"
+    }
+  ]
+}

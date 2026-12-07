@@ -1,0 +1,167 @@
+{
+  "summary": {
+    "period": "6b16b1ffd14693aa16fa999c",
+    "status": "REQUESTS_CLOSED",
+    "simulated": true,
+    "students": [
+      {
+        "studentId": "61-10001",
+        "submissions": 1
+      },
+      {
+        "studentId": "61-10002",
+        "submissions": 1
+      },
+      {
+        "studentId": "61-10003",
+        "submissions": 1
+      },
+      {
+        "studentId": "61-10004",
+        "submissions": 1
+      },
+      {
+        "studentId": "61-10005",
+        "submissions": 1
+      }
+    ],
+    "total": 5
+  },
+  "report": [
+    {
+      "studentId": "61-10001",
+      "successes": 1,
+      "attempts": [
+        {
+          "course": "CSEN202",
+          "saved": false,
+          "reason": "Completed courses cannot be repeated without authoritative authorization. Course is not an outstanding academic requirement."
+        },
+        {
+          "course": "MATH401",
+          "saved": false,
+          "reason": "Complete prerequisite MATH203 first. Complete prerequisite MATH301 first."
+        },
+        {
+          "course": "CSEN403",
+          "saved": true
+        }
+      ]
+    },
+    {
+      "studentId": "61-10002",
+      "successes": 1,
+      "attempts": [
+        {
+          "course": "MATH401",
+          "saved": true
+        },
+        {
+          "course": "CSEN403",
+          "saved": false,
+          "reason": "Selected courses exceed your configured summer credit-hour limit."
+        },
+        {
+          "course": "COMM401",
+          "saved": false,
+          "reason": "Selected courses exceed your configured summer credit-hour limit."
+        },
+        {
+          "course": "CSEN603",
+          "saved": false,
+          "reason": "Course is outside your major curriculum. Course is not an outstanding academic requirement."
+        },
+        {
+          "course": "DMET601",
+          "saved": false,
+          "reason": "Selected courses exceed your configured summer credit-hour limit."
+        },
+        {
+          "course": "AS102",
+          "saved": false,
+          "reason": "Course is not an outstanding academic requirement. Course is currently in progress."
+        },
+        {
+          "course": "DE303",
+          "saved": false,
+          "reason": "Completed courses cannot be repeated without authoritative authorization. Course is not an outstanding academic requirement."
+        },
+        {
+          "course": "CSEN202",
+          "saved": false,
+          "reason": "Completed courses cannot be repeated without authoritative authorization. Course is not an outstanding academic requirement."
+        }
+      ]
+    },
+    {
+      "studentId": "61-10003",
+      "successes": 1,
+      "attempts": [
+        {
+          "course": "CSEN403",
+          "saved": false,
+          "reason": "Complete prerequisite CSEN202 first."
+        },
+        {
+          "course": "COMM401",
+          "saved": true
+        }
+      ]
+    },
+    {
+      "studentId": "61-10004",
+      "successes": 1,
+      "attempts": [
+        {
+          "course": "COMM401",
+          "saved": false,
+          "reason": "Complete prerequisite MATH103 first."
+        },
+        {
+          "course": "CSEN603",
+          "saved": false,
+          "reason": "Course is outside your major curriculum. Course is not an outstanding academic requirement."
+        },
+        {
+          "course": "DMET601",
+          "saved": true
+        },
+        {
+          "course": "AS102",
+          "saved": false,
+          "reason": "Completed courses cannot be repeated without authoritative authorization. Course is not an outstanding academic requirement."
+        },
+        {
+          "course": "DE303",
+          "saved": false,
+          "reason": "Completed courses cannot be repeated without authoritative authorization. Course is not an outstanding academic requirement."
+        },
+        {
+          "course": "CSEN202",
+          "saved": false,
+          "reason": "Completed courses cannot be repeated without authoritative authorization. Course is not an outstanding academic requirement."
+        },
+        {
+          "course": "MATH401",
+          "saved": false,
+          "reason": "Complete prerequisite MATH103 first. Complete prerequisite MATH203 first. Complete prerequisite MATH301 first."
+        },
+        {
+          "course": "CSEN403",
+          "saved": false,
+          "reason": "Completed courses cannot be repeated without authoritative authorization. Course is not an outstanding academic requirement."
+        }
+      ]
+    },
+    {
+      "studentId": "61-10005",
+      "successes": 1,
+      "attempts": [
+        {
+          "course": "CSEN603",
+          "saved": true
+        }
+      ]
+    }
+  ]
+}

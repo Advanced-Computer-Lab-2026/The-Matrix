@@ -1,0 +1,192 @@
+{
+  "appliedAt": "2026-12-07T01:25:01.661Z",
+  "target": {
+    "database": "test",
+    "replicaSet": "atlas-i3nwq9-shard-0"
+  },
+  "changes": [
+    {
+      "_id": "6ac0221da070c4df2c1c2e2f",
+      "code": "CSEN202",
+      "before": [
+        "Spring"
+      ],
+      "after": [
+        "Spring",
+        "Summer"
+      ]
+    },
+    {
+      "_id": "6ac0221da070c4df2c1c2e38",
+      "code": "CSEN403",
+      "before": [
+        "Spring"
+      ],
+      "after": [
+        "Spring",
+        "Summer"
+      ]
+    },
+    {
+      "_id": "6ac0221da070c4df2c1c2e48",
+      "code": "CSEN603",
+      "before": [
+        "Spring"
+      ],
+      "after": [
+        "Spring",
+        "Summer"
+      ]
+    },
+    {
+      "_id": "6ac0221da070c4df2c1c2e4a",
+      "code": "DMET601",
+      "before": [
+        "Spring"
+      ],
+      "after": [
+        "Spring",
+        "Summer"
+      ]
+    },
+    {
+      "_id": "6ac0221da070c4df2c1c2e37",
+      "code": "MATH401",
+      "before": [
+        "Spring"
+      ],
+      "after": [
+        "Spring",
+        "Summer"
+      ]
+    }
+  ],
+  "schemaChanges": [
+    {
+      "operation": "createCollection",
+      "name": "summerrequestperiods"
+    },
+    {
+      "operation": "createIndex",
+      "collection": "summerrequestperiods",
+      "name": "term_1",
+      "keys": {
+        "term": 1
+      },
+      "unique": true
+    },
+    {
+      "operation": "createCollection",
+      "name": "summercourselistings"
+    },
+    {
+      "operation": "createIndex",
+      "collection": "summercourselistings",
+      "name": "period_1_course_1",
+      "keys": {
+        "period": 1,
+        "course": 1
+      },
+      "unique": true
+    },
+    {
+      "operation": "createCollection",
+      "name": "summercourserequests"
+    },
+    {
+      "operation": "createIndex",
+      "collection": "summercourserequests",
+      "name": "period_1_student_1_course_1",
+      "keys": {
+        "period": 1,
+        "student": 1,
+        "course": 1
+      },
+      "unique": true
+    },
+    {
+      "operation": "createIndex",
+      "collection": "summercourserequests",
+      "name": "period_1_student_1_preference_1",
+      "keys": {
+        "period": 1,
+        "student": 1,
+        "preference": 1
+      },
+      "unique": true,
+      "partialFilterExpression": {
+        "preference": {
+          "$type": "number"
+        }
+      }
+    },
+    {
+      "operation": "createIndex",
+      "collection": "summercourserequests",
+      "name": "period_1_listing_1_status_1",
+      "keys": {
+        "period": 1,
+        "listing": 1,
+        "status": 1
+      },
+      "unique": false
+    },
+    {
+      "operation": "createCollection",
+      "name": "summerrequestaccounts"
+    },
+    {
+      "operation": "createIndex",
+      "collection": "summerrequestaccounts",
+      "name": "period_1_student_1",
+      "keys": {
+        "period": 1,
+        "student": 1
+      },
+      "unique": true
+    },
+    {
+      "operation": "createCollection",
+      "name": "summerrequestactivities"
+    },
+    {
+      "operation": "createIndex",
+      "collection": "summerrequestactivities",
+      "name": "period_1_at_-1",
+      "keys": {
+        "period": 1,
+        "at": -1
+      },
+      "unique": false
+    },
+    {
+      "operation": "createCollection",
+      "name": "summernotificationevents"
+    },
+    {
+      "operation": "createIndex",
+      "collection": "summernotificationevents",
+      "name": "key_1",
+      "keys": {
+        "key": 1
+      },
+      "unique": true
+    },
+    {
+      "operation": "createIndex",
+      "collection": "summernotificationevents",
+      "name": "deliveredAt_1_createdAt_1",
+      "keys": {
+        "deliveredAt": 1,
+        "createdAt": 1
+      },
+      "unique": false
+    }
+  ],
+  "period": {
+    "_id": "55943345cace08ba17d9c028",
+    "status": "DRAFT"
+  },
+  "existingStudentOrAcademicRecordsChanged": 0,
+  "prepopulatedRequests": 0
+}

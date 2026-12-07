@@ -1,0 +1,38 @@
+{
+  "before": {
+    "_id": "55943345cace08ba17d9c028",
+    "term": "6ac0221da070c4df2c1c2e89",
+    "status": "REQUESTS_OPEN",
+    "policy": {
+      "reference": "USER-APPROVED TEMPORARY QA ONLY — 7 December 2026; not university regulations",
+      "goodStandingHours": 10,
+      "probationHours": 6,
+      "participation": "both_student_types",
+      "curriculum": "major_requirements",
+      "prerequisites": "conditional_current"
+    },
+    "createdBy": "6ac02219a070c4df2c1c2e17",
+    "revision": 11,
+    "qaAudience": {
+      "students": [
+        "6ac0221ba070c4df2c1c2e1d",
+        "6ac0221ba070c4df2c1c2e1e",
+        "6ac0221ba070c4df2c1c2e1f",
+        "6ac0221ca070c4df2c1c2e20",
+        "6ac0221ca070c4df2c1c2e21"
+      ],
+      "coordinators": [
+        "6ac02219a070c4df2c1c2e17"
+      ]
+    },
+    "requestsOpen": "2026-12-06T22:00:00.000Z",
+    "requestsClose": "2026-12-21T22:00:00.000Z",
+    "confirmationOpen": "2027-06-03T08:00:00.000Z",
+    "confirmationClose": "2027-06-04T08:00:00.000Z",
+    "createdAt": "2026-12-07T01:24:39.952Z",
+    "updatedAt": "2026-12-07T13:11:04.808Z",
+    "publishedAt": "2026-12-07T13:11:04.807Z"
+  },
+  "changedAt": "2026-12-07T14:47:12.052Z",
+  "newDeadline": "2026-12-07T14:46:11.750Z"
+}

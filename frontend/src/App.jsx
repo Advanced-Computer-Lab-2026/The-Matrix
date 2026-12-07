@@ -39,6 +39,7 @@ import { useNotifications } from "./useNotifications.js";
 import { PaymentHistory } from "./payments.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
+import { SummerRequests } from "./summerRequests.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -65,6 +66,7 @@ function studentFromProfile(profile, user) {
 }
 const navigation = {
   normal_student: [
+    ["summer-requests", "Summer requests", "☀"],
     ["home", "Dashboard", "◈"],
     ["schedule", "My schedule", "▦"],
     ["alternatives", "Eligible groups", "▤"],
@@ -73,6 +75,7 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   advising_student: [
+    ["summer-requests", "Summer requests", "☀"],
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
     ["graduation-plan", "Graduation plan", "◎"],
@@ -97,6 +100,7 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   coordinator: [
+    ["summer-requests", "Summer requests", "☀"],
     ["financial-records", "Financial records", "▣"],
     ["pending-work", "Pending work", "≡"],
     ["extra-hours", "Extra-hours requests", "+"],
@@ -345,7 +349,7 @@ const portalGroups = [
   ["groups", "Groups & swaps", ["alternatives", "swaps"]],
   ["academics", "Academics", ["history", "terms", "courses", "offerings"]],
   ["graduation", "Graduation", ["graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams"]],
-  ["requests", "Requests", ["extra-hours", "slot-changes", "mandatory-removals", "pending-work"]],
+  ["requests", "Requests", ["summer-requests", "extra-hours", "slot-changes", "mandatory-removals", "pending-work"]],
   ["people", "Users", ["students", "advisors"]],
   ["finance", "Finances", ["payments", "financial-records"]],
 ];
@@ -722,6 +726,7 @@ export default function App() {
       <MandatoryRemovalRequests ctx={ctx} />
     </>
   );
+  else if (page === "summer-requests") content = <SummerRequests ctx={ctx} />;
   else if (page === "extra-hours") content = <ExtraHoursRequests ctx={ctx} standalone />;
   else if (page === "slot-changes")
     content = <>

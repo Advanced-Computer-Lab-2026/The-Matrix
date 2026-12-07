@@ -1,0 +1,11 @@
+{
+  "policies": [{
+    "id": "synthetic-only",
+    "reference": "Synthetic test policy only",
+    "goodStandingHours": 5,
+    "probationHours": 3,
+    "participation": "both_student_types",
+    "curriculum": "major_requirements",
+    "prerequisites": "completed_only"
+  }]
+}

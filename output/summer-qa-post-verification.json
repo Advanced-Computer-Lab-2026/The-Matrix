@@ -1,0 +1,368 @@
+{
+  "verifiedAt": "2026-12-07T01:31:49.502Z",
+  "protectedCollectionsUnchanged": false,
+  "concurrentExternalDifferences": [
+    {
+      "collection": "probationwarnings",
+      "before": {
+        "count": 1,
+        "sha256": "f26d74b8ada384d18de628dbf6652a078c86a4c2d1a469a2f2e15e72a7044604",
+        "indexes": "45a4ff46b7c3f67bef0ea48dcefed1ca3ca90ca415b4d8a0237925ad7ef5cecc"
+      },
+      "after": {
+        "count": 1,
+        "sha256": "949f82dee351cbd5bc9a00e51638214d7fbbd38c6de4fd297e91855d5fefc45b",
+        "indexes": "45a4ff46b7c3f67bef0ea48dcefed1ca3ca90ca415b4d8a0237925ad7ef5cecc"
+      }
+    },
+    {
+      "collection": "studenttermstandings",
+      "before": {
+        "count": 25,
+        "sha256": "e426b364007fccd19761308f5efcca2769e7c6ba3f92f1b3225b1bc128f81d46",
+        "indexes": "39cddbae1e3a808a20365c15c7508af7ff3bcab060ea2be1ccd8d9a37a2ae35c"
+      },
+      "after": {
+        "count": 25,
+        "sha256": "e3ef54ecc0c14ac75bcba267ce81b7b9be5d0ab4e7fcf4bb63422b7d5554ab74",
+        "indexes": "39cddbae1e3a808a20365c15c7508af7ff3bcab060ea2be1ccd8d9a37a2ae35c"
+      }
+    }
+  ],
+  "studentUserAndAcademicRecordCollectionsUnchanged": true,
+  "existingOfferingsSchedulesPlansAndIndexesUnchanged": true,
+  "allOtherCourseFieldsAndRecordsUnchanged": true,
+  "counts": {
+    "summerrequestperiods": 1,
+    "summercourselistings": 0,
+    "summercourserequests": 0,
+    "summerrequestaccounts": 0,
+    "summerrequestactivities": 0,
+    "summernotificationevents": 0
+  },
+  "existingNotificationDedupeIndexVerified": true,
+  "eligibility": [
+    {
+      "studentId": "61-10001",
+      "major": "CSEN",
+      "limit": 10,
+      "courses": [
+        {
+          "code": "CSEN202",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Completed courses cannot be repeated without authoritative authorization.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "MATH401",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Complete prerequisite MATH203 first.",
+            "Complete prerequisite MATH301 first."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "CSEN403",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "CSEN603",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "DMET601",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Course is outside your major curriculum.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "COMM401",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        }
+      ]
+    },
+    {
+      "studentId": "61-10002",
+      "major": "DMET",
+      "limit": 6,
+      "courses": [
+        {
+          "code": "CSEN202",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Completed courses cannot be repeated without authoritative authorization.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "MATH401",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "CSEN403",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "CSEN603",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Course is outside your major curriculum.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "DMET601",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "COMM401",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        }
+      ]
+    },
+    {
+      "studentId": "61-10003",
+      "major": "CSEN",
+      "limit": 10,
+      "courses": [
+        {
+          "code": "CSEN202",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "MATH401",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "CSEN403",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Complete prerequisite CSEN202 first."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "CSEN603",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "DMET601",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Course is outside your major curriculum.",
+            "Course is not an outstanding academic requirement.",
+            "Complete prerequisite CSEN202 first."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "COMM401",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        }
+      ]
+    },
+    {
+      "studentId": "61-10004",
+      "major": "DMET",
+      "limit": 10,
+      "courses": [
+        {
+          "code": "CSEN202",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Completed courses cannot be repeated without authoritative authorization.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "MATH401",
+          "eligible": false,
+          "conditional": true,
+          "reasons": [
+            "Complete prerequisite MATH203 first.",
+            "Complete prerequisite MATH301 first."
+          ],
+          "conditions": [
+            "Awaiting a passing result in MATH103."
+          ]
+        },
+        {
+          "code": "CSEN403",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Completed courses cannot be repeated without authoritative authorization.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "CSEN603",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Course is outside your major curriculum.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "DMET601",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "COMM401",
+          "eligible": true,
+          "conditional": true,
+          "reasons": [],
+          "conditions": [
+            "Awaiting a passing result in MATH103."
+          ]
+        }
+      ]
+    },
+    {
+      "studentId": "61-10005",
+      "major": "CSEN",
+      "limit": 10,
+      "courses": [
+        {
+          "code": "CSEN202",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Completed courses cannot be repeated without authoritative authorization.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "MATH401",
+          "eligible": false,
+          "conditional": true,
+          "reasons": [
+            "Complete prerequisite MATH203 first.",
+            "Complete prerequisite MATH301 first."
+          ],
+          "conditions": [
+            "Awaiting a passing result in MATH103."
+          ]
+        },
+        {
+          "code": "CSEN403",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Completed courses cannot be repeated without authoritative authorization.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "CSEN603",
+          "eligible": true,
+          "conditional": false,
+          "reasons": [],
+          "conditions": []
+        },
+        {
+          "code": "DMET601",
+          "eligible": false,
+          "conditional": false,
+          "reasons": [
+            "Course is outside your major curriculum.",
+            "Course is not an outstanding academic requirement."
+          ],
+          "conditions": []
+        },
+        {
+          "code": "COMM401",
+          "eligible": true,
+          "conditional": true,
+          "reasons": [],
+          "conditions": [
+            "Awaiting a passing result in MATH103."
+          ]
+        }
+      ]
+    }
+  ],
+  "period": {
+    "_id": "55943345cace08ba17d9c028",
+    "status": "DRAFT",
+    "policy": {
+      "reference": "USER-APPROVED TEMPORARY QA ONLY — 7 December 2026; not university regulations",
+      "goodStandingHours": 10,
+      "probationHours": 6,
+      "participation": "both_student_types",
+      "curriculum": "major_requirements",
+      "prerequisites": "conditional_current"
+    },
+    "qaAudience": {
+      "students": [
+        "6ac0221ba070c4df2c1c2e1d",
+        "6ac0221ba070c4df2c1c2e1e",
+        "6ac0221ba070c4df2c1c2e1f",
+        "6ac0221ca070c4df2c1c2e20",
+        "6ac0221ca070c4df2c1c2e21"
+      ],
+      "coordinators": [
+        "6ac02219a070c4df2c1c2e17"
+      ]
+    }
+  }
+}

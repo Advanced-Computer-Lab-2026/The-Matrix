@@ -14,10 +14,83 @@ const term = {
   swapDeadline: "2026-10-20",
   isActive: true,
 };
+const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+// Sample jobs keep only the fields of their type, like the backend.
+function sampleJob(db, body, base) {
+  const job = { ...base, ...body };
+  if (job.type === "junior_ta") {
+    Object.assign(job, { eventName: "", eventDate: null, eventLocation: "" });
+    job.course = db.courses.find((c) => c._id === (job.course?._id || job.course)) || null;
+  } else job.course = null;
+  return job;
+}
+// A short copy of the backend's default application questions, for the preview only.
+function sampleQuestions() {
+  const q = (id, label, type, extra = {}) => ({ id, label, type, required: true, help: "", options: [], min: null, max: null, prefill: null, ...extra });
+  const contact = () => [
+    q("full_name", "Full name", "text", { prefill: "fullName" }),
+    q("email", "Email", "email", { prefill: "email" }),
+    q("phone", "Phone number", "phone"),
+    q("student_id", "Student ID", "text", { prefill: "studentId" }),
+  ];
+  return {
+    junior_ta: [
+      ...contact(),
+      q("gpa", "Cumulative GPA", "number", { min: 0.7, max: 5, help: "GUC scale: 0.7 is the best grade." }),
+      q("course_grade", "Your grade in this course", "number", { min: 0.7, max: 5, help: "GUC scale: 0.7 is the best grade." }),
+      q("semester", "Current semester", "number", { min: 1, max: 12 }),
+      q("weekly_hours", "Hours per week you can give", "number", { min: 1, max: 40 }),
+      q("motivation", "Why do you want to be a TA for this course?", "long_text"),
+      q("experience", "Previous teaching or tutoring experience", "long_text", { required: false }),
+    ],
+    event_usher: [
+      ...contact(),
+      q("full_event", "Can you attend the whole event?", "yes_no"),
+      q("tshirt_size", "T-shirt size", "choice", { options: ["S", "M", "L", "XL", "XXL"] }),
+      q("experience", "Previous experience as an usher or at events", "long_text", { required: false }),
+    ],
+  };
+}
+function sampleApplications(jobs) {
+  const ta = jobs[0];
+  return [{
+    _id: "sample-application-1", job: ta._id, mine: false, status: "Pending", submittedAt: new Date().toISOString(),
+    user: { fullName: "Omar Khaled", email: "omar.khaled@student.guc.edu.eg" },
+    student: { studentId: "61-10442", major: "CSEN", currentSemester: 5, gpa: 1.62 },
+    record: { gpa: 1.62, courseGrade: 1.3 }, interview: { at: null, location: "" }, decisionNote: "",
+    answers: [
+      ["full_name", "Full name", "text", "Omar Khaled"], ["email", "Email", "email", "omar.khaled@student.guc.edu.eg"],
+      ["phone", "Phone number", "phone", "+20 100 555 0199"], ["student_id", "Student ID", "text", "61-10442"],
+      ["gpa", "Cumulative GPA", "number", 1.62], ["course_grade", "Your grade in this course", "number", 1.0],
+      ["semester", "Current semester", "number", 5], ["weekly_hours", "Hours per week you can give", "number", 10],
+      ["motivation", "Why do you want to be a TA for this course?", "long_text", "I enjoyed the course and already help classmates with it."],
+    ].map(([questionId, label, type, value]) => ({ questionId, label, type, value })),
+  }];
+}
+function sampleJobs(courses) {
+  return [
+    {
+      _id: "sample-job-1", type: "junior_ta", status: "Open", deadline: inDays(10),
+      title: `Junior TA – ${courses[0]?.name || "Introduction to Computer Science"}`,
+      description: "Run two tutorial groups a week and hold one office hour.\nYou need at least a B in the course.",
+      course: courses[0] || null,
+      eventName: "", eventDate: null, eventLocation: "", createdBy: { fullName: "Sample Coordinator" },
+    },
+    {
+      _id: "sample-job-2", type: "event_usher", status: "Open", deadline: inDays(5),
+      title: "Ushers for Open Day", description: "Welcome visitors and guide them around campus. Shifts are four hours.",
+      course: null,
+      eventName: "Open Day", eventDate: inDays(12), eventLocation: "Main campus", createdBy: { fullName: "Sample Administrator" },
+    },
+  ];
+}
 export function createDemo() {
   const db = copy(fixtures);
   db.terms = [copy(term)];
   db.templates = [];
+  db.jobs = sampleJobs(db.courses);
+  db.jobQuestions = sampleQuestions();
+  db.jobApplications = sampleApplications(db.jobs);
   db.preferences = {};
   db.offerings = db.courses
     .slice(0, 5)
@@ -93,6 +166,73 @@ export function createDemo() {
       const params = new URLSearchParams(query);
       const method = opts.method || "GET";
       const body = opts.body || {};
+      if (route === "/jobs/questions" && method === "GET") return copy({ questions: db.jobQuestions });
+      if (/^\/jobs\/questions\/[^/]+$/.test(route)) {
+        const type = route.split("/")[3];
+        db.jobQuestions[type] = method === "DELETE"
+          ? sampleQuestions()[type]
+          : body.questions.map((q) => ({ ...q, id: q.id || `q_${crypto.randomUUID().slice(0, 8)}` }));
+        return copy({ message: method === "DELETE" ? "Default questions restored." : "Application questions saved.", questions: db.jobQuestions[type] });
+      }
+      if (route === "/jobs/my-applications")
+        return copy({ applications: db.jobApplications.filter((a) => a.mine)
+          .map((a) => ({ ...a, job: find(db.jobs, a.job) })) });
+      if (/^\/jobs\/[^/]+\/apply$/.test(route)) {
+        const job = find(db.jobs, route.split("/")[2]);
+        const answers = db.jobQuestions[job.type]
+          .filter((q) => body.answers[q.id] !== undefined && body.answers[q.id] !== "")
+          .map((q) => ({ questionId: q.id, label: q.label, type: q.type,
+            value: q.type === "yes_no" ? body.answers[q.id] === "yes" : q.type === "number" ? Number(body.answers[q.id]) : body.answers[q.id] }));
+        const missing = db.jobQuestions[job.type].find((q) => q.required && !answers.some((a) => a.questionId === q.id));
+        if (missing) throw new Error(`Answer "${missing.label}"`);
+        db.jobApplications = db.jobApplications.filter((a) => !(a.mine && a.job === job._id));
+        const application = { _id: crypto.randomUUID(), job: job._id, mine: true, status: "Pending", submittedAt: new Date().toISOString(),
+          answers, interview: { at: null, location: "" }, decisionNote: "",
+          user: { fullName: body.answers.full_name || "Sample Student", email: body.answers.email },
+          student: { studentId: body.answers.student_id, gpa: 1.9, major: "CSEN", currentSemester: 5 }, record: { gpa: 1.9, courseGrade: 1.7 } };
+        db.jobApplications.push(application);
+        return copy({ message: "Application sent.", application });
+      }
+      if (/^\/jobs\/[^/]+\/applications$/.test(route)) {
+        const job = find(db.jobs, route.split("/")[2]);
+        return copy({ job, applications: db.jobApplications.filter((a) => a.job === job._id) });
+      }
+      if (/^\/jobs\/applications\/[^/]+\/(withdraw|decision)$/.test(route)) {
+        const application = find(db.jobApplications, route.split("/")[3]);
+        if (route.endsWith("/withdraw")) {
+          application.status = "Withdrawn";
+          return copy({ message: "Application withdrawn.", application });
+        }
+        if (body.decision === "interview") {
+          if (new Date(body.interviewAt) <= new Date()) throw new Error("The interview must be in the future");
+          Object.assign(application, { status: "Interview scheduled", interview: { at: body.interviewAt, location: body.location } });
+        } else application.status = "Rejected";
+        Object.assign(application, { decisionNote: body.note || "", decidedBy: { fullName: "Sample staff member" } });
+        return copy({ message: body.decision === "interview" ? "Interview scheduled and the student notified." : "Application rejected and the student notified.", application });
+      }
+      if (route === "/jobs" && method === "GET") {
+        const counts = (job) => {
+          const active = db.jobApplications.filter((a) => a.job === job._id && a.status !== "Withdrawn");
+          return { total: active.length, pending: active.filter((a) => a.status === "Pending").length };
+        };
+        return copy({ jobs: db.jobs.filter((j) =>
+          (!params.get("type") || j.type === params.get("type")) &&
+          (!params.get("status") || j.status === params.get("status")))
+          .map((j) => ({ ...j, applicants: counts(j),
+            myApplicationStatus: db.jobApplications.find((a) => a.mine && a.job === j._id && a.status !== "Withdrawn")?.status || null })) });
+      }
+      if (route === "/jobs" && method === "POST") {
+        const job = sampleJob(db, body, { _id: crypto.randomUUID(), status: "Open", createdBy: { fullName: "Sample Administrator" } });
+        db.jobs.unshift(job);
+        return copy({ message: "Job posted.", job });
+      }
+      if (/^\/jobs\/[^/]+(\/status)?$/.test(route)) {
+        const job = find(db.jobs, route.split("/")[2]);
+        if (!job) throw new Error("Job not found");
+        if (route.endsWith("/status")) job.status = body.status;
+        else Object.assign(job, sampleJob(db, body, job));
+        return copy({ message: route.endsWith("/status") ? `Job ${body.status === "Open" ? "reopened" : "closed"}.` : "Job updated.", job });
+      }
       if (route === "/students" && method === "GET")
         return copy({ students: db.students });
       if (route === "/courses" && method === "GET")

@@ -14,6 +14,7 @@ export function notificationDestination(notification, role) {
   if (/^(payment_|deferred_charge_|refund_|financial_)/.test(type) || entity === "FinancialRecord") {
     return student ? "payments" : "extra-hours";
   }
+  if (/^job_/.test(type) || entity === "JobApplication") return student || role === "administrator" || role === "coordinator" ? "jobs" : null;
   if (type === "advisor_assigned") return student ? "profile" : "students";
   if (type === "advising_deadline_reminder" || entity === "AcademicTerm") return role === "administrator" ? "terms" : student ? "schedule" : "students";
   return null;

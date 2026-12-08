@@ -3,9 +3,22 @@ const displayDate = value => value ? new Date(value).toLocaleString("en-GB", { d
 const termName = term => [term?.season, term?.academicYear].filter(Boolean).join(" ");
 const courseName = course => [course?.code, course?.name].filter(Boolean).join(" — ");
 
+// Titles such as "Mr." or "Dr." end in a full stop but do not end a sentence.
+const TITLE_ABBREVIATIONS = /(?:^|\s)(?:Mr|Mrs|Ms|Dr|Prof|Eng|St)\.$/i;
+
+function firstSentence(text) {
+  const boundary = /[.!?](?:\s|$)/g;
+  let match;
+  while ((match = boundary.exec(text))) {
+    const end = match.index + 1;
+    if (!TITLE_ABBREVIATIONS.test(text.slice(0, end))) return text.slice(0, end).trim();
+  }
+  return text;
+}
+
 export function notificationSummary(message = "") {
   const text = String(message).replace(/\s+/g, " ").trim();
-  const sentence = text.match(/^.*?[.!?](?:\s|$)/)?.[0]?.trim() || text;
+  const sentence = firstSentence(text);
   if (sentence.length <= 150) return sentence;
   const shortened = sentence.slice(0, 147).replace(/\s+\S*$/, "");
   return shortened + "…";

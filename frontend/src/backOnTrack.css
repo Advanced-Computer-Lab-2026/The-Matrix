@@ -1,0 +1,20 @@
+/* Back on Track (Sprint 3): layout only; colours come from the shared theme variables. */
+.bot-student { display: grid; gap: 0; }
+.bot-progress { height: 10px; border-radius: 999px; background: var(--surface-subtle, #eef3f6); overflow: hidden; margin: 4px 0 16px; }
+.bot-progress > span { display: block; height: 100%; background: var(--teal, #24766f); border-radius: inherit; transition: width .3s ease; }
+.bot-path { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.bot-path li { padding: 12px 14px; border: 1px solid var(--border, #dce1e8); border-radius: 8px; line-height: 1.5; }
+.bot-path li.cleared { background: var(--teal-soft, #e7f3ef); border-color: transparent; }
+.bot-checks { display: flex; flex-wrap: wrap; gap: 0 18px; border: 0; padding: 0; margin: 8px 0 12px; }
+.bot-checks legend { font-weight: 600; margin-bottom: 4px; width: 100%; }
+.bot-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 12px; }
+.bot-form > .field-control, .bot-form > .field { flex: 1 1 220px; }
+.bot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.bot-grid blockquote { margin: 8px 0; padding: 10px 14px; border-left: 3px solid var(--gold, #bd9552); background: var(--gold-soft, #f7efdf); border-radius: 4px; white-space: pre-wrap; }
+.bot-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.bot-stat, .bot-stat-wide { padding: 14px; border: 1px solid var(--border, #dce1e8); border-radius: 8px; display: grid; gap: 4px; }
+.bot-stat strong { font-size: 1.6rem; font-family: var(--font-heading, inherit); }
+.bot-stat span, .bot-stat-wide > span { color: var(--muted, #5c6670); font-size: .9rem; }
+.bot-stat-wide { grid-column: 1 / -1; }
+.bot-stat-wide ul { margin: 4px 0 0; padding-left: 18px; columns: 2; }
+.bot-run { margin-top: 14px; }

@@ -41,6 +41,7 @@ import { Jobs } from "./jobs.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 import { SummerRequests } from "./summerRequests.jsx";
+import { BackOnTrackManagement, BackOnTrackStudent, CounselorAvailability, CounselorHome, CounselorRecommendations } from "./backOnTrack.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -49,6 +50,7 @@ const roles = [
   "advisor",
   "coordinator",
   "administrator",
+  "counselor",
 ];
 const studentRoles = new Set(["normal_student", "advising_student"]);
 
@@ -73,6 +75,7 @@ const navigation = {
     ["alternatives", "Eligible groups", "▤"],
     ["swaps", "Schedule swaps", "⇄"],
     ["jobs", "Jobs", "✦"],
+    ["back-on-track", "Back on Track", "↗"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -88,6 +91,7 @@ const navigation = {
     ["history", "Academic history", "▤"],
     ["payments", "Payments", "▣"],
     ["jobs", "Jobs", "✦"],
+    ["back-on-track", "Back on Track", "↗"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -99,6 +103,7 @@ const navigation = {
     ["exit-exams", "Exit exams", "✎"],
     ["home", "Dashboard", "◈"],
     ["students", "Advising students", "♙"],
+    ["counselor-recommendations", "Counselor recommendations", "✉"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -117,6 +122,8 @@ const navigation = {
     ["advisors", "Advisors", "♧"],
     ["templates", "Schedule groups", "▦"],
     ["jobs", "Jobs", "✦"],
+    ["back-on-track-admin", "Back on Track", "↗"],
+    ["counselor-recommendations", "Counselor recommendations", "✉"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -129,6 +136,14 @@ const navigation = {
     ["courses", "Course catalogue", "▤"],
     ["offerings", "Course offerings", "▦"],
     ["jobs", "Jobs", "✦"],
+    ["back-on-track-admin", "Back on Track", "↗"],
+    ["profile", "My profile", "○"],
+    ["notifications", "Notifications", "♧"],
+  ],
+  counselor: [
+    ["home", "My students", "◈"],
+    ["counselor-students", "My students", "◈"],
+    ["counselor-availability", "My availability", "◷"],
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
@@ -358,6 +373,8 @@ const portalGroups = [
   ["people", "Users", ["students", "advisors"]],
   ["finance", "Finances", ["payments", "financial-records"]],
   ["jobs", "Jobs", ["jobs"]],
+  ["counseling", "My students", ["counselor-students"]],
+  ["support", "Back on Track", ["back-on-track", "back-on-track-admin", "counselor-recommendations", "counselor-availability"]],
 ];
 
 function portalMenus(currentNav) {
@@ -618,7 +635,7 @@ export default function App() {
   const notificationSound = useNotificationSound({ userId: user?.id || user?._id, ringVersion: notifications.ringVersion });
   const studentsResource = useResource(
     (signal) => {
-      if (!user) return Promise.resolve({ students: [] });
+      if (!user || role === "counselor") return Promise.resolve({ students: [] });
       if (!demo && studentRoles.has(role)) {
         return api("/profile/me", { signal }).then((profile) => ({
           students: [studentFromProfile(profile, user)],
@@ -719,8 +736,14 @@ export default function App() {
         onBack={() => setSelected(null)}
       />
     );
+  else if ((page === "home" || page === "counselor-students") && role === "counselor")
+    content = <CounselorHome ctx={ctx} />;
   else if (page === "home")
     content = <Overview ctx={ctx} go={go} resource={studentsResource} />;
+  else if (page === "back-on-track") content = <BackOnTrackStudent ctx={ctx} />;
+  else if (page === "back-on-track-admin") content = <BackOnTrackManagement ctx={ctx} />;
+  else if (page === "counselor-recommendations") content = <CounselorRecommendations ctx={ctx} />;
+  else if (page === "counselor-availability") content = <CounselorAvailability ctx={ctx} />;
   else if (page === "students")
     content = (
       <Students ctx={ctx} resource={studentsResource} onSelect={setSelected} />

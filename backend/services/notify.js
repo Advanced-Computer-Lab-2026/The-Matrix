@@ -143,7 +143,19 @@ const TYPES = Object.freeze({
     EXIT_EXAM_REQUESTED: "exit_exam_requested",
     MANDATORY_REMOVAL_REQUESTED: "mandatory_removal_requested",
     EXTRA_HOURS_REQUESTED: "extra_hours_requested",
-    FINANCIAL_REVERSAL_REQUESTED: "financial_reversal_requested"
+    FINANCIAL_REVERSAL_REQUESTED: "financial_reversal_requested",
+    // Back on Track (Sprint 3)
+    SUPPORT_OFFERED: "support_offered",
+    SUPPORT_RESPONSE: "support_response",
+    COUNSELOR_ASSIGNED: "counselor_assigned",
+    COUNSELING_SESSION_BOOKED: "counseling_session_booked",
+    COUNSELING_SESSION_CANCELLED: "counseling_session_cancelled",
+    SUPPORT_PLAN_UPDATED: "support_plan_updated",
+    STUDENT_GRADES_DROPPED: "student_grades_dropped",
+    COUNSELOR_RECOMMENDATION: "counselor_recommendation",
+    RECOMMENDATION_ANSWERED: "recommendation_answered",
+    SUPPORT_CASE_CLOSED: "support_case_closed",
+    ADVISING_REASONS_CLEARED: "advising_reasons_cleared"
 });
 
 module.exports = {

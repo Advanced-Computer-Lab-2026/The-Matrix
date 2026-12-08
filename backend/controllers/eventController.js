@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const CampusEvent = require("../models/CampusEvent");
 const JobPosting = require("../models/JobPosting");
-const { startOfToday } = require("./jobController");
+const { assertDeadlineNotPast, buildJobFields, startOfToday } = require("./jobController");
 const { zonedTimeToUtc } = require("../services/calendarEvents");
 
 const PUBLISHERS = ["administrator", "coordinator"];
@@ -182,8 +182,8 @@ async function saveEvent(req, res) {
         await validateJobLink(fields.usherJob);
         const id = req.params.id;
         if (!id) {
-            await CampusEvent.create({ ...fields, createdBy: req.user._id });
-            return res.status(201).json({ message: "Event draft saved." });
+            const event = await CampusEvent.create({ ...fields, createdBy: req.user._id });
+            return res.status(201).json({ message: "Event draft saved.", eventId: event._id });
         }
         if (!mongoose.isObjectIdOrHexString(id)) fail(400, "Invalid event ID.");
         const event = await CampusEvent.findById(id);
@@ -192,6 +192,46 @@ async function saveEvent(req, res) {
         event.set({ ...fields, updatedBy: req.user._id });
         await event.save();
         return res.json({ message: "Event updated." });
+    } catch (error) {
+        return sendError(res, error);
+    }
+}
+
+async function postUsherJob(req, res) {
+    try {
+        const { id } = req.params;
+        if (!mongoose.isObjectIdOrHexString(id)) fail(400, "Invalid event ID.");
+        const { title, description, deadline, eventLocation } = req.body ?? {};
+        if (typeof deadline !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) {
+            fail(400, "Enter a valid application deadline.");
+        }
+        const deadlineDate = new Date(deadline);
+        if (!Number.isFinite(+deadlineDate) || deadlineDate.toISOString().slice(0, 10) !== deadline) {
+            fail(400, "Enter a valid application deadline.");
+        }
+
+        const jobId = await mongoose.connection.transaction(async (session) => {
+            const event = await CampusEvent.findById(id).session(session);
+            if (!event) fail(404, "Event not found.");
+            if (!["Draft", "Published"].includes(event.status)) {
+                fail(409, "Only draft or published events can have a new usher job.");
+            }
+            if (event.usherJob) fail(409, "This event already has a linked job.");
+
+            const fields = buildJobFields({
+                type: "event_usher", title, description, deadline: deadlineDate,
+                eventName: event.title, eventDate: cairoClock.format(event.startsAt).slice(0, 10),
+                eventLocation: eventLocation ?? (event.location || "Online"),
+            });
+            assertDeadlineNotPast(fields.deadline);
+            const job = new JobPosting({ ...fields, status: "Open", createdBy: req.user._id });
+            await job.save({ session });
+            event.set({ usherJob: job._id, updatedBy: req.user._id });
+            await event.save({ session });
+            return job._id;
+        });
+
+        return res.status(201).json({ message: "Usher job posted and linked to the event.", jobId });
     } catch (error) {
         return sendError(res, error);
     }
@@ -213,4 +253,4 @@ async function setEventStatus(req, res) {
     }
 }
 
-module.exports = { PUBLISHERS, listEvents, getEvent, getPoster, saveEvent, setEventStatus };
+module.exports = { PUBLISHERS, listEvents, getEvent, getPoster, saveEvent, postUsherJob, setEventStatus };

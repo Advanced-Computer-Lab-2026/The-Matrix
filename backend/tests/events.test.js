@@ -1,10 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Types } = require("mongoose");
+const mongoose = require("mongoose");
+const { Types } = mongoose;
 const CampusEvent = require("../models/CampusEvent");
 const JobPosting = require("../models/JobPosting");
+const JobApplication = require("../models/JobApplication");
 const router = require("../routes/eventRoutes");
-const { listEvents, getEvent, getPoster, saveEvent, setEventStatus } = require("../controllers/eventController");
+const { listJobs } = require("../controllers/jobController");
+const { listEvents, getEvent, getPoster, saveEvent, postUsherJob, setEventStatus } = require("../controllers/eventController");
 
 const admin = { _id: new Types.ObjectId(), role: "administrator" };
 const advisor = { _id: new Types.ObjectId(), role: "advisor" };
@@ -34,7 +37,7 @@ function memoryDatabase(t) {
     }
     function query(resolve) {
         return {
-            sort: () => query(resolve), select: () => query(resolve), lean: async () => resolve(),
+            sort: () => query(resolve), select: () => query(resolve), populate: () => query(resolve), lean: async () => resolve(),
             then: (done, fail) => Promise.resolve(resolve()).then(done, fail),
         };
     }
@@ -44,9 +47,12 @@ function memoryDatabase(t) {
         return doc;
     };
     t.mock.method(CampusEvent, "create", (data) => put(new CampusEvent(data)));
-    t.mock.method(CampusEvent, "findById", async (id) => {
-        const record = events.get(String(id));
-        return record ? CampusEvent.hydrate(record) : null;
+    t.mock.method(CampusEvent, "findById", (id) => {
+        const result = query(() => {
+            const record = events.get(String(id));
+            return record ? CampusEvent.hydrate(record) : null;
+        });
+        return Object.assign(result, { session: () => result });
     });
     t.mock.method(CampusEvent, "find", (filter) => query(() => [...events.values()].filter((event) => matches(event, filter))));
     t.mock.method(CampusEvent, "findOne", (filter) => query(() => [...events.values()].find((event) => matches(event, filter))));
@@ -176,4 +182,46 @@ test("the editor can save either post layout and old events default to poster fi
 
     delete events.get(params.id).postLayout;
     assert.equal((await call(getEvent, { params })).data.event.postLayout, "poster_first");
+});
+
+test("posting an usher job from a draft links one regular Jobs posting", async (t) => {
+    const { events, jobs } = memoryDatabase(t);
+    const session = {};
+    t.mock.method(mongoose.connection, "transaction", (work) => work(session));
+    t.mock.method(JobApplication, "find", () => ({ select: async () => [] }));
+    t.mock.method(JobPosting.prototype, "save", async function ({ session: jobSession }) {
+        assert.equal(jobSession, session);
+        await this.validate();
+        jobs.push(this.toObject());
+        return this;
+    });
+    t.mock.method(CampusEvent.prototype, "save", async function ({ session: eventSession } = {}) {
+        if (this.isModified("usherJob")) assert.equal(eventSession, session);
+        await this.validate();
+        events.set(String(this._id), this.toObject());
+        return this;
+    });
+    const draft = await call(saveEvent, { body: {
+        ...body, startsAtLocal: "2090-01-07T00:30", usherJob: "",
+    } });
+    const params = { id: String(draft.data.eventId) };
+    const details = { title: "Orientation ushers", description: "Help visitors find the main hall.", deadline: "2090-01-07" };
+    assert.equal((await call(postUsherJob, { params, body: { ...details, deadline: "2090-01-08" } })).code, 400);
+
+    const posted = await call(postUsherJob, { params, body: details });
+    assert.equal(posted.code, 201);
+    const id = posted.data.jobId;
+    const postedJob = (await call(listJobs, { user: student })).data.jobs.find((job) => String(job._id) === String(id));
+    assert.equal(postedJob.type, "event_usher");
+    assert.equal(postedJob.eventName, body.title);
+    assert.equal(postedJob.eventDate.toISOString(), "2090-01-07T00:00:00.000Z");
+    assert.equal(postedJob.eventLocation, body.location);
+    assert.equal((await call(getEvent, { params, user: student })).code, 404);
+
+    assert.equal((await call(postUsherJob, { params, body: details })).code, 409);
+    assert.equal(jobs.length, 3);
+    assert.equal((await call(setEventStatus, { params, body: { status: "Published" } })).code, 200);
+    const { event } = (await call(getEvent, { params, user: student })).data;
+    assert.equal(String(event.usherHiring.jobId), String(id));
+    assert.equal(event.usherHiring.open, true);
 });

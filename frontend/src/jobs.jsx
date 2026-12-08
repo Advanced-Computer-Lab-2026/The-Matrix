@@ -158,7 +158,7 @@ const emptyJob = {
   deadline: "",
 };
 
-function JobEditor({ ctx, record, onClose, onSave }) {
+export function JobEditor({ ctx, record, onClose, onSave, linkedEvent = false }) {
   const [job, setJob] = useState({
     ...emptyJob,
     ...record,
@@ -167,7 +167,10 @@ function JobEditor({ ctx, record, onClose, onSave }) {
     deadline: dateInput(record.deadline),
   });
   const set = (key, value) => setJob({ ...job, [key]: value });
-  const courses = useResource((signal) => ctx.api("/courses", { signal }), [ctx.api]);
+  const courses = useResource(
+    (signal) => linkedEvent ? Promise.resolve(null) : ctx.api("/courses", { signal }),
+    [ctx.api, linkedEvent],
+  );
   const courseOptions = (courses.data?.data || [])
     .slice()
     .sort((a, b) => a.code.localeCompare(b.code))
@@ -177,7 +180,7 @@ function JobEditor({ ctx, record, onClose, onSave }) {
 
   return (
     <Editor
-      title={record._id ? "Edit job" : "Post job"}
+      title={linkedEvent ? "Post usher job" : record._id ? "Edit job" : "Post job"}
       onClose={onClose}
       onSave={() => {
         if (!ta && job.eventDate && job.deadline > job.eventDate) {
@@ -193,9 +196,10 @@ function JobEditor({ ctx, record, onClose, onSave }) {
         return onSave(body);
       }}
     >
+      {linkedEvent && <Notice>Saving posts the job in Jobs. The event’s audience can see the link once the event is published.</Notice>}
       <div className="form-grid">
-        <Select label="Job type" required value={job.type} onChange={(v) => set("type", v)}
-          options={JOB_TYPES} empty="Select a job type" />
+        {!linkedEvent && <Select label="Job type" required value={job.type} onChange={(v) => set("type", v)}
+          options={JOB_TYPES} empty="Select a job type" />}
         <Field label="Job title">
           <input required maxLength={120} value={job.title} onChange={(e) => set("title", e.target.value)}
             placeholder={ta ? "Junior TA – Introduction to Computer Science" : "Ushers for Open Day"} />
@@ -205,10 +209,10 @@ function JobEditor({ ctx, record, onClose, onSave }) {
               options={courseOptions} empty={courses.loading ? "Loading courses…" : "Select a course"} />
           : <>
               <Field label="Event name">
-                <input required maxLength={120} value={job.eventName} onChange={(e) => set("eventName", e.target.value)} />
+                <input required readOnly={linkedEvent} maxLength={120} value={job.eventName} onChange={(e) => set("eventName", e.target.value)} />
               </Field>
               <Field label="Event date">
-                <input required type="date" min={today} value={job.eventDate} onChange={(e) => set("eventDate", e.target.value)} />
+                <input required readOnly={linkedEvent} type="date" min={today} value={job.eventDate} onChange={(e) => set("eventDate", e.target.value)} />
               </Field>
               <Field label="Event location">
                 <input required maxLength={120} value={job.eventLocation} onChange={(e) => set("eventLocation", e.target.value)} />

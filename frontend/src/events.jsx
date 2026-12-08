@@ -1,4 +1,4 @@
-import { Button } from "@mui/material";
+import { Button, TextField } from "@mui/material";
 import React, { useState } from "react";
 import { PageTitle } from "./App.jsx";
 import {
@@ -6,6 +6,7 @@ import {
   useDetailSelection, useResource,
 } from "./components.jsx";
 import { Editor } from "./management.jsx";
+import { JobEditor } from "./jobs.jsx";
 import { EventPoster, usePosterPreview } from "./EventPoster.jsx";
 import "./eventPosters.css";
 
@@ -40,6 +41,7 @@ export function Events({ ctx, onOpenJob }) {
   const [selected, setSelected] = useDetailSelection("");
   const [editing, setEditing] = useState(null);
   const [changing, setChanging] = useState(null);
+  const [postingJob, setPostingJob] = useState(null);
   const list = useResource((signal) => ctx.api(`/events?view=${view}`, { signal }), [ctx.api, view]);
   const detail = useResource(
     (signal) => selected ? ctx.api(`/events/${selected}`, { signal }) : Promise.resolve(null),
@@ -52,9 +54,19 @@ export function Events({ ctx, onOpenJob }) {
     const id = editing._id;
     const result = await ctx.api(id ? `/events/${id}` : "/events", { method: id ? "PUT" : "POST", body });
     ctx.notify(result.message);
-    if (!id) setView("manage");
+    if (!id) {
+      setView("manage");
+      setSelected(result.eventId);
+    }
     list.reload();
     if (selected) detail.reload();
+  }
+
+  async function postJob(body) {
+    const result = await ctx.api(`/events/${postingJob._id}/usher-job`, { method: "POST", body });
+    ctx.notify(result.message);
+    list.reload();
+    detail.reload();
   }
 
   async function changeStatus() {
@@ -88,9 +100,10 @@ export function Events({ ctx, onOpenJob }) {
   );
 
   return <>
-    <div hidden={Boolean(selected)} className={managing ? undefined : "event-feed-shell"}>
+    <div hidden={Boolean(selected)}>
       <PageTitle title="Events"
-        action={canPublish && <Button variant="contained" aria-haspopup="dialog" onClick={() => setEditing({})}>New event</Button>} />
+        description="Find campus events, registration details, and usher jobs."
+        action={canPublish && <button type="button" className="primary" aria-haspopup="dialog" onClick={() => setEditing({})}>New event</button>} />
       <Tabs label="Events sections" value={view} onChange={setView} tabs={tabs} />
       <ErrorBox error={list.error} />
       {list.loading ? <Loading /> : !list.error && (managing
@@ -98,17 +111,24 @@ export function Events({ ctx, onOpenJob }) {
             <Table label="Event posts" rows={list.data?.events || []} columns={columns} empty={views.manage.empty}
               onOpenRow={(row) => setSelected(row._id)} />
           </Panel>
-        : <EventFeed events={list.data?.events || []} view={views[view]} api={ctx.api}
-            onSelect={setSelected} onOpenJob={onOpenJob} />)}
+        : <Panel title={`${views[view].label} events`}>
+            <EventFeed events={list.data?.events || []} view={views[view]} api={ctx.api}
+              onSelect={setSelected} onOpenJob={onOpenJob} />
+          </Panel>)}
     </div>
     {selected && <div className="event-detail-shell">
       <DetailScreen title={event?.title || "Event"} backLabel="Back to events" onBack={() => setSelected("")}>
         {detail.loading ? <Loading /> : detail.error ? <ErrorBox error={detail.error} /> : event &&
           <EventDetail event={event} api={ctx.api} onOpenJob={onOpenJob} managing={managing}
-            onEdit={() => setEditing(event)} onChangeStatus={setChanging} />}
+            onEdit={() => setEditing(event)} onPostJob={() => setPostingJob(event)} onChangeStatus={setChanging} />}
       </DetailScreen>
     </div>}
     {editing && <EventEditor ctx={ctx} event={editing} onSave={save} onClose={() => setEditing(null)} />}
+    {postingJob && <JobEditor ctx={ctx} linkedEvent record={{
+      type: "event_usher", title: `Ushers for ${postingJob.title}`.slice(0, 120),
+      eventName: postingJob.title, eventDate: toEventInput(postingJob.startsAt).slice(0, 10),
+      eventLocation: locationLabel(postingJob).slice(0, 120),
+    }} onSave={postJob} onClose={() => setPostingJob(null)} />}
     {changing && event && <Confirm title={changing.title} text={changing.text} confirmLabel={changing.label}
       color={changing.status === "Published" ? "primary" : "error"}
       onConfirm={changeStatus} onClose={() => setChanging(null)} />}
@@ -116,48 +136,78 @@ export function Events({ ctx, onOpenJob }) {
 }
 
 function EventFeed({ events, view, api, onSelect, onOpenJob }) {
-  if (!events.length) return <Empty title={view.empty} />;
-  return (
-    <div className="event-feed-layout">
-      <section aria-label={`${view.label} events`} className="event-feed">
-        {events.map((event) => (
-          <article key={event._id} id={`event-post-${event._id}`} tabIndex={-1}
-            aria-labelledby={`event-title-${event._id}`} className="event-post">
-            <header className="event-post-header">
-              <p className="event-post-organizer">{event.organizer}</p>
-              <h2 id={`event-title-${event._id}`}>{event.title}</h2>
-              <div className="event-post-meta">
-                <time dateTime={event.startsAt}>{eventClock.format(new Date(event.startsAt))} (Cairo)</time>
-                <span>{locationLabel(event)}</span>
-                {event.status === "Cancelled" && <Badge>Cancelled</Badge>}
-              </div>
-            </header>
-            <EventPostContent event={event} api={api} />
-            <div className="event-post-actions">
-              <EventActions event={event} onOpenJob={onOpenJob} />
-              <Button size="small" onClick={() => onSelect(event._id)} aria-label={`View event: ${event.title}`}>View event</Button>
-            </div>
-          </article>
-        ))}
-      </section>
-      <EventIndex events={events} title={`${view.label} dates`} />
-    </div>
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const matchingEvents = events.filter((event) =>
+    [event.title, event.organizer, locationLabel(event)].some((value) => value.toLowerCase().includes(query)),
   );
+
+  if (!events.length) return <Empty title={view.empty} />;
+  return <>
+    <div className="event-feed-search">
+      <TextField label="Search events" placeholder="Title, organizer, or location" type="search"
+        fullWidth value={search} onChange={(event) => setSearch(event.target.value)} />
+    </div>
+    {matchingEvents.length ? <div className="event-feed-layout">
+      <div className="event-feed">
+        {matchingEvents.map((event) => <EventPost key={event._id} event={event} api={api}
+          onSelect={onSelect} onOpenJob={onOpenJob} />)}
+      </div>
+      <EventIndex events={matchingEvents} title={`${view.label} dates`} />
+    </div> : <div role="status"><Empty title="No matching events." /></div>}
+  </>;
+}
+
+function EventPost({ event, api, onSelect, onOpenJob }) {
+  const hasPoster = Boolean(event.hasPoster || event.posterSrc);
+  const posterFirst = event.postLayout !== "description_first";
+  const poster = hasPoster && <div className="event-post-poster">
+    <EventPoster event={event} api={api} variant="post" />
+  </div>;
+  return (
+    <article id={`event-post-${event._id}`} tabIndex={-1}
+      aria-labelledby={`event-title-${event._id}`} className="event-post"
+      data-layout={hasPoster ? (posterFirst ? "poster_first" : "description_first") : "text_only"}>
+      {posterFirst && poster}
+      <header className="event-post-header">
+        <div>
+          <p className="event-post-organizer">{event.organizer}</p>
+          <h3 id={`event-title-${event._id}`}>{event.title}</h3>
+          <div className="event-post-meta">
+            <time dateTime={event.startsAt}>{eventClock.format(new Date(event.startsAt))} (Cairo)</time>
+            <span>{locationLabel(event)}</span>
+            {event.status === "Cancelled" && <Badge>Cancelled</Badge>}
+          </div>
+        </div>
+        <EventDate startsAt={event.startsAt} />
+      </header>
+      <EventCaption event={event} />
+      {!posterFirst && poster}
+      <div className="event-post-actions">
+        <EventActions event={event} onOpenJob={onOpenJob} />
+        <Button size="small" onClick={() => onSelect(event._id)} aria-label={`View event: ${event.title}`}>View event</Button>
+      </div>
+    </article>
+  );
+}
+
+function EventDate({ startsAt }) {
+  const date = new Date(startsAt);
+  const parts = eventDay.formatToParts(date);
+  return <time className="event-date-badge" dateTime={startsAt} aria-label={eventDay.format(date)}>
+    <strong>{parts.find((part) => part.type === "day")?.value}</strong>
+    <span>{parts.find((part) => part.type === "month")?.value}</span>
+  </time>;
 }
 
 function EventIndex({ events, title }) {
   return <nav className="event-index" aria-label={title}>
-    <h2>{title}</h2>
+    <h3>{title}</h3>
     <ol>
       {events.map((event) => {
-        const date = new Date(event.startsAt);
-        const parts = eventDay.formatToParts(date);
         return <li key={event._id}>
           <a href={`#event-post-${event._id}`}>
-            <time className="event-index-date" dateTime={event.startsAt} aria-label={eventDay.format(date)}>
-              <strong>{parts.find((part) => part.type === "day")?.value}</strong>
-              <span>{parts.find((part) => part.type === "month")?.value}</span>
-            </time>
+            <EventDate startsAt={event.startsAt} />
             <span className="event-index-info">
               <strong>{event.title}</strong>
               <small>{event.status === "Cancelled" ? "Cancelled" : locationLabel(event)}</small>
@@ -193,14 +243,6 @@ function EventCaption({ event }) {
   </div>;
 }
 
-function EventPostContent({ event, api }) {
-  const caption = <EventCaption event={event} />;
-  const poster = <EventPoster event={event} api={api} variant="post" />;
-  return event.postLayout === "description_first"
-    ? <>{caption}{poster}</>
-    : <>{poster}{caption}</>;
-}
-
 function EventActions({ event, onOpenJob }) {
   if (event.status !== "Published") return null;
   const hiring = event.usherHiring;
@@ -212,7 +254,7 @@ function EventActions({ event, onOpenJob }) {
   </>;
 }
 
-function EventDetail({ event, api, onOpenJob, managing, onEdit, onChangeStatus }) {
+function EventDetail({ event, api, onOpenJob, managing, onEdit, onPostJob, onChangeStatus }) {
   const cancelled = event.status === "Cancelled";
   const published = event.status === "Published";
   const hiring = event.usherHiring;
@@ -249,6 +291,8 @@ function EventDetail({ event, api, onOpenJob, managing, onEdit, onChangeStatus }
       </p>}
       {hiring && !hiring.jobId && <Notice kind="warning">The linked usher job is unavailable. Edit the event to update the link.</Notice>}
       <div className="inline-actions">
+        {!event.usherJob && (published || event.status === "Draft") &&
+          <Button variant="outlined" aria-haspopup="dialog" onClick={onPostJob}>Post usher job</Button>}
         {event.status === "Draft" && <Button variant="contained" aria-haspopup="dialog" onClick={() => onChangeStatus({
           status: "Published", title: "Publish this event?", label: "Publish event",
           text: "This post will appear in Events for the selected audience (" + audience + ").",

@@ -4,13 +4,14 @@
 import { Button } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import {
-  ActionIconButton, Badge, Confirm, DetailScreen, ErrorBox, Field, FilterBar, Loading, Notice, Panel, Select, Table,
+  ActionIconButton, Badge, Confirm, DetailScreen, ErrorBox, Field, FilterBar, Loading, Notice, Panel, Select, Table, Tabs,
   date, idOf, useDetailSelection, useResource,
 } from "./components.jsx";
 import { PageTitle } from "./App.jsx";
 import { Editor } from "./management.jsx";
 import { AnswerField, JOB_TYPES, QuestionSetEditor, typeLabel } from "./jobQuestions.jsx";
 import { JobApplicants } from "./jobApplicants.jsx";
+import "./jobDetails.css";
 
 const root = "/jobs";
 const STATUSES = ["Open", "Closed"];
@@ -32,51 +33,44 @@ function query(filters) {
   return text ? `?${text}` : "";
 }
 
-function Tabs({ tabs, value, onChange, label }) {
-  return (
-    <div className="tabs" role="tablist" aria-label={label}>
-      {tabs.map(([key, title]) => (
-        <button key={key} type="button" role="tab" aria-selected={key === value}
-          className={key === value ? "active" : ""} onClick={() => onChange(key)}>
-          {title}
-        </button>
-      ))}
-    </div>
-  );
+export function Jobs({ ctx, initialJobId = "" }) {
+  return staffRoles.has(ctx.role)
+    ? <ManageJobs ctx={ctx} initialJobId={initialJobId} />
+    : <StudentJobs ctx={ctx} initialJobId={initialJobId} />;
 }
 
-export function Jobs({ ctx }) {
-  return staffRoles.has(ctx.role) ? <ManageJobs ctx={ctx} /> : <StudentJobs ctx={ctx} />;
-}
-
-function JobDetails({ job, staff = false }) {
-  return (
-    <div className="detail-grid">
-      <div><small>Job type</small><b>{typeLabel(job.type)}</b></div>
-      {job.type === "junior_ta"
-        ? <div><small>Course</small><b>{courseText(job.course)}</b></div>
-        : <>
-            <div><small>Event</small><b>{job.eventName}</b></div>
-            <div><small>Event date</small><b>{day(job.eventDate)}</b></div>
-            <div><small>Location</small><b>{job.eventLocation}</b></div>
-          </>}
-      <div><small>Apply by</small><b>{day(job.deadline)}</b></div>
-      {staff && <div><small>Status</small><b><Badge>{job.status}</Badge></b></div>}
-      {staff && <div><small>Posted by</small><b>{job.createdBy?.fullName || "Unavailable"}</b></div>}
-      <div><small>Description</small><b className="job-text">{job.description}</b></div>
-    </div>
-  );
+function JobOverview({ job, onEdit }) {
+  const ta = job.type === "junior_ta";
+  return <>
+    <PageTitle title={job.title} description={typeLabel(job.type)} status={onEdit ? job.status : undefined}
+      action={onEdit && <Button variant="outlined" aria-haspopup="dialog" onClick={onEdit}>Edit job</Button>} />
+    <Panel title="Job details" className="job-card job-summary-panel">
+      <dl className="job-facts job-summary-facts">
+        {ta ? <div><dt>Course</dt><dd>{courseText(job.course)}</dd></div> : <>
+          <div><dt>Event</dt><dd>{job.eventName}</dd></div>
+          <div><dt>Event date</dt><dd>{day(job.eventDate)}</dd></div>
+          <div><dt>Location</dt><dd>{job.eventLocation}</dd></div>
+        </>}
+        <div><dt>Apply by</dt><dd>{day(job.deadline)}</dd></div>
+        {onEdit && <div><dt>Posted by</dt><dd>{job.createdBy?.fullName || "Unavailable"}</dd></div>}
+      </dl>
+      <div className="job-description">
+        <h3>Description</h3>
+        <p>{job.description}</p>
+      </div>
+    </Panel>
+  </>;
 }
 
 // ---- Staff --------------------------------------------------------------------------------
 
-function ManageJobs({ ctx }) {
+function ManageJobs({ ctx, initialJobId }) {
   const [tab, setTab] = useState("jobs");
   const [type, setType] = useState("");
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState(null);
   const [changing, setChanging] = useState(null);
-  const [selected, setSelected] = useDetailSelection("");
+  const [selected, setSelected] = useDetailSelection(initialJobId);
   const list = useResource(
     (signal) => ctx.api(root + query({ type, status }), { signal }),
     [ctx.api, type, status],
@@ -138,14 +132,14 @@ function ManageJobs({ ctx }) {
           ]} />}
       </Panel>}
     </div>
-    {selected && <DetailScreen title={job?.title || "Job"} backLabel="Back to jobs" onBack={() => { setSelected(""); list.reload(); }}>
-      {!job ? <Loading /> : <>
-        <PageTitle title={job.title} description={typeLabel(job.type)}
-          action={<Button variant="outlined" aria-haspopup="dialog" onClick={() => setEditing(job)}>Edit job</Button>} />
-        <Panel title="Job details"><JobDetails job={job} staff /></Panel>
-        <JobApplicants ctx={ctx} job={job} />
-      </>}
-    </DetailScreen>}
+    {selected && (list.loading || list.error || !job
+      ? <DetailScreen title="Job" backLabel="Back to jobs" onBack={() => setSelected("")}>
+          {list.loading ? <Loading /> : list.error ? <ErrorBox error={list.error} /> :
+            <Notice>This job is no longer available.</Notice>}
+        </DetailScreen>
+      : <JobApplicants ctx={ctx} job={job} onBack={() => { setSelected(""); list.reload(); }}>
+          <JobOverview job={job} onEdit={() => setEditing(job)} />
+        </JobApplicants>)}
     {editing && <JobEditor ctx={ctx} record={editing} onClose={() => setEditing(null)} onSave={save} />}
     {changing && <Confirm
       title={changing.status === "Open" ? "Close this job?" : "Reopen this job?"}
@@ -236,11 +230,11 @@ function JobEditor({ ctx, record, onClose, onSave }) {
 
 // ---- Students -----------------------------------------------------------------------------
 
-function StudentJobs({ ctx }) {
+function StudentJobs({ ctx, initialJobId }) {
   const fromNotification = ctx.notificationTarget?.relatedEntityType === "JobApplication";
   const [tab, setTab] = useState(fromNotification ? "applications" : "jobs");
   const [type, setType] = useState("");
-  const [selected, setSelected] = useDetailSelection("");
+  const [selected, setSelected] = useDetailSelection(initialJobId);
   useEffect(() => { if (fromNotification) { setTab("applications"); setSelected(""); } }, [ctx.notificationTarget]);
   const list = useResource(
     (signal) => ctx.api(root + query({ type }), { signal }),
@@ -248,7 +242,8 @@ function StudentJobs({ ctx }) {
   );
   // The API already hides closed and expired jobs from students; the sample preview does not.
   const today = new Date().toISOString().slice(0, 10);
-  const jobs = (list.data?.jobs || []).filter((j) => j.status === "Open" && dateInput(j.deadline) >= today);
+  const openJobs = list.data?.jobs || [];
+  const jobs = ctx.demo ? openJobs.filter((j) => j.status === "Open" && dateInput(j.deadline) >= today) : openJobs;
   const job = jobs.find((j) => j._id === selected);
 
   return <>
@@ -274,9 +269,9 @@ function StudentJobs({ ctx }) {
       </Panel>}
     </div>
     {selected && <DetailScreen title={job?.title || "Job"} backLabel="Back to jobs" onBack={() => setSelected("")}>
-      {!job ? <Loading /> : <>
-        <PageTitle title={job.title} description={typeLabel(job.type)} />
-        <Panel title="Job details"><JobDetails job={job} /></Panel>
+      {list.loading ? <Loading /> : list.error ? <ErrorBox error={list.error} /> : !job
+        ? <Notice>This job is no longer available.</Notice> : <>
+        <JobOverview job={job} />
         <ApplyPanel ctx={ctx} job={job} onApplied={() => { list.reload(); }} onShowApplications={() => { setSelected(""); setTab("applications"); }} />
       </>}
     </DetailScreen>}

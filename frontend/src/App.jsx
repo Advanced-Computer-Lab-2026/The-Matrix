@@ -38,6 +38,7 @@ import { NotificationFeed } from "./NotificationFeed.jsx";
 import { useNotifications } from "./useNotifications.js";
 import { PaymentHistory } from "./payments.jsx";
 import { Jobs } from "./jobs.jsx";
+import { Events } from "./events.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 import { SummerRequests } from "./summerRequests.jsx";
@@ -74,6 +75,7 @@ const navigation = {
     ["swaps", "Schedule swaps", "⇄"],
     ["jobs", "Jobs", "✦"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
   advising_student: [
@@ -89,6 +91,7 @@ const navigation = {
     ["payments", "Payments", "▣"],
     ["jobs", "Jobs", "✦"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
   advisor: [
@@ -100,6 +103,7 @@ const navigation = {
     ["home", "Dashboard", "◈"],
     ["students", "Advising students", "♙"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
   coordinator: [
@@ -118,6 +122,7 @@ const navigation = {
     ["templates", "Schedule groups", "▦"],
     ["jobs", "Jobs", "✦"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
   administrator: [
@@ -130,6 +135,7 @@ const navigation = {
     ["offerings", "Course offerings", "▦"],
     ["jobs", "Jobs", "✦"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
 };
@@ -336,6 +342,9 @@ function Login({ onLogin, onPreview }) {
               <Button variant="contained" fullWidth type="submit" disabled={busy}>
                 {busy ? "Signing in…" : "Sign in"}
               </Button>
+              {import.meta.env.DEV && <Button type="button" fullWidth variant="outlined" onClick={onPreview}>
+                Open sample preview
+              </Button>}
             </form>
           )}
         </div>
@@ -358,6 +367,7 @@ const portalGroups = [
   ["people", "Users", ["students", "advisors"]],
   ["finance", "Finances", ["payments", "financial-records"]],
   ["jobs", "Jobs", ["jobs"]],
+  ["events", "Events", ["events"]],
 ];
 
 function portalMenus(currentNav) {
@@ -591,6 +601,7 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [demo, setDemo] = useState(null);
   const [page, setPage] = useState("home");
+  const [jobTarget, setJobTarget] = useState("");
   const [selected, setSelected] = useState(null);
   const [notificationTarget, setNotificationTarget] = useState(null);
   const [toast, setToast] = useState("");
@@ -611,9 +622,11 @@ export default function App() {
     const timer = setTimeout(() => setToast(""), 6000);
     return () => clearTimeout(timer);
   }, [toast]);
-  const api = useMemo(() => (demo ? demo.request : request), [demo]);
   const user = session?.user;
   const role = user?.role;
+  const api = useMemo(() => demo
+    ? (path, options) => demo.request(path, options, role)
+    : request, [demo, role]);
   const notifications = useNotifications({ api, demo, user });
   const notificationSound = useNotificationSound({ userId: user?.id || user?._id, ringVersion: notifications.ringVersion });
   const studentsResource = useResource(
@@ -642,6 +655,7 @@ export default function App() {
   const [historyView, setHistoryView] = useState("completed-courses");
   const go = (p, section) => {
     setNotificationTarget(null);
+    setJobTarget(p === "jobs" ? section || "" : "");
     if (p === "schedule") {
       setScheduleView(section === "registered-courses" ? "courses" : "timetable");
     }
@@ -677,7 +691,7 @@ export default function App() {
   const login = (s) => {
     setToken(s.token);
     setSession(s);
-    setPage("home");
+    go("home");
   };
   const logout = async () => {
     try {
@@ -695,7 +709,7 @@ export default function App() {
     setDemo(d);
     const u = d.db.users.find((u) => u.role === "administrator");
     setSession({ user: { ...u, id: u._id } });
-    setPage("home");
+    go("home");
   };
   if (!user)
     return (
@@ -842,7 +856,8 @@ export default function App() {
       <PaymentHistory ctx={ctx} />
     </>
   );
-  else if (page === "jobs") content = <Jobs ctx={ctx} />;
+  else if (page === "jobs") content = <Jobs key={jobTarget} ctx={ctx} initialJobId={jobTarget} />;
+  else if (page === "events") content = <Events ctx={ctx} onOpenJob={(id) => go("jobs", id)} />;
   else if (page === "checklist") content = <Checklist go={go} role={role} />;
   const isProfilePage = page === "profile" && !selected;
   return (
@@ -1192,11 +1207,11 @@ function Profile({ ctx, go }) {
     </div>
   );
 }
-export function PageTitle({ title, description, action }) {
+export function PageTitle({ title, description, action, status }) {
   return (
     <div className="page-heading">
       <div>
-        <h1>{title}</h1>
+        {status ? <div className="student-record-identity"><h1>{title}</h1><Badge>{status}</Badge></div> : <h1>{title}</h1>}
         {description && <p>{description}</p>}
       </div>
       {action}

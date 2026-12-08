@@ -1,0 +1,179 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { Types } = require("mongoose");
+const CampusEvent = require("../models/CampusEvent");
+const JobPosting = require("../models/JobPosting");
+const router = require("../routes/eventRoutes");
+const { listEvents, getEvent, getPoster, saveEvent, setEventStatus } = require("../controllers/eventController");
+
+const admin = { _id: new Types.ObjectId(), role: "administrator" };
+const advisor = { _id: new Types.ObjectId(), role: "advisor" };
+const student = { _id: new Types.ObjectId(), role: "normal_student" };
+const advisingStudent = { ...student, role: "advising_student" };
+const usherJob = {
+    _id: new Types.ObjectId(), type: "event_usher", title: "Orientation ushers", status: "Open",
+    deadline: new Date(Date.now() + 86400000),
+};
+const taJob = { ...usherJob, _id: new Types.ObjectId(), type: "junior_ta" };
+const body = {
+    title: "Orientation", description: "Meet your cohort.", organizer: "Student Affairs",
+    startsAtLocal: "2090-01-07T10:00", endsAtLocal: "2090-01-07T12:00",
+    location: "Main hall", audience: "students", usherJob: String(usherJob._id),
+};
+
+function memoryDatabase(t) {
+    const events = new Map();
+    const jobs = [{ ...usherJob }, { ...taJob }];
+    function matches(doc, filter) {
+        return Object.entries(filter).every(([key, condition]) => {
+            if (condition.$in) return condition.$in.some((value) => String(value) === String(doc[key]));
+            if (condition.$lt) return doc[key] < condition.$lt;
+            if (condition.$gte) return doc[key] >= condition.$gte;
+            return String(condition) === String(doc[key]);
+        });
+    }
+    function query(resolve) {
+        return {
+            sort: () => query(resolve), select: () => query(resolve), lean: async () => resolve(),
+            then: (done, fail) => Promise.resolve(resolve()).then(done, fail),
+        };
+    }
+    const put = async (doc) => {
+        await doc.validate();
+        events.set(String(doc._id), doc.toObject());
+        return doc;
+    };
+    t.mock.method(CampusEvent, "create", (data) => put(new CampusEvent(data)));
+    t.mock.method(CampusEvent, "findById", async (id) => {
+        const record = events.get(String(id));
+        return record ? CampusEvent.hydrate(record) : null;
+    });
+    t.mock.method(CampusEvent, "find", (filter) => query(() => [...events.values()].filter((event) => matches(event, filter))));
+    t.mock.method(CampusEvent, "findOne", (filter) => query(() => [...events.values()].find((event) => matches(event, filter))));
+    t.mock.method(CampusEvent.prototype, "save", function () { return put(this); });
+    t.mock.method(JobPosting, "exists", async (filter) => jobs.find((job) => matches(job, filter)));
+    t.mock.method(JobPosting, "find", (filter) => query(() => jobs.filter((job) => matches(job, filter))));
+    return { events, jobs };
+}
+
+async function call(handler, options) {
+    const res = {
+        code: 200,
+        status(code) { this.code = code; return this; },
+        json(data) { this.data = data; return this; },
+        set(headers) { this.headers = headers; return this; },
+        send(data) { this.data = data; return this; },
+    };
+    await handler({ user: admin, params: {}, query: {}, ...options }, res);
+    return res;
+}
+
+test("event writes are reserved for administrators and coordinators", () => {
+    for (const layer of router.stack.filter(({ route }) => !route.methods.get)) {
+        const [auth, check] = layer.route.stack;
+        assert.equal(auth.handle.name, "protect");
+        for (const role of ["administrator", "coordinator", "advisor", "normal_student", "advising_student"]) {
+            const allowed = ["administrator", "coordinator"].includes(role);
+            let passed = false;
+            check.handle({ user: { role } }, { status(code) {
+                assert.equal(code, 403);
+                return { json() {} };
+            } }, () => { passed = true; });
+            assert.equal(passed, allowed);
+        }
+    }
+});
+
+test("drafts and archived events stay private, and both student roles see their published events", async (t) => {
+    const { events } = memoryDatabase(t);
+    assert.equal((await call(saveEvent, { body: { ...body, status: "Published", createdBy: student._id } })).code, 201);
+    const [draft] = events.values();
+    const params = { id: String(draft._id) };
+    assert.equal(draft.status, "Draft");
+    assert.deepEqual(draft.createdBy, admin._id);
+    assert.equal((await call(getEvent, { params, user: student })).code, 404);
+    assert.equal((await call(listEvents, { user: student, query: { view: "manage" } })).code, 403);
+
+    assert.equal((await call(setEventStatus, { params, body: { status: "Published" } })).code, 200);
+    assert.equal((await call(getEvent, { params, user: advisor })).code, 404);
+    assert.deepEqual((await call(listEvents, { user: advisor })).data.events, []);
+    for (const role of [student, advisingStudent]) {
+        const { data } = await call(listEvents, { user: role });
+        assert.equal(String(data.events[0].usherHiring.jobId), String(usherJob._id));
+        assert.equal(data.events[0].usherHiring.open, true);
+        assert.equal(data.events[0].createdBy, undefined);
+        assert.equal(data.events[0].startsAt.toISOString(), "2090-01-07T08:00:00.000Z");
+    }
+
+    assert.equal((await call(saveEvent, { params, body: { audience: "everyone" } })).code, 200);
+    assert.equal((await call(getEvent, { params, user: advisor })).data.event.usherHiring, null);
+    assert.equal((await call(setEventStatus, { params, body: { status: "Cancelled" } })).code, 200);
+    assert.equal((await call(getEvent, { params, user: student })).data.event.status, "Cancelled");
+    assert.equal((await call(setEventStatus, { params, body: { status: "Archived" } })).code, 200);
+    assert.equal((await call(getEvent, { params, user: student })).code, 404);
+    assert.equal((await call(listEvents, { query: { view: "manage" } })).data.events[0].status, "Archived");
+});
+
+test("invalid links and event times are rejected, and job closure or expiry disables the student link", async (t) => {
+    const { events, jobs } = memoryDatabase(t);
+    for (const invalid of [
+        { usherJob: String(taJob._id) },
+        { registrationUrl: "javascript:alert(1)" },
+        { startsAtLocal: "2090-02-31T10:00" },
+        { endsAtLocal: "2090-01-07T09:00" },
+        { location: "" },
+    ]) {
+        assert.equal((await call(saveEvent, { body: { ...body, ...invalid } })).code, 400);
+    }
+    assert.equal(events.size, 0);
+    await call(saveEvent, { body });
+    const params = { id: String([...events.keys()][0]) };
+    await call(setEventStatus, { params, body: { status: "Published" } });
+    for (const jobChange of [{ status: "Closed" }, { status: "Open", deadline: new Date(0) }]) {
+        Object.assign(jobs[0], jobChange);
+        assert.deepEqual((await call(getEvent, { params, user: student })).data.event.usherHiring,
+            { open: false, jobId: null });
+        assert.ok((await call(getEvent, { params })).data.event.usherHiring.jobId);
+    }
+});
+
+test("poster bytes follow event visibility and survive regular edits until explicitly removed", async (t) => {
+    const { events } = memoryDatabase(t);
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+6IfoAAAAASUVORK5CYII=", "base64");
+    const invalid = await call(saveEvent, { body, file: { buffer: Buffer.from("<svg></svg>") } });
+    assert.equal(invalid.code, 400);
+    assert.equal(events.size, 0);
+
+    await call(saveEvent, { body, file: { buffer: png, mimetype: "image/jpeg" } });
+    const params = { id: [...events.keys()][0] };
+    assert.equal((await call(getPoster, { params, user: student })).code, 404);
+    await call(setEventStatus, { params, body: { status: "Published" } });
+    assert.equal((await call(getPoster, { params, user: advisor })).code, 404);
+
+    await call(saveEvent, { params, body: { title: "Updated orientation" } });
+    const detail = await call(getEvent, { params, user: student });
+    assert.equal(detail.data.event.hasPoster, true);
+    assert.equal(detail.data.event.poster, undefined);
+    const poster = await call(getPoster, { params, user: student });
+    assert.equal(poster.headers["Content-Type"], "image/png");
+    assert.equal(poster.headers["Cache-Control"], "private, no-store");
+    assert.deepEqual(Buffer.from(poster.data.buffer), png);
+
+    await call(saveEvent, { params, body: { removePoster: true } });
+    assert.equal((await call(getPoster, { params, user: student })).code, 404);
+    assert.equal((await call(getEvent, { params, user: student })).data.event.hasPoster, false);
+});
+
+test("the editor can save either post layout and old events default to poster first", async (t) => {
+    const { events } = memoryDatabase(t);
+    assert.equal((await call(saveEvent, { body: { ...body, postLayout: "unsupported" } })).code, 400);
+    assert.equal((await call(saveEvent, { body: { ...body, postLayout: "description_first" } })).code, 201);
+    const params = { id: [...events.keys()][0] };
+    assert.equal((await call(getEvent, { params })).data.event.postLayout, "description_first");
+
+    assert.equal((await call(saveEvent, { params, body: { postLayout: "poster_first" } })).code, 200);
+    assert.equal((await call(getEvent, { params })).data.event.postLayout, "poster_first");
+
+    delete events.get(params.id).postLayout;
+    assert.equal((await call(getEvent, { params })).data.event.postLayout, "poster_first");
+});

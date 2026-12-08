@@ -1,4 +1,5 @@
 import fixtures from "./fixtures.json";
+import { sampleEvents, sampleEventsRequest } from "./demoEvents.js";
 import { TEACHING_DAYS, TEACHING_PERIODS } from "./scheduleDays.js";
 import { roomsForSession } from './campusRooms.js';
 const copy = (x) => structuredClone(x);
@@ -78,9 +79,9 @@ function sampleJobs(courses) {
     },
     {
       _id: "sample-job-2", type: "event_usher", status: "Open", deadline: inDays(5),
-      title: "Ushers for Open Day", description: "Welcome visitors and guide them around campus. Shifts are four hours.",
+      title: "Ushers for Campus Open Day", description: "Welcome visitors and guide them around campus. Shifts are four hours.",
       course: null,
-      eventName: "Open Day", eventDate: inDays(12), eventLocation: "Main campus", createdBy: { fullName: "Sample Administrator" },
+      eventName: "Campus Open Day", eventDate: inDays(12), eventLocation: "Main campus", createdBy: { fullName: "Sample Administrator" },
     },
   ];
 }
@@ -89,6 +90,7 @@ export function createDemo() {
   db.terms = [copy(term)];
   db.templates = [];
   db.jobs = sampleJobs(db.courses);
+  db.events = sampleEvents(db.jobs[1]);
   db.jobQuestions = sampleQuestions();
   db.jobApplications = sampleApplications(db.jobs);
   db.preferences = {};
@@ -161,11 +163,14 @@ export function createDemo() {
   };
   return {
     db,
-    async request(path, opts = {}) {
+    async request(path, opts = {}, role = "administrator") {
       const [route, query] = path.split("?");
       const params = new URLSearchParams(query);
       const method = opts.method || "GET";
       const body = opts.body || {};
+      if (route === "/events" || route.startsWith("/events/")) {
+        return copy(sampleEventsRequest(db, route, params, role));
+      }
       if (route === "/jobs/questions" && method === "GET") return copy({ questions: db.jobQuestions });
       if (/^\/jobs\/questions\/[^/]+$/.test(route)) {
         const type = route.split("/")[3];

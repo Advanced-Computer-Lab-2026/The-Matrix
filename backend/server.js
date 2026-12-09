@@ -21,7 +21,7 @@ const userRoutes = require("./routes/userRoutes");
 
 const schedulingPreferenceRoutes = require("./routes/schedulingPreferenceRoutes");
 
-connectDB();
+connectDB().then(() => require('./services/appointmentJobs').startAppointmentJobs());
 // Hourly background jobs: advising-deadline reminders (Req 121) and swap expiry.
 require("./services/scheduledJobs").startScheduledJobs();
 
@@ -54,6 +54,7 @@ app.use("/api/calendar", require("./routes/calendarRoutes"));
 // Student jobs: Junior TA positions and event ushers.
 app.use("/api/jobs", require("./routes/jobRoutes"));
 app.use("/api/events", require("./routes/eventRoutes"));
+app.use("/api/advising-appointments", require("./routes/appointmentRoutes"));
 app.use( "/api/course-offerings", offeringManagementRoutes);
 
 app.use("/api/terms", termRoutes);

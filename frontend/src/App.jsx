@@ -4,7 +4,6 @@ import { useNotificationSound } from "./useNotificationSound.js";
 import { NotificationBell } from "./NotificationBell.jsx";
 import { OtpInput } from "./OtpInput.jsx";
 import { request, saveBlob, setToken } from "./api.js";
-import { createDemo } from "./demo.js";
 import {
   ActionIconButton,
   BackButton,
@@ -39,6 +38,7 @@ import { useNotifications } from "./useNotifications.js";
 import { PaymentHistory } from "./payments.jsx";
 import { Jobs } from "./jobs.jsx";
 import { Events } from "./events.jsx";
+import { AdvisingAppointments } from "./appointments.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 import { SummerRequests } from "./summerRequests.jsx";
@@ -68,6 +68,7 @@ function studentFromProfile(profile, user) {
 }
 const navigation = {
   normal_student: [
+    ["appointments", "Advising appointments", "◷"],
     ["summer-requests", "Summer requests", "☀"],
     ["home", "Dashboard", "◈"],
     ["schedule", "My schedule", "▦"],
@@ -79,6 +80,7 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   advising_student: [
+    ["appointments", "Advising appointments", "◷"],
     ["summer-requests", "Summer requests", "☀"],
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
@@ -95,6 +97,7 @@ const navigation = {
     ["notifications", "Notifications", "♧"],
   ],
   advisor: [
+    ["appointments", "Advising appointments", "◷"],
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
     ["graduation-plans", "Graduation plans", "◎"],
@@ -146,7 +149,7 @@ const profileShortcuts = {
   administrator: ["students", "terms", "courses", "offerings", "schedule-activity"],
 };
 
-function Login({ onLogin, onPreview }) {
+function Login({ onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -342,9 +345,6 @@ function Login({ onLogin, onPreview }) {
               <Button variant="contained" fullWidth type="submit" disabled={busy}>
                 {busy ? "Signing in…" : "Sign in"}
               </Button>
-              {import.meta.env.DEV && <Button type="button" fullWidth variant="outlined" onClick={onPreview}>
-                Open sample preview
-              </Button>}
             </form>
           )}
         </div>
@@ -361,7 +361,7 @@ const portalSections = {
 const portalGroups = [
   ["scheduling", "Scheduling", ["schedule", "preferences", "templates", "schedule-activity"]],
   ["groups", "Groups & swaps", ["alternatives", "swaps"]],
-  ["academics", "Academics", ["history", "terms", "courses", "offerings"]],
+  ["academics", "Academics", ["appointments", "history", "terms", "courses", "offerings"]],
   ["graduation", "Graduation", ["graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams"]],
   ["requests", "Requests", ["summer-requests", "extra-hours", "slot-changes", "mandatory-removals", "pending-work"]],
   ["people", "Users", ["students", "advisors"]],
@@ -704,17 +704,10 @@ export default function App() {
       setToast(e.message);
     }
   };
-  const preview = () => {
-    const d = createDemo();
-    setDemo(d);
-    const u = d.db.users.find((u) => u.role === "administrator");
-    setSession({ user: { ...u, id: u._id } });
-    go("home");
-  };
   if (!user)
     return (
       <>
-        <Login onLogin={login} onPreview={preview} />
+        <Login onLogin={login} />
         {toast && (
           <div className="toast" role="status">
             {toast}
@@ -858,6 +851,7 @@ export default function App() {
   );
   else if (page === "jobs") content = <Jobs key={jobTarget} ctx={ctx} initialJobId={jobTarget} />;
   else if (page === "events") content = <Events ctx={ctx} onOpenJob={(id) => go("jobs", id)} />;
+  else if (page === "appointments") content = <AdvisingAppointments ctx={ctx} />;
   else if (page === "checklist") content = <Checklist go={go} role={role} />;
   const isProfilePage = page === "profile" && !selected;
   return (

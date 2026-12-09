@@ -99,4 +99,4 @@ function buildScheduleEvents({ courses = [], term, timeZone = universityTimeZone
     return { events, skipped, teachingPeriod: { start: startDate, end: endDate }, timeZone };
 }
 
-module.exports = { buildScheduleEvents, localDate, zonedTimeToUtc, firstOccurrence, universityTimeZone, icsUtc };
+module.exports = { buildScheduleEvents, localDate, addDays, weekday, zonedTimeToUtc, firstOccurrence, universityTimeZone, icsUtc };

@@ -18,6 +18,17 @@ export async function loadNotificationDetails(notification, ctx, signal) {
   let record;
   let fields = [];
   switch (notification.relatedEntityType) {
+    case "AdvisingAppointment": {
+      const { appointment } = await ctx.api(`/advising-appointments/${id}`, options);
+      if (!appointment) return [];
+      const clock = value => new Date(value).toLocaleString('en-GB', { timeZone: appointment.timeZone, dateStyle: 'medium', timeStyle: 'short' });
+      return [
+        ['Student', `${appointment.studentName} (${appointment.studentId})`], ['Advisor', appointment.advisorName],
+        ['Starts', clock(appointment.startsAt)], ['Ends', clock(appointment.endsAt)], ['Timezone', appointment.timeZone],
+        ['Location', appointment.location], ['Reason', appointment.reason], ['Current status', appointment.status],
+        ['Cancellation reason', appointment.cancellationReason],
+      ].filter(([, value]) => value);
+    }
     case "AcademicTerm": {
       const { term } = await ctx.api(`/terms/${id}`, options);
       if (!term) return [];

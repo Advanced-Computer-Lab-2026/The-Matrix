@@ -2,6 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { notificationDestination } from "./notificationNavigation.js";
 
+test('appointment notifications open the meeting workspace only for students and advisors', () => {
+  for (const role of ['normal_student', 'advising_student', 'advisor']) {
+    assert.equal(notificationDestination({ type: 'advising_appointment_cancelled' }, role), 'appointments');
+    assert.equal(notificationDestination({ relatedEntityType: 'AdvisingAppointment' }, role), 'appointments');
+  }
+  assert.equal(notificationDestination({ type: 'advising_appointment_confirmed' }, 'coordinator'), null);
+});
+
 test("schedule review takes Hana to her schedule, while slot decisions go to requests", () => {
   assert.equal(notificationDestination({ type: "schedule_ready_for_review", relatedEntityType: "Schedule" }, "advising_student"), "schedule");
   assert.equal(notificationDestination({ type: "slot_change_decided", relatedEntityType: "SlotChangeRequest" }, "advising_student"), "slot-changes");

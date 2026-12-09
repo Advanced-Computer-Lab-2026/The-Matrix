@@ -2,6 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadNotificationDetails, notificationSummary } from "./notificationDetails.js";
 
+test('appointment notification details show the saved meeting timezone and cancellation reason', async () => {
+  const fields = new Map(await loadNotificationDetails({ relatedEntityType: 'AdvisingAppointment', relatedEntityId: 'meeting-1' }, {
+    api: async path => {
+      assert.equal(path, '/advising-appointments/meeting-1');
+      return { appointment: { studentName: 'Student', studentId: '99-10001', advisorName: 'Advisor',
+        startsAt: '2090-01-02T07:00Z', endsAt: '2090-01-02T07:20Z', timeZone: 'Africa/Cairo',
+        reason: 'Course choices', status: 'Cancelled', cancellationReason: 'Department meeting' } };
+    },
+  }));
+  assert.equal(fields.get('Timezone'), 'Africa/Cairo');
+  assert.equal(fields.get('Current status'), 'Cancelled');
+  assert.equal(fields.get('Cancellation reason'), 'Department meeting');
+  assert.match(fields.get('Starts'), /09:00/);
+});
+
 test("the feed summarizes the message instead of repeating the full dialog", () => {
   const message = "The advising deadline is tomorrow. Five schedules are still open across four advisors.";
   assert.equal(notificationSummary(message), "The advising deadline is tomorrow.");

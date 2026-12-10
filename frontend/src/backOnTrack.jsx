@@ -1,24 +1,31 @@
-// Back on Track (Sprint 3 extra feature): counseling support for struggling students.
-// Pages for students, counselors, advisors, coordinators and administrators.
-// Private data (check-in, notes, root cause, plan) is only ever requested by the
-// student and their counselor; the backend enforces the same rule.
+// Back on Track (Sprint 3 extra feature): advisor support for struggling students.
+// Pages for students, advisors, coordinators and administrators.
+// Private data (check-in, meeting notes, root causes, plan) is only ever requested
+// by the student and their Back on Track advisor; the backend enforces the same rule.
+// Meetings are booked through the shared Advising appointments page.
 
-import { Button, Checkbox, FormControlLabel } from "@mui/material";
-import React, { useState } from "react";
+import { Button, Chip, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import React, { useEffect, useState } from "react";
 import "./backOnTrack.css";
 import {
-  BackButton, Badge, Confirm, Empty, ErrorBox, Field, Loading, Notice, Panel, Select, Table, date, pretty, useResource,
+  Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Modal, Notice, Panel, Select, Table, Tabs, date, pretty, useResource,
 } from "./components.jsx";
 
 const API = "/back-on-track";
 
 const CHECK_IN_LABELS = {
-  adapting_to_university: "Adapting to university",
-  time_management: "Time management",
-  personal_or_family: "Personal or family",
-  financial: "Financial",
-  health: "Health",
+  understanding_material: "Understanding the course material",
+  study_habits: "Study habits",
+  time_management: "Managing my time",
+  too_many_hours: "Too many credit hours",
+  exam_preparation: "Preparing for exams",
+  language: "Lectures in English",
+  unsure_about_major: "Not sure about my major",
   other: "Something else",
+};
+const CAUSE_LABELS = {
+  language: "Language", study_skills: "Study skills", course_load: "Course load", schedule: "Schedule",
+  choice_of_major: "Choice of major", other_academic: "Other academic reason",
 };
 const SIGNAL_LABELS = {
   slipping: "Grades slipping from your usual level",
@@ -30,17 +37,6 @@ const PLAN_STATUS = [
   { value: "in_progress", label: "In progress" },
   { value: "done", label: "Done" },
 ];
-const CAUSE_LABELS = {
-  language: "Language", study_skills: "Study skills", course_load: "Course load", schedule: "Schedule",
-  choice_of_major: "Choice of major", other_academic: "Other academic", personal: "Personal", family: "Family",
-  financial: "Financial", health: "Health", other_non_academic: "Other non-academic",
-};
-const RECOMMENDATION_LABELS = {
-  lighter_course_load: "Lighter course load next term",
-  change_slot: "Change a slot",
-  remove_mandatory_course: "Remove a mandatory course",
-  other: "Other",
-};
 const CLOSE_REASONS = [
   { value: "goals_met", label: "Goals met" },
   { value: "left_advising_status", label: "Student left advising status" },
@@ -50,7 +46,15 @@ const RESOURCE_TYPES = {
   tutoring: "Tutoring", peer_study_group: "Peer study group", english_support: "English support",
   office_hours: "Office hours", workshop: "Workshop",
 };
-const RECOMMENDATION_STATUS = { pending: "Pending", done: "Done", not_possible: "Not possible" };
+const PLAN_TONE = { not_started: "wait", in_progress: "info", done: "done" };
+function PlanStatus({ status }) {
+  return <span className={`bot-tag bot-tag-${PLAN_TONE[status] || "wait"}`}>{PLAN_STATUS.find((s) => s.value === status)?.label || pretty(status)}</span>;
+}
+const SOURCE_LABELS = { ai_warning: "AI monitor", advisor_referral: "Advisor offer", admin_assignment: "Assigned by admin" };
+
+const dayTime = (value) => value
+  ? new Date(value).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+  : "—";
 
 function Heading({ title, description, action }) {
   return (
@@ -90,89 +94,288 @@ function useAction(ctx) {
   return { busy, error, run, setError };
 }
 
-// ------------------------------------------------------------------ Student (UC-6, 7, 9, 10, 13, 14)
+function Check() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
+}
+
+// Numbered steps; each is done, current or upcoming.
+function Steps({ steps, label }) {
+  return (
+    <ol className="bot-steps" aria-label={label}>
+      {steps.map((step, index) => (
+        <li key={step.title} className={`is-${step.state}`} aria-current={step.state === "current" ? "step" : undefined}>
+          <span className="bot-step-marker">{step.state === "done" ? <Check /> : index + 1}</span>
+          <div className="bot-step-body">
+            <strong>{step.title}</strong>
+            {step.detail && <span>{step.detail}</span>}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ProgressBar({ value, total, label }) {
+  const percent = total ? Math.round((value / total) * 100) : 0;
+  return (
+    <div className="bot-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={label}>
+      <span style={{ width: `${percent}%` }} />
+    </div>
+  );
+}
+
+// Toggle chips for picking several options.
+function ChipPicker({ options, labels, value, onChange, disabled, label }) {
+  return (
+    <div className="bot-chips" role="group" aria-label={label}>
+      {options.map((option) => {
+        const on = value.includes(option);
+        return (
+          <Chip key={option} label={labels[option] || pretty(option)} clickable disabled={disabled}
+            color={on ? "primary" : "default"} variant={on ? "filled" : "outlined"} icon={on ? <Check /> : undefined}
+            aria-pressed={on} role="button"
+            onClick={() => onChange(on ? value.filter((item) => item !== option) : [...value, option])} />
+        );
+      })}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Student (UC-6, 7, 9, 13, 14)
 
 export function BackOnTrackStudent({ ctx }) {
   const overview = useResource((signal) => (ctx.demo ? Promise.resolve(null) : ctx.api(`${API}/me`, { signal })), [ctx.api, ctx.demo]);
   const data = overview.data;
+  const open = data?.supportCase?.status === "open";
   return (
     <>
-      <Heading title="Back on Track" description="Free, confidential support from a student-success counselor, and a clear path back to normal status." />
+      <Heading title="Back on Track" description="Free one-to-one support from an academic advisor, a study plan made for you, and a clear path back to good standing." />
       <DemoNotice ctx={ctx} />
       <ErrorBox error={overview.error} />
       {overview.loading && <Loading />}
       {data && (
         <div className="bot-student">
-          {data.offer && <OfferCard ctx={ctx} offer={data.offer} onDone={overview.reload} />}
-          {data.path && <PathTracker path={data.path} />}
-          {data.supportCase?.status === "open" && (
-            <>
-              <CounselorCard supportCase={data.supportCase} />
-              <CheckIn ctx={ctx} supportCase={data.supportCase} categories={data.checkInCategories} onSaved={overview.reload} />
-              <Sessions ctx={ctx} supportCase={data.supportCase} upcoming={data.upcomingSession} onChange={overview.reload} />
-            </>
-          )}
-          {data.supportCase && <Plan ctx={ctx} plan={data.plan} editable={data.supportCase.status === "open"} onChange={overview.reload} />}
+          {data.offer && <OfferBanner ctx={ctx} offer={data.offer} onDone={overview.reload} />}
+          {!data.offer && !data.supportCase && <HowItWorks />}
+          {open && <Journey ctx={ctx} data={data} />}
           {data.supportCase?.status === "closed" && (
-            <Notice kind="success">Your support case was closed ({pretty(data.supportCase.closeReason)}). If you need help again, your advisor can refer you.</Notice>
+            <Notice kind="success">
+              Your Back on Track case is closed ({CLOSE_REASONS.find((r) => r.value === data.supportCase.closeReason)?.label || "finished"}).
+              Your plan stays here for you. If things get hard again, you can be offered support again.
+            </Notice>
           )}
-          {!data.offer && !data.supportCase && (
-            <Panel title="How Back on Track works">
-              <p>
-                If your results start slipping, or your advisor thinks a talk could help, you will get an offer here.
-                A counselor will help you find out what is getting in the way and connect you with the right support.
-                Nothing you tell your counselor is shared with your advisor.
-              </p>
-            </Panel>
+          {(open || data.path) && (
+            <div className="bot-layout">
+              <div className="bot-main">
+                {open && <CheckIn ctx={ctx} supportCase={data.supportCase} categories={data.checkInCategories} onSaved={overview.reload} />}
+                {data.supportCase && <StudentPlan ctx={ctx} plan={data.plan} editable={open} onChange={overview.reload} />}
+                {data.path && <PathTracker path={data.path} />}
+              </div>
+              {open && <AdvisorCard ctx={ctx} data={data} />}
+            </div>
           )}
+          {!open && !data.path && data.supportCase && <StudentPlan ctx={ctx} plan={data.plan} editable={false} onChange={overview.reload} />}
         </div>
       )}
     </>
   );
 }
 
-function OfferCard({ ctx, offer, onDone }) {
+function HowItWorks() {
+  return (
+    <section className="bot-hero">
+      <h2>You don't have a Back on Track case</h2>
+      <p>If your results start slipping, or your advisor thinks extra support could help, you will get an offer here and by email.</p>
+      <Steps label="How Back on Track works" steps={[
+        { title: "Accept the offer", detail: "It is free and optional.", state: "upcoming" },
+        { title: "Tell your advisor what is hard", detail: "A short private check-in.", state: "upcoming" },
+        { title: "Meet your advisor", detail: "Book from Advising appointments.", state: "upcoming" },
+        { title: "Follow your plan", detail: "Tutoring, workshops and goals picked for you.", state: "upcoming" },
+      ]} />
+    </section>
+  );
+}
+
+function OfferBanner({ ctx, offer, onDone }) {
   const action = useAction(ctx);
   const respond = (decision, message) => action.run(
     () => ctx.api(`${API}/offers/${offer.id}/respond`, { method: "POST", body: { decision } }), message,
   ).then((result) => result && onDone());
   const fromAdvisor = offer.source === "advisor_referral";
   return (
-    <Panel title={fromAdvisor ? "Your advisor suggested Back on Track" : "We noticed a change in your results"}>
+    <section className="bot-hero bot-hero-offer" aria-labelledby="bot-offer-title">
+      <span className="bot-eyebrow">{fromAdvisor ? "Offer from your advisor" : "A note about your results"}</span>
+      <h2 id="bot-offer-title">{fromAdvisor ? `${offer.referredBy || "Your advisor"} would like to support you` : "We noticed a change in your results"}</h2>
       <ErrorBox error={action.error} />
       {fromAdvisor ? (
-        <p>{offer.referredBy || "Your advisor"} thinks a talk with a counselor could help.{offer.reason ? ` "${offer.reason}"` : ""}</p>
+        offer.reason ? <blockquote className="bot-quote">{offer.reason}</blockquote> : null
+      ) : (
+        <ul className="bot-signals">
+          {offer.signals.map((signal) => <li key={signal.type}><strong>{SIGNAL_LABELS[signal.type]}</strong><span>{signal.detail}</span></li>)}
+        </ul>
+      )}
+      <p>A lower grade does not mean you are not capable. An academic advisor will meet you, find out what is getting in the way, and build a study plan with you. It is free.</p>
+      <div className="bot-actions">
+        <Button variant="contained" size="large" loading={action.busy} onClick={() => respond("accept", "Support accepted. Your advisor has been told.")}>Accept support</Button>
+        <Button size="large" disabled={action.busy} onClick={() => respond(fromAdvisor ? "decline" : "dismiss", "Offer dismissed")}>Not now</Button>
+      </div>
+    </section>
+  );
+}
+
+function Journey({ ctx, data }) {
+  const { supportCase, nextMeeting, meetingsHeld, plan } = data;
+  const checkedIn = Boolean(supportCase.checkIn?.updatedAt);
+  const planDone = plan.length > 0 && plan.every((item) => item.status === "done");
+  // The check-in is optional once the student has met their advisor.
+  const states = [true, checkedIn || meetingsHeld > 0, meetingsHeld > 0, planDone];
+  const current = states.indexOf(false);
+  const state = (index) => (index === 1 && !checkedIn && states[1] ? "skipped" : states[index] ? "done" : index === current ? "current" : "upcoming");
+  const next = [
+    null,
+    { text: "Tell your advisor what makes studying hard right now. It takes a minute.", button: "Fill in the check-in", target: "bot-check-in" },
+    nextMeeting
+      ? { text: `Your meeting with ${supportCase.advisor?.name || "your advisor"} is on ${dayTime(nextMeeting.start)}${nextMeeting.location ? ` in ${nextMeeting.location}` : ""}.` }
+      : { text: "Book a meeting with your advisor from Advising appointments.", button: "Book a meeting", page: "appointments" },
+    { text: plan.length ? "Work through your plan and mark each step as you go." : "Your advisor will add steps to your plan after your meeting.", target: plan.length ? "bot-plan" : null, button: plan.length ? "Go to my plan" : null },
+  ][current] || { text: "You have finished every step. Keep it up!" };
+  return (
+    <section className="bot-hero" aria-labelledby="bot-journey-title">
+      <span className="bot-eyebrow">Your Back on Track journey</span>
+      <h2 id="bot-journey-title">{current === -1 ? "Every step is done" : `Next: ${["", "Check in", "Meet your advisor", "Follow your plan"][current]}`}</h2>
+      <Steps label="Your Back on Track steps" steps={[
+        { title: "Accepted support", detail: supportCase.openedAt ? date(supportCase.openedAt) : null, state: state(0) },
+        { title: "Check in", detail: checkedIn ? "Shared with your advisor" : meetingsHeld ? "Optional, you can still fill it in" : "Private, takes a minute", state: state(1) },
+        { title: "Meet your advisor", detail: meetingsHeld ? `${meetingsHeld} meeting${meetingsHeld > 1 ? "s" : ""} so far` : nextMeeting ? dayTime(nextMeeting.start) : "Not booked yet", state: state(2) },
+        { title: "Follow your plan", detail: plan.length ? `${plan.filter((i) => i.status === "done").length} of ${plan.length} done` : "Coming after your meeting", state: state(3) },
+      ]} />
+      <div className="bot-next">
+        <p>{next.text}</p>
+        {next.button && (
+          <Button variant="contained" onClick={() => {
+            if (next.page) ctx.go?.(next.page);
+            else document.getElementById(next.target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}>{next.button}</Button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function AdvisorCard({ ctx, data }) {
+  const { supportCase, nextMeeting } = data;
+  const advisor = supportCase.advisor;
+  return (
+    <aside className="bot-aside" aria-label="Your Back on Track advisor">
+      <h2>Your advisor</h2>
+      {advisor ? (
+        <>
+          <p className="bot-person"><strong>{advisor.name}</strong><a href={`mailto:${advisor.email}`}>{advisor.email}</a></p>
+          <div className="bot-aside-block">
+            <small>Next meeting</small>
+            {nextMeeting
+              ? <p><strong>{dayTime(nextMeeting.start)}</strong>{nextMeeting.location ? ` · ${nextMeeting.location}` : ""}</p>
+              : <p>No meeting booked.</p>}
+          </div>
+          <Button fullWidth variant={nextMeeting ? "outlined" : "contained"} onClick={() => ctx.go?.("appointments")}>
+            {nextMeeting ? "See my appointments" : "Book a meeting"}
+          </Button>
+          <p className="bot-fine">What you share in the check-in is seen only by this advisor.</p>
+        </>
+      ) : <p>An advisor will be assigned to you soon. You will get a notification.</p>}
+    </aside>
+  );
+}
+
+function CheckIn({ ctx, supportCase, categories, onSaved }) {
+  const saved = supportCase.checkIn || {};
+  const hasSaved = Boolean(saved.updatedAt);
+  const [editing, setEditing] = useState(!hasSaved);
+  const [chosen, setChosen] = useState(saved.categories || []);
+  const [note, setNote] = useState(saved.note || "");
+  const action = useAction(ctx);
+  return (
+    <Panel id="bot-check-in" title="Private check-in"
+      action={hasSaved && !editing ? <Button onClick={() => setEditing(true)}>Edit</Button> : null}>
+      {editing ? (
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          action.run(() => ctx.api(`${API}/me/check-in`, { method: "PUT", body: { categories: chosen, note } }), "Check-in saved")
+            .then((r) => { if (r) { setEditing(false); onSaved(); } });
+        }}>
+          <p className="bot-lead">What is making your studies harder right now? Pick everything that fits.</p>
+          <ErrorBox error={action.error} />
+          <ChipPicker label="What is making your studies harder" options={categories} labels={CHECK_IN_LABELS}
+            value={chosen} onChange={setChosen} disabled={action.busy} />
+          <Field label="Anything else your advisor should know (optional)" hint={`${note.length}/1000`}>
+            <textarea rows={3} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
+          </Field>
+          <div className="bot-actions">
+            <Button type="submit" variant="contained" loading={action.busy} disabled={!chosen.length}>Save check-in</Button>
+            {hasSaved && <Button disabled={action.busy} onClick={() => { setChosen(saved.categories || []); setNote(saved.note || ""); setEditing(false); }}>Cancel</Button>}
+            {!chosen.length && <small className="bot-fine">Choose at least one option.</small>}
+          </div>
+        </form>
       ) : (
         <>
-          <p>A lower grade does not mean you are not capable. Often something else is getting in the way, and it can be fixed.</p>
-          <ul>{offer.signals.map((signal) => <li key={signal.type}><strong>{SIGNAL_LABELS[signal.type]}:</strong> {signal.detail}</li>)}</ul>
+          <div className="bot-chips">{(saved.categories || []).map((c) => <Chip key={c} label={CHECK_IN_LABELS[c] || pretty(c)} />)}</div>
+          {saved.note && <blockquote className="bot-quote">{saved.note}</blockquote>}
+          <p className="bot-fine">Shared with your advisor · updated {date(saved.updatedAt)}</p>
         </>
       )}
-      <p>Accepting connects you with a counselor. Your answers stay between you and your counselor.</p>
-      <div className="actions">
-        <Button variant="contained" disabled={action.busy} onClick={() => respond("accept", "Support accepted. Your counselor will be in touch.")}>Accept support</Button>
-        <Button disabled={action.busy} onClick={() => respond(fromAdvisor ? "decline" : "dismiss", "Offer dismissed")}>
-          {fromAdvisor ? "Decline" : "Dismiss"}
-        </Button>
-      </div>
+    </Panel>
+  );
+}
+
+function StudentPlan({ ctx, plan, editable, onChange }) {
+  const action = useAction(ctx);
+  const done = plan.filter((item) => item.status === "done").length;
+  return (
+    <Panel id="bot-plan" title="My plan" action={plan.length ? <span className="bot-count">{done} of {plan.length} done</span> : null}>
+      <ErrorBox error={action.error} />
+      {plan.length ? (
+        <>
+          <ProgressBar value={done} total={plan.length} label="Plan steps done" />
+          <ul className="bot-plan">
+            {plan.map((item) => (
+              <li key={item.id} className={item.status === "done" ? "is-done" : ""}>
+                <div className="bot-plan-text">
+                  <strong>{item.title}</strong>
+                  {(item.schedule || item.location) && <span>{[item.schedule, item.location].filter(Boolean).join(" · ")}</span>}
+                  {item.goal && <span className="bot-goal">Goal: {item.goal}</span>}
+                  {item.noLongerOffered && <Badge>No longer offered</Badge>}
+                </div>
+                {editable ? (
+                  <ToggleButtonGroup size="small" exclusive value={item.status} disabled={action.busy}
+                    aria-label={`Progress on ${item.title}`}
+                    onChange={(_event, status) => status && action.run(
+                      () => ctx.api(`${API}/me/plan/${item.id}`, { method: "PATCH", body: { status } }), "Progress saved",
+                    ).then((r) => r && onChange())}>
+                    {PLAN_STATUS.map((option) => <ToggleButton key={option.value} value={option.value}>{option.label}</ToggleButton>)}
+                  </ToggleButtonGroup>
+                ) : <PlanStatus status={item.status} />}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : <Empty title="No plan yet">Your advisor will add steps after your first meeting.</Empty>}
     </Panel>
   );
 }
 
 function PathTracker({ path, staff = false }) {
   if (!path.items.length) return null;
-  const percent = Math.round((path.clearedCount / path.total) * 100);
   return (
-    <Panel title={staff ? "Path back to normal status" : "Your path back to normal status"} action={<Badge>{`${path.clearedCount} of ${path.total} cleared`}</Badge>}>
-      <div className="bot-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="Advising reasons cleared">
-        <span style={{ width: `${percent}%` }} />
-      </div>
-      {path.allCleared && <Notice kind="success">Congratulations! You have cleared every advising reason.</Notice>}
+    <Panel title={staff ? "Path back to normal status" : "My path back to normal status"}
+      action={<span className="bot-count">{path.clearedCount} of {path.total} cleared</span>}>
+      <ProgressBar value={path.clearedCount} total={path.total} label="Advising reasons cleared" />
+      {path.allCleared && <Notice kind="success">{staff ? "Every advising reason is cleared." : "Congratulations! You have cleared every advising reason."}</Notice>}
       <ul className="bot-path">
         {path.items.map((item) => (
-          <li key={item.reason} className={item.cleared ? "cleared" : ""}>
-            <strong>{item.cleared ? "✓ " : ""}{item.label}</strong>
-            <PathTarget item={item} staff={staff} />
+          <li key={item.reason} className={item.cleared ? "is-done" : ""}>
+            <span className="bot-step-marker">{item.cleared ? <Check /> : ""}</span>
+            <div><strong>{item.label}</strong><PathTarget item={item} staff={staff} /></div>
           </li>
         ))}
       </ul>
@@ -182,439 +385,359 @@ function PathTracker({ path, staff = false }) {
 
 function PathTarget({ item, staff }) {
   const your = staff ? "the student's" : "your";
-  if (item.cleared) return <span> — cleared</span>;
+  if (item.cleared) return <span>Cleared</span>;
   if (item.reason === "probation") {
     const target = item.target || {};
-    if (target.status === "possible") return <span> — {your} GPA is {item.currentGpa?.toFixed(2)}. Score better than <strong>{target.neededGpa.toFixed(2)}</strong> this semester ({item.registeredHours} registered hours) to bring it under 3.70.</span>;
-    if (target.status === "not_this_term") return <span> — leaving probation this semester isn't possible with your registered hours, even with top grades. Keep improving: every good grade brings next semester's target closer.</span>;
-    if (target.status === "any_pass") return <span> — passing your registered courses is enough to bring your GPA under 3.70.</span>;
-    return <span> — your target appears once your schedule is processed and you have registered courses.</span>;
+    if (target.status === "possible") return <span>GPA is {item.currentGpa?.toFixed(2)}. A semester GPA better than <strong>{target.neededGpa.toFixed(2)}</strong> ({item.registeredHours} registered hours) brings it under 3.70.</span>;
+    if (target.status === "not_this_term") return <span>Leaving probation this semester isn't possible with {your} registered hours, even with top grades. Every good grade brings next semester's target closer.</span>;
+    if (target.status === "any_pass") return <span>Passing {your} registered courses is enough to bring the GPA under 3.70.</span>;
+    return <span>The target appears once {your} schedule is processed.</span>;
   }
   if (item.courses) {
     const left = item.courses.filter((course) => !course.passed);
-    return <span> — still to pass: {left.map((course) => `${course.code}${course.retaking ? " (taking now)" : ""}`).join(", ")}</span>;
+    return <span>Still to pass: {left.map((course) => `${course.code}${course.retaking ? " (taking now)" : ""}`).join(", ")}</span>;
   }
-  return <span> — {item.target}</span>;
+  return <span>{item.target}</span>;
 }
 
-function CounselorCard({ supportCase }) {
-  return (
-    <Panel title="Your counselor">
-      {supportCase.counselor
-        ? <p><strong>{supportCase.counselor.name}</strong> · {supportCase.counselor.email}</p>
-        : <Notice>A counselor will be assigned to you soon. You will get a notification.</Notice>}
-    </Panel>
-  );
+// ------------------------------------------------------------------ Advisor: my Back on Track cases (UC-8, 11, 12, 17, 19)
+
+function caseNextStep(c) {
+  if (c.status !== "open") return { label: CLOSE_REASONS.find((r) => r.value === c.closeReason)?.label || "Closed", tone: "done" };
+  if (!c.meetingsHeld) return c.nextMeeting
+    ? { label: `Meeting ${dayTime(c.nextMeeting.start)}`, tone: "info" }
+    : { label: "Waiting for the student to book", tone: "wait" };
+  if (!c.hasRootCause) return { label: "Record the root cause", tone: "todo" };
+  if (!c.planItems) return { label: "Build the plan", tone: "todo" };
+  return c.nextMeeting ? { label: `Follow-up ${dayTime(c.nextMeeting.start)}`, tone: "info" } : { label: "Follow the plan", tone: "info" };
 }
 
-function CheckIn({ ctx, supportCase, categories, onSaved }) {
-  const saved = supportCase.checkIn || {};
-  const [chosen, setChosen] = useState(saved.categories || []);
-  const [note, setNote] = useState(saved.note || "");
-  const action = useAction(ctx);
-  const toggle = (category) => setChosen((list) => (list.includes(category) ? list.filter((c) => c !== category) : [...list, category]));
-  return (
-    <Panel title="Private check-in" action={saved.updatedAt ? <small>Last updated {date(saved.updatedAt)}</small> : null}>
-      <p className="muted">What do you think is affecting your studies? Only your counselor can read this. It is optional.</p>
-      <ErrorBox error={action.error} />
-      <form onSubmit={(event) => {
-        event.preventDefault();
-        action.run(() => ctx.api(`${API}/me/check-in`, { method: "PUT", body: { categories: chosen, note } }), "Check-in saved").then((r) => r && onSaved());
-      }}>
-        <div className="bot-checks">
-          {categories.map((category) => (
-            <FormControlLabel key={category} label={CHECK_IN_LABELS[category] || pretty(category)}
-              control={<Checkbox checked={chosen.includes(category)} onChange={() => toggle(category)} />} />
-          ))}
-        </div>
-        <Field label="Anything you want your counselor to know (optional)" hint={`${note.length}/1000`}>
-          <textarea rows={3} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
-        </Field>
-        <Button type="submit" variant="contained" disabled={action.busy || !chosen.length}>{action.busy ? "Saving…" : "Save check-in"}</Button>
-      </form>
-    </Panel>
-  );
-}
-
-function Sessions({ ctx, supportCase, upcoming, onChange }) {
-  const slots = useResource(
-    (signal) => (upcoming || !supportCase.counselor ? Promise.resolve({ slots: [] }) : ctx.api(`${API}/me/slots`, { signal })),
-    [ctx.api, upcoming?.id, supportCase.counselor?.email],
-  );
-  const action = useAction(ctx);
-  const [confirm, setConfirm] = useState(false);
-  if (!supportCase.counselor) return null;
-  return (
-    <Panel title="Counseling session">
-      <ErrorBox error={action.error || slots.error} />
-      {upcoming ? (
-        <>
-          <p>Your next session: <strong>{date(upcoming.start)}</strong> · {upcoming.place}</p>
-          <p className="muted">Sessions can be cancelled up to 2 hours before they start.</p>
-          <Button color="error" disabled={action.busy} onClick={() => setConfirm(true)}>Cancel session</Button>
-          {confirm && <Confirm title="Cancel this session?" text="The time becomes free for other students." confirmLabel="Cancel session"
-            onClose={() => setConfirm(false)}
-            onConfirm={async () => { await ctx.api(`${API}/sessions/${upcoming.id}/cancel`, { method: "POST" }); ctx.notify("Session cancelled"); onChange(); }} />}
-        </>
-      ) : slots.loading ? <Loading /> : slots.data?.slots.length ? (
-        <Table label="Available 30-minute sessions" rowKey="id" rows={slots.data.slots} columns={[
-          { label: "Time", render: (slot) => date(slot.start) },
-          { label: "Place", key: "place" },
-          { label: "", render: (slot) => (
-            <Button size="small" variant="contained" disabled={action.busy}
-              onClick={() => action.run(() => ctx.api(`${API}/sessions/${slot.id}/book`, { method: "POST" }), "Session booked").then((r) => {
-                if (r) onChange(); else slots.reload();
-              })}>Book</Button>
-          ) },
-        ]} />
-      ) : <Empty title="No free times right now">Your counselor hasn't published free times yet. Check back later.</Empty>}
-    </Panel>
-  );
-}
-
-function Plan({ ctx, plan, editable, onChange }) {
-  const action = useAction(ctx);
-  return (
-    <Panel title="Your support plan">
-      <ErrorBox error={action.error} />
-      {plan.length ? (
-        <Table label="Support plan" rowKey="id" paginate={false} rows={plan} columns={[
-          { label: "Support", render: (item) => <>{item.title}{item.noLongerOffered && <> <Badge>No longer offered</Badge></>}</> },
-          { label: "When and where", render: (item) => [item.schedule, item.location].filter(Boolean).join(" · ") || "—" },
-          { label: "Goal", render: (item) => item.goal || "—", hideOnMobile: true },
-          { label: "Status", render: (item) => editable ? (
-            <Select label="Status" empty="" value={item.status} options={PLAN_STATUS} disabled={action.busy}
-              onChange={(status) => action.run(() => ctx.api(`${API}/me/plan/${item.id}`, { method: "PATCH", body: { status } }), "Plan updated").then((r) => r && onChange())} />
-          ) : pretty(item.status) },
-        ]} />
-      ) : <Empty title="No plan yet">Your counselor will build your plan with you after your first session.</Empty>}
-    </Panel>
-  );
-}
-
-// ------------------------------------------------------------------ Counselor (UC-8, 10, 11, 12, 17, 18, 19)
-
-export function CounselorHome({ ctx }) {
+export function BackOnTrackCases({ ctx }) {
   const [selected, setSelected] = useState(null);
-  const cases = useResource((signal) => (ctx.demo ? Promise.resolve({ cases: [] }) : ctx.api(`${API}/counselor/cases`, { signal })), [ctx.api, ctx.demo]);
+  const [tab, setTab] = useState("open");
+  const cases = useResource((signal) => (ctx.demo ? Promise.resolve({ cases: [] }) : ctx.api(`${API}/advisor/cases`, { signal })), [ctx.api, ctx.demo]);
   if (selected) return <CaseDetail ctx={ctx} caseId={selected} onBack={() => { setSelected(null); cases.reload(); }} />;
   const list = cases.data?.cases || [];
+  const open = list.filter((c) => c.status === "open");
+  const closed = list.filter((c) => c.status !== "open");
+  const shown = tab === "open" ? open : closed;
   return (
     <>
-      <Heading title="My students" description="Students assigned to you through Back on Track. Open a case to see the check-in, sessions and plan." />
+      <Heading title="Back on Track" description="Students you are supporting. Meet them through Advising appointments, record what is getting in the way, and build a plan together."
+        action={<Button variant="outlined" onClick={() => ctx.go?.("appointments")}>Office hours and meetings</Button>} />
       <DemoNotice ctx={ctx} />
       <ErrorBox error={cases.error} />
-      {cases.loading ? <Loading /> : (
-        <Table label="My students" rowKey="id" rows={list} onOpenRow={(row) => setSelected(row.id)}
-          empty="No students are assigned to you yet." columns={[
-            { label: "Student", render: (row) => <>{row.student.name || "—"}<br /><small>{row.student.studentId}</small></> },
-            { label: "Type", render: (row) => pretty(row.student.type) },
-            { label: "GPA", render: (row) => row.student.gpa ?? "—" },
-            { label: "Came from", render: (row) => pretty(row.source), hideOnMobile: true },
-            { label: "Check-in", render: (row) => (row.hasCheckIn ? "Filled" : "Not yet"), hideOnMobile: true },
-            { label: "Next session", render: (row) => (row.nextSession ? date(row.nextSession.start) : "—") },
-            { label: "Status", render: (row) => <Badge>{pretty(row.status)}</Badge> },
-          ]} />
+      {cases.loading ? <Loading /> : !cases.error && (
+        <>
+          <div className="metrics">
+            {[
+              ["Open cases", open.length],
+              ["Meetings booked", open.filter((c) => c.nextMeeting).length],
+              ["Waiting to book", open.filter((c) => !c.meetingsHeld && !c.nextMeeting).length],
+              ["Need a plan", open.filter((c) => c.meetingsHeld && !c.planItems).length],
+            ].map(([label, value]) => <div className="metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}
+          </div>
+          <Tabs label="Case lists" value={tab} onChange={setTab} tabs={[["open", `Open (${open.length})`], ["closed", `Closed (${closed.length})`]]} />
+          <Table label={tab === "open" ? "Open Back on Track cases" : "Closed Back on Track cases"} rowKey="id" rows={shown}
+            onOpenRow={(row) => setSelected(row.id)}
+            empty={tab === "open" ? "No open cases. Students appear here when they accept Back on Track support." : "No closed cases yet."}
+            columns={[
+              { label: "Student", render: (c) => <><b>{c.student.name || "—"}</b><small>{c.student.studentId} · {pretty(c.student.type)} student</small></> },
+              { label: "GPA", render: (c) => <><b>{c.student.gpa ?? "—"}</b><small>{c.student.standing || ""}</small></>, hideOnMobile: true },
+              { label: "Check-in", render: (c) => c.hasCheckIn ? "Filled in" : <span className="bot-muted">Not yet</span>, hideOnMobile: true },
+              { label: "Next step", render: (c) => { const step = caseNextStep(c); return <span className={`bot-tag bot-tag-${step.tone}`}>{step.label}</span>; } },
+              { label: "", render: (c) => <Button size="small" onClick={() => setSelected(c.id)} aria-label={`Open case for ${c.student.name || c.student.studentId}`}>Open</Button> },
+            ]} />
+        </>
       )}
     </>
   );
 }
 
 function CaseDetail({ ctx, caseId, onBack }) {
-  const detail = useResource((signal) => ctx.api(`${API}/counselor/cases/${caseId}`, { signal }), [ctx.api, caseId]);
+  const detail = useResource((signal) => ctx.api(`${API}/advisor/cases/${caseId}`, { signal }), [ctx.api, caseId]);
+  const [tab, setTab] = useState("overview");
+  const [closing, setClosing] = useState(false);
   const d = detail.data;
+  const open = d?.case.status === "open";
   return (
-    <section>
-      <BackButton onClick={onBack} aria-label="Back to my students">Back to my students</BackButton>
+    <DetailScreen title="Back on Track case" backLabel="Back to my cases" onBack={onBack}>
       <ErrorBox error={detail.error} />
       {detail.loading && <Loading />}
       {d && (
         <>
-          <Heading title={d.student.name || d.student.studentId}
-            description={`${d.student.studentId} · ${pretty(d.student.type)} student · ${d.student.major} · Semester ${d.student.semester} · Advisor: ${d.student.advisor || "none"}`}
-            action={<Badge>{pretty(d.case.status)}</Badge>} />
-          <div className="bot-grid">
-            <Panel title="Academic picture">
-              <p>Cumulative GPA <strong>{d.student.gpa}</strong> · {d.student.standing} · {d.student.completedHours} completed hours</p>
-              {d.termGpas.length ? (
-                <ul>{d.termGpas.map((term) => (
-                  <li key={term.label}>{term.label}: {term.gpa.toFixed(2)}{term.failedCourses.length ? ` · failed ${term.failedCourses.join(", ")}` : ""}</li>
-                ))}</ul>
-              ) : <p className="muted">No graded terms yet.</p>}
-              {d.path && <PathTracker path={d.path} staff />}
-            </Panel>
-            <Panel title="Student's check-in">
-              {d.case.checkIn?.updatedAt ? (
-                <>
-                  <p>{d.case.checkIn.categories.map((category) => CHECK_IN_LABELS[category]).join(", ")}</p>
-                  {d.case.checkIn.note && <blockquote>{d.case.checkIn.note}</blockquote>}
-                  <small>Updated {date(d.case.checkIn.updatedAt)}</small>
-                </>
-              ) : <p className="muted">The student hasn't filled in the check-in.</p>}
-            </Panel>
+          <div className="page-heading bot-case-heading">
+            <div>
+              <div className="student-record-identity"><h1>{d.student.name}</h1><Badge>{open ? "Open" : "Closed"}</Badge></div>
+              <p>{d.student.studentId} · {pretty(d.student.type)} student · {d.student.major || "—"} · semester {d.student.semester ?? "—"} · <a href={`mailto:${d.student.email}`}>{d.student.email}</a></p>
+            </div>
+            <div className="bot-actions">
+              {open && <Button variant="outlined" color="error" onClick={() => setClosing(true)}>Close case</Button>}
+            </div>
           </div>
-          <RootCause ctx={ctx} d={d} onSaved={detail.reload} />
-          <CaseSessions ctx={ctx} d={d} onSaved={detail.reload} />
-          <CasePlan ctx={ctx} d={d} onChange={detail.reload} />
-          <CaseRecommendations ctx={ctx} d={d} onChange={detail.reload} />
-          {d.case.status === "open" && <CloseCase ctx={ctx} d={d} onClosed={detail.reload} />}
+          <dl className="bot-summary">
+            {[
+              ["Cumulative GPA", d.student.gpa ?? "—"],
+              ["Standing", d.student.standing || "—"],
+              ["Completed hours", d.student.completedHours ?? "—"],
+              ["Case opened", new Date(d.case.openedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })],
+              ["Started by", SOURCE_LABELS[d.case.source] || "—"],
+            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          {!open && <Notice>This case was closed {date(d.case.closedAt)} ({CLOSE_REASONS.find((r) => r.value === d.case.closeReason)?.label}). It is read-only.</Notice>}
+          <Tabs label="Case sections" value={tab} onChange={setTab} tabs={[
+            ["overview", "Overview"],
+            ["meetings", `Meetings (${d.meetings.length})`],
+            ["plan", `Plan (${d.plan.length})`],
+          ]} />
+          <div className="bot-tab-body">
+            {tab === "overview" && <CaseOverview ctx={ctx} d={d} open={open} onSaved={detail.reload} />}
+            {tab === "meetings" && <CaseMeetings ctx={ctx} d={d} open={open} onSaved={detail.reload} />}
+            {tab === "plan" && <CasePlan ctx={ctx} d={d} open={open} onChange={detail.reload} />}
+          </div>
+          {closing && <CloseCase ctx={ctx} d={d} onClose={() => setClosing(false)} onClosed={detail.reload} />}
         </>
       )}
-    </section>
+    </DetailScreen>
   );
 }
 
-function RootCause({ ctx, d, onSaved }) {
+function CaseOverview({ ctx, d, open, onSaved }) {
+  const checkIn = d.case.checkIn;
+  return (
+    <>
+      <div className="bot-columns">
+        <Panel title="What the student told you">
+          {checkIn?.updatedAt ? (
+            <>
+              <div className="bot-chips">{checkIn.categories.map((c) => <Chip key={c} label={CHECK_IN_LABELS[c] || pretty(c)} />)}</div>
+              {checkIn.note && <blockquote className="bot-quote">{checkIn.note}</blockquote>}
+              <p className="bot-fine">Updated {date(checkIn.updatedAt)}</p>
+            </>
+          ) : <Empty title="No check-in yet">The student hasn't filled in the private check-in.</Empty>}
+        </Panel>
+        <RootCause ctx={ctx} d={d} open={open} onSaved={onSaved} />
+      </div>
+      <Panel title="Term GPAs">
+        {d.termGpas.length ? (
+          <ul className="bot-terms">
+            {d.termGpas.map((term) => (
+              <li key={term.label}>
+                <span>{term.label}</span>
+                <strong>{term.gpa?.toFixed(2) ?? "—"}</strong>
+                {term.failedCourses?.length ? <small className="bot-fail">Failed: {term.failedCourses.join(", ")}</small> : <small>No failed courses</small>}
+              </li>
+            ))}
+          </ul>
+        ) : <Empty title="No finished terms yet" />}
+        <p className="bot-fine">GUC scale: 0.7 is the best grade; a higher GPA is worse.</p>
+      </Panel>
+      {d.path && <PathTracker path={d.path} staff />}
+    </>
+  );
+}
+
+function RootCause({ ctx, d, open, onSaved }) {
   const [causes, setCauses] = useState(d.case.rootCauses || []);
+  const [editing, setEditing] = useState(!(d.case.rootCauses || []).length);
   const action = useAction(ctx);
-  const open = d.case.status === "open";
-  const toggle = (kind, category) => setCauses((list) => (list.some((c) => c.category === category)
-    ? list.filter((c) => c.category !== category) : [...list, { kind, category }]));
-  const group = (kind, list, title) => (
-    <fieldset className="bot-checks">
-      <legend>{title}</legend>
-      {list.map((category) => (
-        <FormControlLabel key={category} label={CAUSE_LABELS[category]} disabled={!open}
-          control={<Checkbox checked={causes.some((c) => c.category === category)} onChange={() => toggle(kind, category)} />} />
-      ))}
-    </fieldset>
-  );
+  const saved = d.case.rootCauses || [];
   return (
-    <Panel title="Root cause" action={<small>Private to you</small>}>
-      <p className="muted">An academic cause can lead to a recommendation to the advisor. A non-academic cause stays between you and the student.</p>
+    <Panel title="Your assessment" action={open && saved.length && !editing ? <Button onClick={() => setEditing(true)}>Change</Button> : null}>
       <ErrorBox error={action.error} />
-      {group("academic", d.options.academicCauses, "Academic")}
-      {group("non_academic", d.options.nonAcademicCauses, "Non-academic")}
-      {open && <Button variant="contained" disabled={action.busy || !causes.length}
-        onClick={() => action.run(() => ctx.api(`${API}/counselor/cases/${d.case.id}/root-cause`, { method: "PUT", body: { causes } }), "Root cause saved").then((r) => r && onSaved())}>
-        Save root cause
-      </Button>}
-      {d.case.rootCauseHistory.length > 1 && <p className="muted">Recorded {d.case.rootCauseHistory.length} times; latest {date(d.case.rootCauseHistory.at(-1).recordedAt)}.</p>}
-    </Panel>
-  );
-}
-
-function CaseSessions({ ctx, d, onSaved }) {
-  const [editing, setEditing] = useState(null);
-  const [text, setText] = useState("");
-  const action = useAction(ctx);
-  const past = (session) => new Date(session.start) <= new Date();
-  return (
-    <Panel title="Sessions and private notes" action={<small>Notes are visible only to you</small>}>
-      <ErrorBox error={action.error} />
-      {d.sessions.length ? (
-        <Table label="Sessions" rowKey="id" paginate={false} rows={d.sessions} columns={[
-          { label: "Time", render: (s) => date(s.start) },
-          { label: "Place", key: "place" },
-          { label: "Status", render: (s) => <Badge>{pretty(s.status)}</Badge> },
-          { label: "Note", render: (s) => s.note || "—" },
-          { label: "", render: (s) => past(s) && ["booked", "completed"].includes(s.status) ? (
-            <div className="actions">
-              <Button size="small" onClick={() => { setEditing(s.id); setText(s.note || ""); }}>{s.note ? "Edit note" : "Write note"}</Button>
-              {s.status === "booked" && <Button size="small" disabled={action.busy}
-                onClick={() => action.run(() => ctx.api(`${API}/counselor/sessions/${s.id}/note`, { method: "PUT", body: { attendance: "missed" } }), "Marked as missed").then((r) => r && onSaved())}>Missed</Button>}
-            </div>
-          ) : null },
-        ]} />
-      ) : <Empty title="No sessions yet">The student books from your published times.</Empty>}
-      {editing && (
-        <form onSubmit={(event) => {
-          event.preventDefault();
-          action.run(() => ctx.api(`${API}/counselor/sessions/${editing}/note`, { method: "PUT", body: { text } }), "Note saved").then((r) => { if (r) { setEditing(null); onSaved(); } });
-        }}>
-          <Field label="Private session note"><textarea rows={4} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} /></Field>
-          <div className="actions">
-            <Button type="submit" variant="contained" disabled={action.busy || !text.trim()}>Save note</Button>
-            <Button onClick={() => setEditing(null)}>Cancel</Button>
+      {editing && open ? (
+        <>
+          <p className="bot-lead">After meeting the student, what is getting in the way?</p>
+          <ChipPicker label="Root causes" options={d.options.rootCauses} labels={CAUSE_LABELS} value={causes} onChange={setCauses} disabled={action.busy} />
+          <div className="bot-actions">
+            <Button variant="contained" loading={action.busy} disabled={!causes.length}
+              onClick={() => action.run(() => ctx.api(`${API}/advisor/cases/${d.case.id}/root-cause`, { method: "PUT", body: { causes } }), "Assessment saved")
+                .then((r) => { if (r) { setEditing(false); onSaved(); } })}>Save assessment</Button>
+            {saved.length > 0 && <Button disabled={action.busy} onClick={() => { setCauses(saved); setEditing(false); }}>Cancel</Button>}
           </div>
-        </form>
-      )}
+        </>
+      ) : saved.length ? (
+        <>
+          <div className="bot-chips">{saved.map((c) => <Chip key={c} color="primary" variant="outlined" label={CAUSE_LABELS[c] || pretty(c)} />)}</div>
+          {d.case.rootCauseHistory.length > 1 && <p className="bot-fine">Changed {d.case.rootCauseHistory.length - 1} time(s); last on {date(d.case.rootCauseHistory.at(-1).recordedAt)}.</p>}
+        </>
+      ) : <Empty title="Not recorded">Nothing was recorded for this case.</Empty>}
     </Panel>
   );
 }
 
-function CasePlan({ ctx, d, onChange }) {
-  const resources = useResource((signal) => ctx.api(`${API}/resources`, { signal }), [ctx.api]);
-  const [resourceId, setResourceId] = useState("");
-  const [title, setTitle] = useState("");
-  const [goal, setGoal] = useState("");
+function CaseMeetings({ ctx, d, open, onSaved }) {
+  const [recording, setRecording] = useState(null);
+  const upcoming = d.meetings.filter((m) => !m.past && m.status !== "Cancelled").reverse();
+  const past = d.meetings.filter((m) => m.past || m.status === "Cancelled");
+  return (
+    <>
+      <Notice action={open ? <Button color="inherit" onClick={() => ctx.go?.("appointments")}>Office hours</Button> : null}>
+        The student books meetings with you from <strong>Advising appointments</strong>, using your office hours. Meetings since the case opened show here.
+      </Notice>
+      <Panel title="Upcoming">
+        {upcoming.length ? (
+          <ul className="bot-meetings">
+            {upcoming.map((m) => (
+              <li key={m.id}>
+                <div><strong>{dayTime(m.start)}</strong><span>{m.location || "Location to be arranged"}</span>{m.reason && <span className="bot-muted">“{m.reason}”</span>}</div>
+                <Badge>{m.status}</Badge>
+              </li>
+            ))}
+          </ul>
+        ) : <Empty title="No upcoming meeting">{open ? "The student hasn't booked one yet. Make sure you have office hours published." : null}</Empty>}
+      </Panel>
+      <Panel title="Past meetings">
+        {past.length ? (
+          <ul className="bot-meetings">
+            {past.map((m) => (
+              <li key={m.id}>
+                <div>
+                  <strong>{dayTime(m.start)}</strong>
+                  {m.status === "Cancelled" ? <span className="bot-muted">Cancelled</span>
+                    : m.attendance ? <span>{m.attendance === "attended" ? "Attended" : "Missed"}{m.note ? ` · ${m.note}` : ""}</span>
+                      : <span className="bot-muted">Not recorded yet</span>}
+                </div>
+                {m.status !== "Cancelled" && open && (
+                  <Button size="small" variant={m.attendance ? "text" : "contained"} onClick={() => setRecording(m)}>
+                    {m.attendance ? "Edit" : "Record meeting"}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : <Empty title="No past meetings yet" />}
+      </Panel>
+      {recording && <RecordMeeting ctx={ctx} meeting={recording} onClose={() => setRecording(null)} onSaved={onSaved} />}
+    </>
+  );
+}
+
+function RecordMeeting({ ctx, meeting, onClose, onSaved }) {
+  const [attendance, setAttendance] = useState(meeting.attendance || "attended");
+  const [text, setText] = useState(meeting.note || "");
   const action = useAction(ctx);
-  const open = d.case.status === "open";
-  const add = () => action.run(
-    () => ctx.api(`${API}/counselor/cases/${d.case.id}/plan`, { method: "POST", body: resourceId ? { resourceId, goal } : { title, goal } }),
-    "Added to the plan",
-  ).then((r) => { if (r) { setResourceId(""); setTitle(""); setGoal(""); onChange(); } });
+  const formId = React.useId();
   return (
-    <Panel title="Support plan">
-      <ErrorBox error={action.error || resources.error} />
-      {d.plan.length ? (
-        <Table label="Support plan" rowKey="id" paginate={false} rows={d.plan} columns={[
-          { label: "Support", render: (item) => <>{item.title}{item.noLongerOffered && <> <Badge>No longer offered</Badge></>}</> },
-          { label: "When and where", render: (item) => [item.schedule, item.location].filter(Boolean).join(" · ") || "—" },
-          { label: "Goal", render: (item) => item.goal || "—" },
-          { label: "Student's status", render: (item) => pretty(item.status) },
-          { label: "", render: (item) => open ? <Button size="small" color="error" disabled={action.busy}
-            onClick={() => action.run(() => ctx.api(`${API}/counselor/cases/${d.case.id}/plan/${item.id}`, { method: "DELETE" }), "Removed from the plan").then((r) => r && onChange())}>Remove</Button> : null },
-        ]} />
-      ) : <p className="muted">The plan is empty.</p>}
-      {open && (
-        <div className="bot-form">
-          <Select label="Add from the support catalog" value={resourceId} onChange={setResourceId} empty="Custom goal (not in the catalog)"
-            options={(resources.data?.resources || []).map((r) => ({ value: r.id, label: `${r.name} · ${r.schedule} · ${r.location}` }))} />
-          {!resourceId && <Field label="Custom goal"><input value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} placeholder="Plan study hours around your job" /></Field>}
-          <Field label="Personal goal (optional)"><input value={goal} maxLength={300} onChange={(e) => setGoal(e.target.value)} placeholder="Attend every week" /></Field>
-          <Button variant="contained" disabled={action.busy || (!resourceId && !title.trim())} onClick={add}>Add to plan</Button>
+    <Modal title={`Meeting on ${dayTime(meeting.start)}`} onClose={onClose} busy={action.busy}
+      actions={<>
+        <Button disabled={action.busy} onClick={onClose}>Cancel</Button>
+        <Button type="submit" form={formId} variant="contained" loading={action.busy}>Save</Button>
+      </>}>
+      <form id={formId} onSubmit={(event) => {
+        event.preventDefault();
+        action.run(() => ctx.api(`${API}/advisor/meetings/${meeting.id}/note`, { method: "PUT", body: { attendance, text } }), "Meeting saved")
+          .then((r) => { if (r) { onClose(); onSaved(); } });
+      }}>
+        <ErrorBox error={action.error} />
+        <p className="bot-lead">Did the student come?</p>
+        <ToggleButtonGroup exclusive value={attendance} onChange={(_e, value) => value && setAttendance(value)} aria-label="Attendance">
+          <ToggleButton value="attended">Attended</ToggleButton>
+          <ToggleButton value="missed">Missed</ToggleButton>
+        </ToggleButtonGroup>
+        <div className="bot-spaced">
+          <Field label={attendance === "attended" ? "Private note" : "Private note (optional)"} hint="Only you can read this note.">
+            <textarea rows={5} maxLength={5000} required={attendance === "attended"} value={text} onChange={(event) => setText(event.target.value)}
+              placeholder={attendance === "attended" ? "What you talked about and agreed on" : ""} />
+          </Field>
         </div>
-      )}
-    </Panel>
+      </form>
+    </Modal>
   );
 }
 
-function CaseRecommendations({ ctx, d, onChange }) {
-  const [type, setType] = useState("");
-  const [reason, setReason] = useState("");
-  const action = useAction(ctx);
-  const academic = (d.case.rootCauses || []).some((cause) => cause.kind === "academic");
-  const to = d.options.recommendationGoesTo === "advisor" ? `the advisor (${d.student.advisor})` : "the Coordinators (the student has no advisor)";
-  return (
-    <Panel title="Recommendations to the advisor">
-      <ErrorBox error={action.error} />
-      {d.recommendations.length > 0 && (
-        <Table label="Recommendations sent" rowKey="id" paginate={false} rows={d.recommendations} columns={[
-          { label: "Sent", render: (r) => date(r.createdAt) },
-          { label: "Recommendation", render: (r) => RECOMMENDATION_LABELS[r.type] },
-          { label: "Reason", key: "reason" },
-          { label: "Answer", render: (r) => <><Badge>{RECOMMENDATION_STATUS[r.status]}</Badge>{r.reply ? ` ${r.reply}` : ""}</> },
-        ]} />
-      )}
-      {d.case.status === "open" && (academic ? (
-        <div className="bot-form">
-          <p className="muted">Goes to {to}. Write the reason without private details.</p>
-          <Select label="Recommendation" value={type} onChange={setType}
-            options={d.options.recommendationTypes.map((value) => ({ value, label: RECOMMENDATION_LABELS[value] }))} />
-          <Field label="Reason (no private details)"><input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)}
-            placeholder="English-language difficulty; a lighter load next term would help" /></Field>
-          <Button variant="contained" disabled={action.busy || !type || !reason.trim()}
-            onClick={() => action.run(() => ctx.api(`${API}/counselor/cases/${d.case.id}/recommendations`, { method: "POST", body: { type, reason } }), "Recommendation sent")
-              .then((r) => { if (r) { setType(""); setReason(""); onChange(); } })}>Send recommendation</Button>
-        </div>
-      ) : <p className="muted">Record an academic root cause first. Non-academic causes stay between you and the student.</p>)}
-    </Panel>
-  );
-}
-
-function CloseCase({ ctx, d, onClosed }) {
-  const [reason, setReason] = useState("");
-  const [confirm, setConfirm] = useState(false);
-  return (
-    <Panel title="Close the case">
-      <Select label="Reason" value={reason} onChange={setReason} options={CLOSE_REASONS} />
-      <Button color="error" variant="outlined" disabled={!reason} onClick={() => setConfirm(true)}>Close case</Button>
-      {confirm && <Confirm title="Close this case?" text="Any upcoming session is cancelled. The student keeps read-only access to the plan."
-        confirmLabel="Close case" onClose={() => setConfirm(false)}
-        onConfirm={async () => { await ctx.api(`${API}/counselor/cases/${d.case.id}/close`, { method: "POST", body: { reason } }); ctx.notify("Case closed"); onClosed(); }} />}
-    </Panel>
-  );
-}
-
-export function CounselorAvailability({ ctx }) {
-  const slots = useResource((signal) => (ctx.demo ? Promise.resolve({ slots: [] }) : ctx.api(`${API}/counselor/slots`, { signal })), [ctx.api, ctx.demo]);
-  const [start, setStart] = useState("");
-  const [place, setPlace] = useState("");
+function CasePlan({ ctx, d, open, onChange }) {
+  const resources = useResource((signal) => (open ? ctx.api(`${API}/resources`, { signal }) : Promise.resolve({ resources: [] })), [ctx.api, open]);
+  const [mode, setMode] = useState("catalog");
+  const [form, setForm] = useState({ resourceId: "", title: "", goal: "" });
   const [removing, setRemoving] = useState(null);
   const action = useAction(ctx);
+  const done = d.plan.filter((item) => item.status === "done").length;
   return (
     <>
-      <Heading title="My availability" description="Publish 30-minute times. Your students book them from their Back on Track page." />
-      <DemoNotice ctx={ctx} />
-      <Panel title="Publish a time">
-        <ErrorBox error={action.error} />
-        <form className="bot-form" onSubmit={(event) => {
-          event.preventDefault();
-          action.run(() => ctx.api(`${API}/counselor/slots`, { method: "POST", body: { start: new Date(start).toISOString(), place } }), "Time published")
-            .then((r) => r && slots.reload());
-        }}>
-          <Field label="Start (30 minutes)"><input type="datetime-local" required value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-          <Field label="Place"><input required value={place} maxLength={120} onChange={(e) => setPlace(e.target.value)} placeholder="C7.201 or Online" /></Field>
-          <Button type="submit" variant="contained" disabled={action.busy}>Publish</Button>
-        </form>
+      <Panel title="Plan" action={d.plan.length ? <span className="bot-count">{done} of {d.plan.length} done</span> : null}>
+        {d.plan.length ? (
+          <>
+            <ProgressBar value={done} total={d.plan.length} label="Plan steps done" />
+            <ul className="bot-plan">
+              {d.plan.map((item) => (
+                <li key={item.id} className={item.status === "done" ? "is-done" : ""}>
+                  <div className="bot-plan-text">
+                    <strong>{item.title}</strong>
+                    {(item.schedule || item.location) && <span>{[item.schedule, item.location].filter(Boolean).join(" · ")}</span>}
+                    {item.goal && <span className="bot-goal">Goal: {item.goal}</span>}
+                    {item.noLongerOffered && <Badge>No longer offered</Badge>}
+                  </div>
+                  <div className="bot-actions">
+                    <PlanStatus status={item.status} />
+                    {open && <Button size="small" color="error" onClick={() => setRemoving(item)}>Remove</Button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="bot-fine">The student marks their own progress.</p>
+          </>
+        ) : <Empty title="The plan is empty">{open ? "Add the support you agreed on with the student." : null}</Empty>}
       </Panel>
-      <ErrorBox error={slots.error} />
-      {slots.loading ? <Loading /> : (
-        <Table label="My times" rowKey="id" rows={slots.data?.slots || []} empty="You haven't published any times." columns={[
-          { label: "Time", render: (s) => date(s.start) },
-          { label: "Place", key: "place" },
-          { label: "Status", render: (s) => <Badge>{s.status === "available" ? "Free" : pretty(s.status)}</Badge> },
-          { label: "Student", render: (s) => (s.student ? `${s.student.name || ""} (${s.student.studentId})` : "—") },
-          { label: "", render: (s) => (["available", "booked"].includes(s.status) && new Date(s.start) > new Date()
-            ? <Button size="small" color="error" onClick={() => setRemoving(s)}>Remove</Button> : null) },
-        ]} />
+      {open && (
+        <Panel title="Add a step">
+          <ErrorBox error={action.error || resources.error} />
+          <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_e, value) => value && setMode(value)} aria-label="Kind of step">
+            <ToggleButton value="catalog">From the support catalog</ToggleButton>
+            <ToggleButton value="custom">Custom step</ToggleButton>
+          </ToggleButtonGroup>
+          <form className="bot-form" onSubmit={(event) => {
+            event.preventDefault();
+            const body = mode === "catalog" ? { resourceId: form.resourceId, goal: form.goal } : { title: form.title, goal: form.goal };
+            action.run(() => ctx.api(`${API}/advisor/cases/${d.case.id}/plan`, { method: "POST", body }), "Added to the plan")
+              .then((r) => { if (r) { setForm({ resourceId: "", title: "", goal: "" }); onChange(); } });
+          }}>
+            {mode === "catalog" ? (
+              <Select label="Support" required value={form.resourceId} onChange={(resourceId) => setForm({ ...form, resourceId })}
+                empty={resources.loading ? "Loading…" : "Choose support"}
+                options={(resources.data?.resources || []).map((r) => ({ value: r.id, label: `${r.name} · ${RESOURCE_TYPES[r.type] || r.type} · ${r.schedule}` }))} />
+            ) : (
+              <Field label="Step"><input required maxLength={160} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Revise MATH203 every week" /></Field>
+            )}
+            <Field label="Goal (optional)"><input maxLength={300} value={form.goal} onChange={(e) => setForm({ ...form, goal: e.target.value })} placeholder="Attend every week until the midterm" /></Field>
+            <Button type="submit" variant="contained" loading={action.busy}>Add to plan</Button>
+          </form>
+        </Panel>
       )}
-      {removing && <Confirm title="Remove this time?"
-        text={removing.status === "booked" ? "This time is booked. The session will be cancelled and the student notified." : "The time will no longer be bookable."}
-        confirmLabel="Remove" onClose={() => setRemoving(null)}
-        onConfirm={async () => {
-          await ctx.api(`${API}/counselor/slots/${removing.id}${removing.status === "booked" ? "?confirm=true" : ""}`, { method: "DELETE" });
-          ctx.notify("Time removed");
-          slots.reload();
-        }} />}
+      {removing && <Confirm title={`Remove “${removing.title}”?`} text="It disappears from the student's plan." confirmLabel="Remove"
+        onClose={() => setRemoving(null)}
+        onConfirm={async () => { await ctx.api(`${API}/advisor/cases/${d.case.id}/plan/${removing.id}`, { method: "DELETE" }); ctx.notify("Removed from the plan"); onChange(); }} />}
     </>
   );
 }
 
-// ------------------------------------------------------------------ Advisor / Coordinator recommendations (UC-18)
-
-export function CounselorRecommendations({ ctx }) {
-  const list = useResource((signal) => (ctx.demo ? Promise.resolve({ recommendations: [] }) : ctx.api(`${API}/recommendations`, { signal })), [ctx.api, ctx.demo]);
-  const [answering, setAnswering] = useState(null);
-  return (
-    <>
-      <Heading title="Counselor recommendations"
-        description="Academic recommendations from Back on Track counselors. Act on them with your usual advising tools, then mark them done or not possible." />
-      <DemoNotice ctx={ctx} />
-      <ErrorBox error={list.error} />
-      {list.loading ? <Loading /> : (
-        <Table label="Counselor recommendations" rowKey="id" rows={list.data?.recommendations || []} empty="No recommendations yet." columns={[
-          { label: "Student", render: (r) => <>{r.student?.name || "—"}<br /><small>{r.student?.studentId}</small></> },
-          { label: "Recommendation", render: (r) => RECOMMENDATION_LABELS[r.type] },
-          { label: "Reason", key: "reason" },
-          { label: "From", render: (r) => r.counselor?.name || "—", hideOnMobile: true },
-          { label: "Sent", render: (r) => date(r.createdAt), hideOnMobile: true },
-          { label: "Status", render: (r) => <><Badge>{RECOMMENDATION_STATUS[r.status]}</Badge>{r.reply ? <><br /><small>{r.reply}</small></> : null}</> },
-          { label: "", render: (r) => (r.status === "pending" ? <Button size="small" onClick={() => setAnswering(r)}>Answer</Button> : null) },
-        ]} />
-      )}
-      {answering && <AnswerRecommendation ctx={ctx} recommendation={answering} onClose={() => setAnswering(null)} onDone={() => { setAnswering(null); list.reload(); }} />}
-    </>
-  );
-}
-
-function AnswerRecommendation({ ctx, recommendation, onClose, onDone }) {
-  const [status, setStatus] = useState("done");
-  const [reply, setReply] = useState("");
+function CloseCase({ ctx, d, onClose, onClosed }) {
+  const [reason, setReason] = useState("");
   const action = useAction(ctx);
   return (
-    <Panel title={`Answer: ${RECOMMENDATION_LABELS[recommendation.type]} for ${recommendation.student?.studentId}`}>
+    <Modal title="Close this case?" description="The student is told, and can still read their plan. They can be offered support again later."
+      onClose={onClose} busy={action.busy}
+      actions={<>
+        <Button disabled={action.busy} onClick={onClose}>Cancel</Button>
+        <Button variant="contained" color="error" loading={action.busy} disabled={!reason}
+          onClick={() => action.run(() => ctx.api(`${API}/advisor/cases/${d.case.id}/close`, { method: "POST", body: { reason } }), "Case closed")
+            .then((r) => { if (r) { onClose(); onClosed(); } })}>Close case</Button>
+      </>}>
       <ErrorBox error={action.error} />
-      <Select label="Outcome" empty="" value={status} onChange={setStatus} options={[{ value: "done", label: "Done" }, { value: "not_possible", label: "Not possible" }]} />
-      <Field label="Reply to the counselor (optional)"><input value={reply} maxLength={500} onChange={(e) => setReply(e.target.value)} /></Field>
-      <div className="actions">
-        <Button variant="contained" disabled={action.busy}
-          onClick={() => action.run(() => ctx.api(`${API}/recommendations/${recommendation.id}`, { method: "PATCH", body: { status, reply } }), "Recommendation answered").then((r) => r && onDone())}>Save</Button>
-        <Button onClick={onClose}>Cancel</Button>
-      </div>
-    </Panel>
+      <Select label="Reason" value={reason} onChange={setReason} options={CLOSE_REASONS} empty="Choose a reason" />
+    </Modal>
   );
 }
 
-// ------------------------------------------------------------------ Student detail tab for staff (UC-2, 5, 14, 16)
+// ------------------------------------------------------------------ Student record tab for staff (UC-2, 5, 14, 16)
 
 export function StudentSupportTab({ student, ctx }) {
   const status = useResource((signal) => (ctx.demo ? Promise.resolve(null) : ctx.api(`${API}/students/${student._id}/status`, { signal })), [ctx.api, ctx.demo, student._id]);
-  const [reason, setReason] = useState("");
+  const [offering, setOffering] = useState(false);
   const action = useAction(ctx);
   const s = status.data;
   const mine = ctx.role === "advisor" && String(student.assignedAdvisor?._id || student.assignedAdvisor || "") === String(ctx.user?.id || ctx.user?._id);
+  const caseStatus = s?.supportCase ? "In Back on Track" : s?.pendingAiOffer ? "AI offer waiting for the student" : s?.referral?.status === "Offered, waiting for the student" ? "Offer waiting for the student" : "Not in Back on Track";
   return (
     <>
       <h2 className="student-tab-title">Back on Track</h2>
@@ -623,89 +746,92 @@ export function StudentSupportTab({ student, ctx }) {
       {status.loading && <Loading />}
       {s && (
         <>
-          <Panel title="Counseling">
-            <p className="muted">Check-in answers, session notes, the root cause and the support plan are private to the student and their counselor.</p>
-            <p>Referral: <strong>{s.referral ? s.referral.status : "Not referred"}</strong>{s.referral ? ` · ${date(s.referral.referredAt)}` : ""}</p>
-            <p>Has a counselor: <strong>{s.hasCounselor ? "Yes" : "No"}</strong></p>
-            {s.pendingAiOffer && <p className="muted">The AI monitor has already offered this student support. Wait for their answer before referring them.</p>}
-            {mine && s.canRefer && (
-              <div className="bot-form">
-                <Field label="Reason (optional, the student can read it)"><input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="Two failed courses, worth a talk" /></Field>
-                <Button variant="contained" disabled={action.busy}
-                  onClick={() => action.run(() => ctx.api(`${API}/referrals`, { method: "POST", body: { studentId: student._id, reason } }), "Student referred to counseling").then((r) => r && status.reload())}>
-                  Refer to counseling
-                </Button>
-              </div>
+          <dl className="bot-facts">
+            <div><dt>Status</dt><dd>{caseStatus}</dd></div>
+            <div><dt>Back on Track advisor</dt><dd>{s.supportCase ? (s.supportCase.advisor ? `${s.supportCase.advisor.fullName}${s.supportCase.isMine ? " (you)" : ""}` : "Waiting for an advisor") : "—"}</dd></div>
+            <div><dt>Last advisor offer</dt><dd>{s.referral ? `${s.referral.status} · ${date(s.referral.referredAt)}` : "None"}</dd></div>
+            {s.transfer && <div><dt>Transfer reason</dt><dd>{s.transfer.cleared ? "Cleared" : "Not cleared yet"}</dd></div>}
+          </dl>
+          <div className="bot-actions">
+            {mine && s.canRefer && <Button variant="contained" onClick={() => setOffering(true)}>Offer Back on Track support</Button>}
+            {s.supportCase?.isMine && <Button variant="outlined" onClick={() => ctx.go?.("back-on-track-cases")}>Open in my cases</Button>}
+            {mine && s.transfer && !s.transfer.cleared && (
+              <Button variant="outlined" loading={action.busy}
+                onClick={() => action.run(() => ctx.api(`${API}/students/${student._id}/clear-transfer`, { method: "POST" }), "Transfer reason cleared").then((r) => r && status.reload())}>
+                Mark transfer as cleared
+              </Button>
             )}
-          </Panel>
-          {s.transfer && (
-            <Panel title="Transfer advising reason">
-              {s.transfer.cleared ? <p>Cleared.</p> : mine ? (
-                <>
-                  <p>Clear this once the student's previous courses are matched to GUC courses.</p>
-                  <Button variant="outlined" disabled={action.busy}
-                    onClick={() => action.run(() => ctx.api(`${API}/students/${student._id}/clear-transfer`, { method: "POST" }), "Transfer reason cleared").then((r) => r && status.reload())}>
-                    Mark transfer as cleared
-                  </Button>
-                </>
-              ) : <p>Not cleared yet. The assigned advisor clears it.</p>}
-            </Panel>
-          )}
-          {s.recommendations.length > 0 && (
-            <Panel title="Counselor recommendations">
-              <Table label="Counselor recommendations" rowKey="id" paginate={false} rows={s.recommendations} columns={[
-                { label: "Sent", render: (r) => date(r.createdAt) },
-                { label: "Recommendation", render: (r) => RECOMMENDATION_LABELS[r.type] },
-                { label: "Reason", key: "reason" },
-                { label: "Status", render: (r) => <Badge>{RECOMMENDATION_STATUS[r.status]}</Badge> },
-              ]} />
-              {ctx.role === "advisor" && <p className="muted">Answer these from Counselor recommendations in the menu.</p>}
-            </Panel>
-          )}
-          {ctx.role === "administrator" && <AssignCounselor ctx={ctx} student={student} />}
+          </div>
+          {mine && s.transfer && !s.transfer.cleared && <p className="bot-fine">Clear the transfer reason once the student's previous courses are matched to GUC courses.</p>}
+          <p className="bot-fine">Check-in answers, meeting notes, the assessment and the plan are private to the student and their Back on Track advisor.</p>
+          {ctx.role === "administrator" && <AssignAdvisor ctx={ctx} student={student} current={s.supportCase} onSaved={status.reload} />}
+          {offering && <OfferDialog ctx={ctx} student={student} onClose={() => setOffering(false)} onSent={status.reload} />}
         </>
       )}
     </>
   );
 }
 
-function AssignCounselor({ ctx, student }) {
-  const counselors = useResource((signal) => ctx.api(`${API}/counselors`, { signal }), [ctx.api]);
-  const current = useResource((signal) => ctx.api(`${API}/students/${student._id}/counselor`, { signal }), [ctx.api, student._id]);
+function OfferDialog({ ctx, student, onClose, onSent }) {
+  const [reason, setReason] = useState("");
+  const action = useAction(ctx);
+  return (
+    <Modal title="Offer Back on Track support" description="The student gets a notification and can accept or decline. If they accept, the case is yours."
+      onClose={onClose} busy={action.busy}
+      actions={<>
+        <Button disabled={action.busy} onClick={onClose}>Cancel</Button>
+        <Button variant="contained" loading={action.busy}
+          onClick={() => action.run(() => ctx.api(`${API}/referrals`, { method: "POST", body: { studentId: student._id, reason } }), "Offer sent to the student")
+            .then((r) => { if (r) { onClose(); onSent(); } })}>Send offer</Button>
+      </>}>
+      <ErrorBox error={action.error} />
+      <Field label="Message to the student (optional)" hint="The student can read this.">
+        <textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Your last two terms were hard. Let's meet and plan the next one together." />
+      </Field>
+    </Modal>
+  );
+}
+
+function AssignAdvisor({ ctx, student, current, onSaved }) {
+  const advisors = useResource((signal) => ctx.api(`${API}/advisors`, { signal }), [ctx.api]);
   const [choice, setChoice] = useState("");
   const action = useAction(ctx);
-  const active = (counselors.data?.counselors || []).filter((c) => c.active);
   return (
-    <Panel title="Counselor">
-      <ErrorBox error={action.error || counselors.error || current.error} />
-      <p>Current counselor: <strong>{current.data?.counselor?.fullName || "No counselor assigned"}</strong></p>
+    <Panel title={current ? "Change Back on Track advisor" : "Assign a Back on Track advisor"}>
+      <ErrorBox error={action.error || advisors.error} />
+      {!current && <p className="bot-fine">This opens a Back on Track case for the student.</p>}
       <div className="bot-form">
-        <Select label="Assign or change counselor" value={choice} onChange={setChoice}
-          options={active.map((c) => ({ value: c.id, label: `${c.fullName} (${c.openCases} open)` }))} />
-        <Button variant="contained" disabled={action.busy || !choice}
-          onClick={() => action.run(() => ctx.api(`${API}/students/${student._id}/counselor`, { method: "PUT", body: { counselorId: choice } }), "Counselor assigned").then((r) => { if (r) { setChoice(""); current.reload(); counselors.reload(); } })}>
-          Save
-        </Button>
+        <Select label="Advisor" value={choice} onChange={setChoice} empty="Choose an advisor"
+          options={(advisors.data?.advisors || []).filter((a) => a.id !== current?.advisor?.id).map((a) => ({ value: a.id, label: `${a.fullName} · ${a.openCases} open case${a.openCases === 1 ? "" : "s"}` }))} />
+        <Button variant="contained" loading={action.busy} disabled={!choice}
+          onClick={() => action.run(() => ctx.api(`${API}/students/${student._id}/advisor`, { method: "PUT", body: { advisorId: choice } }), "Back on Track advisor saved")
+            .then((r) => { if (r) { setChoice(""); advisors.reload(); onSaved(); } })}>Save</Button>
       </div>
     </Panel>
   );
 }
 
-// ------------------------------------------------------------------ Coordinator / Administrator page (UC-1, 3, 4, 15)
+// ------------------------------------------------------------------ Coordinator / Administrator page (UC-3, 4, 15)
 
 export function BackOnTrackManagement({ ctx }) {
   const admin = ctx.role === "administrator";
+  const [tab, setTab] = useState("overview");
   const [runs, setRuns] = useState(0);
   return (
     <>
-      <Heading title="Back on Track" description="Counseling support for struggling students: AI monitoring, counselors, the support catalog and anonymous statistics." />
+      <Heading title="Back on Track" description="Advisor support for struggling students: the AI monitor, advisors' case loads, the support catalog and anonymous statistics." />
       <DemoNotice ctx={ctx} />
       {!ctx.demo && (
         <>
-          <RunMonitor ctx={ctx} onRun={() => setRuns((n) => n + 1)} />
-          <Statistics ctx={ctx} refresh={runs} />
-          {admin && <Counselors ctx={ctx} />}
-          {admin && <Catalog ctx={ctx} />}
+          <Tabs label="Back on Track sections" value={tab} onChange={setTab} tabs={[
+            ["overview", "Overview"], ["monitor", "AI monitor"], ["advisors", "Advisors"], ["catalog", "Support catalog"],
+          ]} />
+          <div className="bot-tab-body">
+            {tab === "overview" && <Statistics ctx={ctx} refresh={runs} />}
+            {tab === "monitor" && <RunMonitor ctx={ctx} onRun={() => setRuns((n) => n + 1)} />}
+            {tab === "advisors" && <AdvisorLoads ctx={ctx} />}
+            {tab === "catalog" && <Catalog ctx={ctx} editable={admin} />}
+          </div>
         </>
       )}
     </>
@@ -728,20 +854,19 @@ function RunMonitor({ ctx, onRun }) {
   const running = Boolean(status?.running);
 
   // Pick up a run that is already going (for example after a page reload).
-  React.useEffect(() => {
+  useEffect(() => {
     ctx.api(`${API}/monitoring/status`).then((r) => setStatus(r.status)).catch(() => {});
   }, [ctx.api]);
 
   // While a run is going, check its progress every 2 seconds.
-  React.useEffect(() => {
+  useEffect(() => {
     if (!running) return undefined;
     const timer = setInterval(async () => {
       try {
         const r = await ctx.api(`${API}/monitoring/status`);
         setStatus(r.status);
         if (!r.status.running) {
-          if (r.status.error) ctx.notify(`Monitoring failed: ${r.status.error}`, "error");
-          else ctx.notify("Monitoring completed");
+          ctx.notify(r.status.error ? `Monitoring failed: ${r.status.error}` : "Monitoring completed");
           onRunRef.current();
         }
       } catch {
@@ -754,42 +879,48 @@ function RunMonitor({ ctx, onRun }) {
   const progress = status?.progress;
   const summary = status?.summary;
   return (
-    <Panel title="AI performance monitoring">
-      <p className="muted">
-        Run after grades are released. Every student is checked; anyone slipping 15% and 0.3 points from their own average,
-        who failed a course, or whose GPA is 3.30 or worse gets a personal email (written by Gemini) and an in-app offer.
-        Each student is warned at most once per term.
-      </p>
-      <ErrorBox error={action.error} />
-      <Button variant="contained" disabled={action.busy || running}
-        onClick={() => action.run(() => ctx.api(`${API}/monitoring/run`, { method: "POST" })).then((r) => r && setStatus(r.status))}>
-        {running ? "Monitoring is running…" : "Run AI monitoring now"}
-      </Button>
-      {running && progress && (
-        <div className="bot-run" role="status" aria-live="polite">
-          <div className="bot-progress" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total || 1} aria-valuenow={progress.checked || 0} aria-label="Students checked">
-            <span style={{ width: `${progress.total ? Math.round((progress.checked / progress.total) * 100) : 0}%` }} />
-          </div>
-          <p>
-            Checked {progress.checked || 0} of {progress.total || "…"} students
-            {progress.step && progress.step !== "checking" ? ` · ${STEP_TEXT[progress.step] || progress.step}${progress.current && progress.step !== "done" ? ` ${progress.current}` : ""}` : ""}
-          </p>
-          <p className="muted">You can leave this page; the check keeps running on the server.</p>
+    <>
+      <Panel title="AI monitor">
+        <p>Run this after grades are released. It checks every student and flags anyone who:</p>
+        <ul className="bot-rules">
+          <li>fell 15% and 0.3 grade points below their own average last term,</li>
+          <li>failed a course last term, or</li>
+          <li>has a cumulative GPA of 3.30 or worse (close to the 3.70 probation line).</li>
+        </ul>
+        <p>Each flagged student gets a personal email written by Gemini and an offer on their Back on Track page, at most once per term. If they already have a case, their advisor is told instead.</p>
+        <ErrorBox error={action.error} />
+        <div className="bot-actions">
+          <Button variant="contained" size="large" loading={action.busy} disabled={running}
+            onClick={() => action.run(() => ctx.api(`${API}/monitoring/run`, { method: "POST" })).then((r) => r && setStatus(r.status))}>
+            {running ? "Monitoring is running…" : "Run the AI monitor now"}
+          </Button>
         </div>
-      )}
-      {!running && status?.error && <Notice kind="error">The last run failed: {status.error}</Notice>}
+        {running && progress && (
+          <div className="bot-run" role="status" aria-live="polite">
+            <ProgressBar value={progress.checked || 0} total={progress.total || 1} label="Students checked" />
+            <p>
+              Checked {progress.checked || 0} of {progress.total || "…"} students
+              {progress.step && progress.step !== "checking" ? ` · ${STEP_TEXT[progress.step] || progress.step}${progress.current && progress.step !== "done" ? ` ${progress.current}` : ""}` : ""}
+            </p>
+            <p className="bot-fine">You can leave this page; the check keeps running on the server.</p>
+          </div>
+        )}
+        {!running && status?.error && <Notice kind="error">The last run failed: {status.error}</Notice>}
+      </Panel>
       {!running && summary && (
-        <>
-          <p className="muted">Last run finished {date(status.finishedAt)}{status.startedBy ? ` (started by ${status.startedBy})` : ""}.</p>
-          <ul>
-            <li>{summary.checked} students checked, {summary.flagged} flagged</li>
-            <li>{summary.offersCreated} new offers, {summary.counselorsAlerted} counselors alerted about their students</li>
-            <li>{summary.emailsSent} emails sent ({summary.writtenByGemini} written by Gemini), {summary.emailsFailed} failed</li>
-            <li>{summary.skipped} skipped (already warned this term or offer pending)</li>
-          </ul>
-        </>
+        <Panel title="Last run" action={<span className="bot-count">{date(status.finishedAt)}{status.startedBy ? ` · ${status.startedBy}` : ""}</span>}>
+          <div className="metrics">
+            {[
+              ["Students checked", summary.checked],
+              ["Flagged", summary.flagged],
+              ["New offers", summary.offersCreated],
+              ["Advisors alerted", summary.advisorsAlerted ?? 0],
+            ].map(([label, value]) => <div className="metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}
+          </div>
+          <p>{summary.emailsSent} emails sent ({summary.writtenByGemini} written by Gemini), {summary.emailsFailed} failed · {summary.skipped} skipped (already warned this term or an offer is waiting).</p>
+        </Panel>
       )}
-    </Panel>
+    </>
   );
 }
 
@@ -799,103 +930,106 @@ function Statistics({ ctx, refresh }) {
   const query = new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to: `${to}T23:59:59` } : {}) }).toString();
   const stats = useResource((signal) => ctx.api(`${API}/statistics${query ? `?${query}` : ""}`, { signal }), [ctx.api, query, refresh]);
   const s = stats.data?.statistics;
+  const topics = s ? Object.entries(s.checkInCategories) : [];
+  const numeric = (value) => (typeof value === "number" ? value : 0);
+  const max = Math.max(1, ...topics.map(([, value]) => numeric(value)));
   return (
-    <Panel title="Statistics" action={<small>Counts only. Fewer than 3 is hidden so no student can be identified.</small>}>
-      <div className="bot-form">
+    <>
+      <div className="bot-form bot-dates">
         <Field label="From"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        {(from || to) && <Button onClick={() => { setFrom(""); setTo(""); }}>All time</Button>}
       </div>
       <ErrorBox error={stats.error} />
       {stats.loading ? <Loading /> : s && (
-        <div className="bot-stats">
-          {[
-            ["AI warnings sent", s.aiWarningsSent],
-            ["Advisor referrals", s.advisorReferrals],
-            ["Offers accepted", s.offersAccepted],
-            ["Sessions held", s.sessionsHeld],
-            ["Left advising status", s.leftAdvisingStatus],
-          ].map(([label, value]) => <div key={label} className="bot-stat"><strong>{value}</strong><span>{label}</span></div>)}
-          <div className="bot-stat-wide">
-            <span>Check-in topics chosen</span>
-            <ul>{Object.entries(s.checkInCategories).map(([key, value]) => <li key={key}>{CHECK_IN_LABELS[key]}: {value}</li>)}</ul>
+        <>
+          <div className="metrics bot-metrics-6">
+            {[
+              ["AI warnings sent", s.aiWarningsSent],
+              ["Advisor offers", s.advisorReferrals],
+              ["Offers accepted", s.offersAccepted],
+              ["Open cases now", s.openCases],
+              ["Meetings held", s.meetingsHeld],
+              ["Left advising status", s.leftAdvisingStatus],
+            ].map(([label, value]) => <div className="metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}
           </div>
-        </div>
+          <Panel title="What students say makes studying hard" action={<span className="bot-count">From private check-ins, counts only</span>}>
+            <ul className="bot-bars">
+              {topics.map(([key, value]) => (
+                <li key={key}>
+                  <span>{CHECK_IN_LABELS[key] || pretty(key)}</span>
+                  <div className="bot-bar"><span style={{ width: `${(numeric(value) / max) * 100}%` }} /></div>
+                  <strong>{value}</strong>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <p className="bot-fine">Numbers from 1 to 2 show as “fewer than 3” so no student can be identified.</p>
+        </>
       )}
-    </Panel>
+    </>
   );
 }
 
-function Counselors({ ctx }) {
-  const list = useResource((signal) => ctx.api(`${API}/counselors`, { signal }), [ctx.api]);
-  const [form, setForm] = useState({ fullName: "", email: "", password: "" });
-  const [toggling, setToggling] = useState(null);
-  const action = useAction(ctx);
+function AdvisorLoads({ ctx }) {
+  const list = useResource((signal) => ctx.api(`${API}/advisors`, { signal }), [ctx.api]);
   return (
-    <Panel title="Counselors">
-      <ErrorBox error={action.error || list.error} />
-      {list.data?.waitingForCounselor > 0 && <Notice kind="warning">{list.data.waitingForCounselor} student(s) accepted support but have no counselor. Assign one from the student's Back on Track tab.</Notice>}
+    <Panel title="Advisors' Back on Track cases">
+      <p>An advising student's case goes to their own advisor. Everyone else goes to the active advisor with the fewest open cases.{ctx.role === "administrator" ? " To move a case, open the student and use their Back on Track tab." : ""}</p>
+      <ErrorBox error={list.error} />
+      {list.data?.waitingForAdvisor > 0 && <Notice kind="warning">{list.data.waitingForAdvisor} student(s) accepted support but have no advisor yet. An administrator can assign one from the student's Back on Track tab.</Notice>}
       {list.loading ? <Loading /> : (
-        <Table label="Counselors" rowKey="id" paginate={false} rows={list.data?.counselors || []} empty="No counselors yet." columns={[
-          { label: "Name", key: "fullName" },
-          { label: "Email", key: "email" },
+        <Table label="Advisors" rowKey="id" paginate={false} rows={list.data?.advisors || []} empty="No active advisors in the advising system." columns={[
+          { label: "Advisor", render: (a) => <><b>{a.fullName}</b><small>{a.email}</small></> },
           { label: "Open cases", key: "openCases" },
-          { label: "Status", render: (c) => <Badge>{c.active ? "Active" : "Inactive"}</Badge> },
-          { label: "", render: (c) => <Button size="small" color={c.active ? "error" : "primary"} onClick={() => setToggling(c)}>{c.active ? "Deactivate" : "Activate"}</Button> },
         ]} />
       )}
-      <form className="bot-form" onSubmit={(event) => {
-        event.preventDefault();
-        action.run(() => ctx.api(`${API}/counselors`, { method: "POST", body: form }), "Counselor created").then((r) => { if (r) { setForm({ fullName: "", email: "", password: "" }); list.reload(); } });
-      }}>
-        <Field label="Full name"><input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></Field>
-        <Field label="GUC email"><input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@guc.edu.eg" /></Field>
-        <Field label="Initial password" hint="At least 8 characters. They can reset it with the one-time password."><input required type="password" minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
-        <Button type="submit" variant="contained" disabled={action.busy}>Add counselor</Button>
-      </form>
-      {toggling && <Confirm title={`${toggling.active ? "Deactivate" : "Activate"} ${toggling.fullName}?`}
-        text={toggling.active ? "They can no longer log in. Their students show 'No counselor assigned' until you reassign them." : "They can log in again."}
-        confirmLabel={toggling.active ? "Deactivate" : "Activate"} color={toggling.active ? "error" : "primary"} onClose={() => setToggling(null)}
-        onConfirm={async () => {
-          const result = await ctx.api(`${API}/counselors/${toggling.id}/status`, { method: "PATCH", body: { active: !toggling.active } });
-          ctx.notify(toggling.active ? `Counselor deactivated; ${result.studentsUnassigned} student(s) need a new counselor` : "Counselor activated");
-          list.reload();
-        }} />}
     </Panel>
   );
 }
 
-function Catalog({ ctx }) {
-  const list = useResource((signal) => ctx.api(`${API}/resources?all=true`, { signal }), [ctx.api]);
+function Catalog({ ctx, editable }) {
+  const list = useResource((signal) => ctx.api(`${API}/resources${editable ? "?all=true" : ""}`, { signal }), [ctx.api, editable]);
   const [form, setForm] = useState({ name: "", type: "", schedule: "", location: "" });
+  const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
   const action = useAction(ctx);
   return (
-    <Panel title="Support catalog" action={<small>Real university help counselors add to plans</small>}>
-      <ErrorBox error={action.error || list.error} />
+    <Panel title="Support catalog" action={editable && !adding ? <Button variant="contained" onClick={() => setAdding(true)}>Add support</Button> : null}>
+      <p>Real help the university offers. Advisors add these to students' plans.</p>
+      <ErrorBox error={list.error} />
       {list.loading ? <Loading /> : (
         <Table label="Support catalog" rowKey="id" rows={list.data?.resources || []} empty="The catalog is empty." columns={[
-          { label: "Name", key: "name" },
-          { label: "Type", render: (r) => RESOURCE_TYPES[r.type] },
+          { label: "Support", render: (r) => <><b>{r.name}</b><small>{RESOURCE_TYPES[r.type] || r.type}</small></> },
           { label: "When", key: "schedule" },
           { label: "Where", key: "location" },
           { label: "Status", render: (r) => <Badge>{r.isActive ? "Active" : "No longer offered"}</Badge> },
-          { label: "", render: (r) => (r.isActive ? <Button size="small" color="error" onClick={() => setRemoving(r)}>Remove</Button> : null) },
+          ...(editable ? [{ label: "", render: (r) => (r.isActive ? <Button size="small" color="error" onClick={() => setRemoving(r)}>Remove</Button> : null) }] : []),
         ]} />
       )}
-      <form className="bot-form" onSubmit={(event) => {
-        event.preventDefault();
-        action.run(() => ctx.api(`${API}/resources`, { method: "POST", body: form }), "Resource added").then((r) => { if (r) { setForm({ name: "", type: "", schedule: "", location: "" }); list.reload(); } });
-      }}>
-        <Field label="Name"><input required value={form.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="English academic support" /></Field>
-        <Select label="Type" required value={form.type} onChange={(type) => setForm({ ...form, type })}
-          options={Object.entries(RESOURCE_TYPES).map(([value, label]) => ({ value, label }))} />
-        <Field label="When"><input required value={form.schedule} maxLength={120} onChange={(e) => setForm({ ...form, schedule: e.target.value })} placeholder="Sunday 2:00" /></Field>
-        <Field label="Where"><input required value={form.location} maxLength={120} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="C7.201" /></Field>
-        <Button type="submit" variant="contained" disabled={action.busy}>Add resource</Button>
-      </form>
-      {removing && <Confirm title={`Remove ${removing.name}?`} text="It stays in existing plans marked 'No longer offered', and counselors can't add it to new plans."
+      {adding && (
+        <Modal title="Add support" onClose={() => setAdding(false)} busy={action.busy}
+          actions={<>
+            <Button disabled={action.busy} onClick={() => setAdding(false)}>Cancel</Button>
+            <Button type="submit" form="bot-resource-form" variant="contained" loading={action.busy}>Add</Button>
+          </>}>
+          <ErrorBox error={action.error} />
+          <form id="bot-resource-form" className="bot-modal-form" onSubmit={(event) => {
+            event.preventDefault();
+            action.run(() => ctx.api(`${API}/resources`, { method: "POST", body: form }), "Support added to the catalog")
+              .then((r) => { if (r) { setForm({ name: "", type: "", schedule: "", location: "" }); setAdding(false); list.reload(); } });
+          }}>
+            <Field label="Name"><input required value={form.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="English academic support" /></Field>
+            <Select label="Type" required value={form.type} onChange={(type) => setForm({ ...form, type })} empty="Choose a type"
+              options={Object.entries(RESOURCE_TYPES).map(([value, label]) => ({ value, label }))} />
+            <Field label="When"><input required value={form.schedule} maxLength={120} onChange={(e) => setForm({ ...form, schedule: e.target.value })} placeholder="Sunday 2:00 PM" /></Field>
+            <Field label="Where"><input required value={form.location} maxLength={120} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="C7.201" /></Field>
+          </form>
+        </Modal>
+      )}
+      {removing && <Confirm title={`Remove ${removing.name}?`} text="It stays in existing plans marked “No longer offered”, and advisors can't add it to new plans."
         confirmLabel="Remove" onClose={() => setRemoving(null)}
-        onConfirm={async () => { await ctx.api(`${API}/resources/${removing.id}`, { method: "DELETE" }); ctx.notify("Resource removed"); list.reload(); }} />}
+        onConfirm={async () => { await ctx.api(`${API}/resources/${removing.id}`, { method: "DELETE" }); ctx.notify("Removed from the catalog"); list.reload(); }} />}
     </Panel>
   );
 }

@@ -1,50 +1,45 @@
-// Back on Track (Sprint 3): one counseling case per student at a time.
-// A case opens when a student accepts support (UC-6) or an Administrator assigns
-// a counselor directly (UC-2). Everything private to the student and the counselor
-// (check-in answers, root cause) lives here; staff endpoints never return it.
+// Back on Track (Sprint 3): one support case per student at a time, owned by an advisor.
+// A case opens when a student accepts support (UC-6) or staff assign an advisor
+// directly (UC-2). An advising student's case goes to their assigned advisor;
+// everyone else gets the active advisor with the fewest open cases.
+// Private data (check-in answers, root causes) lives here and is returned only to
+// the student and the case advisor.
 
 const mongoose = require("mongoose");
 
+// What the student says is getting in the way (UC-7). Academic only.
 const CHECK_IN_CATEGORIES = [
-    "adapting_to_university",
+    "understanding_material",
+    "study_habits",
     "time_management",
-    "personal_or_family",
-    "financial",
-    "health",
+    "too_many_hours",
+    "exam_preparation",
+    "language",
+    "unsure_about_major",
     "other"
 ];
 
-const ACADEMIC_CAUSES = ["language", "study_skills", "course_load", "schedule", "choice_of_major", "other_academic"];
-const NON_ACADEMIC_CAUSES = ["personal", "family", "financial", "health", "other_non_academic"];
-
-const rootCauseSchema = new mongoose.Schema(
-    {
-        kind: { type: String, enum: ["academic", "non_academic"], required: true },
-        category: { type: String, enum: [...ACADEMIC_CAUSES, ...NON_ACADEMIC_CAUSES], required: true }
-    },
-    { _id: false }
-);
+// What the advisor concludes after meeting the student (UC-17). Academic only.
+const ROOT_CAUSES = ["language", "study_skills", "course_load", "schedule", "choice_of_major", "other_academic"];
 
 const supportCaseSchema = new mongoose.Schema(
     {
         student: { type: mongoose.Schema.Types.ObjectId, ref: "Student", required: true },
-        counselor: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+        advisor: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
         status: { type: String, enum: ["open", "closed"], default: "open" },
         source: { type: String, enum: ["ai_warning", "advisor_referral", "admin_assignment"], required: true },
         offer: { type: mongoose.Schema.Types.ObjectId, ref: "SupportOffer", default: null },
 
-        // UC-7: private check-in, visible only to the student and their counselor.
         checkIn: {
             categories: [{ type: String, enum: CHECK_IN_CATEGORIES }],
             note: { type: String, maxlength: 1000, default: "" },
             updatedAt: { type: Date, default: null }
         },
 
-        // UC-17: root cause recorded by the counselor; history keeps earlier versions.
-        rootCauses: { type: [rootCauseSchema], default: [] },
+        rootCauses: [{ type: String, enum: ROOT_CAUSES }],
         rootCauseHistory: [
             {
-                causes: [rootCauseSchema],
+                causes: [{ type: String, enum: ROOT_CAUSES }],
                 recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
                 recordedAt: { type: Date, default: Date.now }
             }
@@ -62,13 +57,11 @@ const supportCaseSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-// One open case per student.
 supportCaseSchema.index({ student: 1 }, { unique: true, partialFilterExpression: { status: "open" } });
-supportCaseSchema.index({ counselor: 1, status: 1 });
+supportCaseSchema.index({ advisor: 1, status: 1 });
 
 const SupportCase = mongoose.model("SupportCase", supportCaseSchema);
 SupportCase.CHECK_IN_CATEGORIES = CHECK_IN_CATEGORIES;
-SupportCase.ACADEMIC_CAUSES = ACADEMIC_CAUSES;
-SupportCase.NON_ACADEMIC_CAUSES = NON_ACADEMIC_CAUSES;
+SupportCase.ROOT_CAUSES = ROOT_CAUSES;
 
 module.exports = SupportCase;

@@ -36,7 +36,7 @@ function buildPrompt({ signals, termLabel, latestGpa, previousAverage, droppedCo
         "- 90 to 150 words, plain text, no subject line, no greeting line and no sign-off (they are added separately).",
         "- Supportive and respectful, never alarming or judgmental. A low grade does not mean a weak student.",
         "- Mention specifically what changed, using only the facts below. Do not invent numbers or courses.",
-        "- Offer a free, confidential appointment with a student-success counselor and say they can accept it on the Back on Track page of the scheduling system.",
+        "- Offer free, one-to-one support from an academic advisor (meetings and a personal study plan) and say they can accept it on the Back on Track page of the scheduling system.",
         "- Do not give medical, psychological or legal advice.",
         "",
         "Facts:",
@@ -49,8 +49,8 @@ function templateBody({ signals, termLabel, droppedCourses }) {
     const courses = droppedCourses?.length ? `\nCourses to look at together: ${droppedCourses.join(", ")}.\n` : "";
     return `We noticed some changes in your results${termLabel ? ` for ${termLabel}` : ""}:\n${reasons}\n${courses}\n`
         + "A lower grade does not mean you are not capable. Often something else is getting in the way, and it can be fixed. "
-        + "You can book a free, confidential appointment with a student-success counselor, who will help you find out what is "
-        + "happening and connect you with the right support.\n\n"
+        + "Back on Track gives you free, one-to-one support from an academic advisor, who will help you find out what is "
+        + "getting in the way and build a study plan with you.\n\n"
         + "To accept, open the Back on Track page in the scheduling system. If you prefer not to, you can dismiss the offer there.";
 }
 

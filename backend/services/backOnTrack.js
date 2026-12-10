@@ -5,14 +5,12 @@ const User = require("../models/User");
 const AcademicRecord = require("../models/AcademicRecord");
 const SupportCase = require("../models/SupportCase");
 const SupportOffer = require("../models/SupportOffer");
-const AdvisorRecommendation = require("../models/AdvisorRecommendation");
 const AdvisingReasonClearance = require("../models/AdvisingReasonClearance");
 const sendEmail = require("../utils/sendEmail");
-const { TYPES, notifyUsers, notifyStudents, notifyRoles, notifyCoordinators } = require("./notify");
+const { TYPES, notifyUsers, notifyStudents, notifyRoles } = require("./notify");
 const { evaluateStudent, buildPath } = require("./backOnTrackRules");
 const { writeWarningBody } = require("./geminiEmailWriter");
 
-const DAY = 24 * 60 * 60 * 1000;
 const idOf = value => (value ? String(value._id || value) : null);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const escapeHtml = value => String(value || "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -24,40 +22,53 @@ async function loadRecords(studentId) {
         .lean();
 }
 
-/** The active counselor with the fewest open cases (UC-6), or null. */
-async function pickCounselor() {
-    const counselors = await User.find({ role: "counselor", enrollmentStatus: "active" }).select("_id fullName").lean();
-    if (!counselors.length) return null;
+// Advisors who can take Back on Track cases: the same advisors who can hold
+// advising appointments (active and part of the advising system).
+const LIVE_ADVISOR = { role: "advisor", enrollmentStatus: "active", isInAdvisingSystem: true };
+
+async function isLiveAdvisor(id) {
+    return Boolean(id) && Boolean(await User.exists({ _id: id, ...LIVE_ADVISOR }));
+}
+
+/** The live advisor with the fewest open Back on Track cases, or null. */
+async function pickAdvisor() {
+    const advisors = await User.find(LIVE_ADVISOR).select("_id fullName").lean();
+    if (!advisors.length) return null;
     const loads = await SupportCase.aggregate([
-        { $match: { status: "open", counselor: { $in: counselors.map(c => c._id) } } },
-        { $group: { _id: "$counselor", count: { $sum: 1 } } }
+        { $match: { status: "open", advisor: { $in: advisors.map(a => a._id) } } },
+        { $group: { _id: "$advisor", count: { $sum: 1 } } }
     ]);
     const byId = new Map(loads.map(entry => [idOf(entry._id), entry.count]));
-    return counselors
-        .map(counselor => ({ counselor, load: byId.get(idOf(counselor._id)) || 0 }))
-        .sort((a, b) => a.load - b.load || String(a.counselor.fullName).localeCompare(String(b.counselor.fullName)))[0].counselor;
+    return advisors
+        .map(advisor => ({ advisor, load: byId.get(idOf(advisor._id)) || 0 }))
+        .sort((a, b) => a.load - b.load || String(a.advisor.fullName).localeCompare(String(b.advisor.fullName)))[0].advisor;
+}
+
+/** An advising student's own advisor if live; otherwise the least-loaded advisor. */
+async function advisorForStudent(student) {
+    if (await isLiveAdvisor(student.assignedAdvisor)) return { _id: student.assignedAdvisor };
+    return pickAdvisor();
 }
 
 /**
- * Open a case for a student (UC-6 accept, UC-2 admin assignment).
- * Assigns the least-loaded counselor unless one is given. If no counselor
- * exists, the case waits and Administrators are notified.
+ * Open a case for a student (UC-6 accept, UC-2 staff assignment). If no advisor
+ * is available, the case waits and Administrators are notified.
  */
-async function openCase({ student, source, offer = null, counselorId = null }) {
-    const counselor = counselorId ? { _id: counselorId } : await pickCounselor();
+async function openCase({ student, source, offer = null, advisorId = null }) {
+    const advisor = advisorId ? { _id: advisorId } : await advisorForStudent(student);
     const supportCase = await SupportCase.create({
         student: student._id,
-        counselor: counselor?._id || null,
+        advisor: advisor?._id || null,
         source,
         offer: offer?._id || null
     });
-    if (counselor) {
-        await notifyCounselorAssigned(supportCase, student);
+    if (advisor) {
+        await notifyAdvisorAssigned(supportCase, student);
     } else {
         await notifyRoles(["administrator"], {
-            type: TYPES.COUNSELOR_ASSIGNED,
-            title: "A student is waiting for a counselor",
-            message: `Student ${student.studentId} accepted Back on Track support, but no active counselor exists. Please assign one.`,
+            type: TYPES.SUPPORT_ADVISOR_ASSIGNED,
+            title: "A student is waiting for a Back on Track advisor",
+            message: `Student ${student.studentId} accepted Back on Track support, but no active advisor is available. Please assign one.`,
             relatedEntityType: "SupportCase",
             relatedEntityId: supportCase._id
         });
@@ -65,22 +76,29 @@ async function openCase({ student, source, offer = null, counselorId = null }) {
     return supportCase;
 }
 
-async function notifyCounselorAssigned(supportCase, student) {
-    const counselor = await User.findById(supportCase.counselor).select("fullName").lean();
+async function notifyAdvisorAssigned(supportCase, student) {
+    const advisor = await User.findById(supportCase.advisor).select("fullName").lean();
     await notifyStudents([student], {
-        type: TYPES.COUNSELOR_ASSIGNED,
-        title: "Your counselor",
-        message: `${counselor?.fullName || "A counselor"} is your Back on Track counselor. You can book a session from the Back on Track page.`,
+        type: TYPES.SUPPORT_ADVISOR_ASSIGNED,
+        title: "Your Back on Track advisor",
+        message: `${advisor?.fullName || "An advisor"} will support you. Book a meeting from Advising appointments.`,
         relatedEntityType: "SupportCase",
         relatedEntityId: supportCase._id
     });
-    await notifyUsers([supportCase.counselor], {
-        type: TYPES.COUNSELOR_ASSIGNED,
-        title: "New student assigned",
-        message: `Student ${student.studentId} has been assigned to you.`,
+    await notifyUsers([supportCase.advisor], {
+        type: TYPES.SUPPORT_ADVISOR_ASSIGNED,
+        title: "New Back on Track student",
+        message: `Student ${student.studentId} accepted Back on Track support and is now in your cases.`,
         relatedEntityType: "SupportCase",
         relatedEntityId: supportCase._id
     });
+}
+
+/** The advisor a student meets for Back on Track, if they have an open case. */
+async function supportAdvisorId(studentId, session = null) {
+    const supportCase = await SupportCase.findOne({ student: studentId, status: "open", advisor: { $ne: null } })
+        .select("advisor").session(session).lean();
+    return supportCase ? supportCase.advisor : null;
 }
 
 /**
@@ -88,7 +106,7 @@ async function notifyCounselorAssigned(supportCase, student) {
  * any of the three signals. Safe to run repeatedly: one offer per student per term.
  */
 async function runMonitoring({ now = new Date(), mailer = sendEmail, writer = writeWarningBody, delayMs = Number(process.env.BACK_ON_TRACK_EMAIL_DELAY_MS ?? 1500), onProgress = () => {} } = {}) {
-    const summary = { total: 0, checked: 0, flagged: 0, offersCreated: 0, counselorsAlerted: 0, emailsSent: 0, emailsFailed: 0, writtenByGemini: 0, skipped: 0 };
+    const summary = { total: 0, checked: 0, flagged: 0, offersCreated: 0, advisorsAlerted: 0, emailsSent: 0, emailsFailed: 0, writtenByGemini: 0, skipped: 0 };
     const students = (await Student.find({}).populate("user", "email fullName enrollmentStatus").lean())
         .filter(student => student.user && student.user.enrollmentStatus === "active");
     summary.total = students.length;
@@ -103,11 +121,11 @@ async function runMonitoring({ now = new Date(), mailer = sendEmail, writer = wr
             if (!result.signals.length) continue;
             summary.flagged += 1;
 
-            // Already supported: tell the counselor instead of sending a new offer.
+            // Already supported: tell the case advisor instead of sending a new offer.
             const openCaseDoc = await SupportCase.findOne({ student: student._id, status: "open" }).lean();
             if (openCaseDoc) {
-                if (openCaseDoc.counselor) {
-                    summary.counselorsAlerted += await notifyUsers([openCaseDoc.counselor], {
+                if (openCaseDoc.advisor) {
+                    summary.advisorsAlerted += await notifyUsers([openCaseDoc.advisor], {
                         type: TYPES.STUDENT_GRADES_DROPPED,
                         title: "One of your students may need you",
                         message: `The AI monitor flagged ${student.studentId}: ${result.signals.map(s => s.detail).join(" ")}`,
@@ -138,7 +156,7 @@ async function runMonitoring({ now = new Date(), mailer = sendEmail, writer = wr
             await notifyStudents([student], {
                 type: TYPES.SUPPORT_OFFERED,
                 title: "We noticed a change in your results",
-                message: "Back on Track offers you a free, confidential appointment with a counselor. Open Back on Track to accept or dismiss.",
+                message: "Back on Track offers you free one-to-one support from an academic advisor. Open Back on Track to accept or dismiss.",
                 relatedEntityType: "SupportOffer",
                 relatedEntityId: offer._id
             });
@@ -210,7 +228,7 @@ async function pathFor(student) {
 
 /**
  * UC-14: when every advising reason is cleared, congratulate the student once
- * and tell the counselor and advisor.
+ * and tell the case advisor (and the assigned advisor, if different).
  */
 async function checkAllCleared(student) {
     if (student.studentType !== "advising") return false;
@@ -230,53 +248,22 @@ async function checkAllCleared(student) {
         relatedEntityId: supportCase._id
     };
     await notifyStudents([student], { ...payload, message: "Congratulations! You have cleared every advising reason." });
-    await notifyUsers([supportCase.counselor, student.assignedAdvisor].filter(Boolean), payload);
+    await notifyUsers([...new Set([supportCase.advisor, student.assignedAdvisor].filter(Boolean).map(idOf))], payload);
     return true;
 }
 
-/** UC-18: remind advisors about recommendations unanswered for 7 days. */
-async function remindStaleRecommendations({ now = new Date() } = {}) {
-    const stale = await AdvisorRecommendation.find({
-        status: "pending", remindedAt: null, createdAt: { $lte: new Date(now.getTime() - 7 * DAY) }
-    }).populate("student", "studentId").lean();
-    let reminded = 0;
-    for (const recommendation of stale) {
-        const payload = {
-            type: TYPES.COUNSELOR_RECOMMENDATION,
-            title: "Reminder: counselor recommendation waiting",
-            message: `A counselor's recommendation for ${recommendation.student?.studentId || "a student"} has been waiting for 7 days.`,
-            relatedEntityType: "AdvisorRecommendation",
-            relatedEntityId: recommendation._id,
-            dedupeKey: `bot-rec-reminder:${recommendation._id}`
-        };
-        if (recommendation.recipientRole === "advisor" && recommendation.advisor) await notifyUsers([recommendation.advisor], payload);
-        else await notifyCoordinators(payload);
-        await AdvisorRecommendation.updateOne({ _id: recommendation._id }, { $set: { remindedAt: now } });
-        reminded += 1;
-    }
-    return reminded;
-}
-
-let timer = null;
-/** Hourly: recommendation reminders. The AI monitor is run by staff after grades are released. */
-function startBackOnTrackJobs() {
-    if (timer || process.env.NODE_ENV === "test") return;
-    timer = setInterval(() => {
-        remindStaleRecommendations().catch(error => console.error("[back-on-track] reminder job failed:", error.message));
-    }, 60 * 60 * 1000);
-    timer.unref?.();
-}
-
 module.exports = {
-    pickCounselor,
+    LIVE_ADVISOR,
+    isLiveAdvisor,
+    pickAdvisor,
+    advisorForStudent,
     openCase,
-    notifyCounselorAssigned,
+    notifyAdvisorAssigned,
+    supportAdvisorId,
     runMonitoring,
     startMonitoring,
     monitoringStatus,
     pathFor,
     checkAllCleared,
-    remindStaleRecommendations,
-    startBackOnTrackJobs,
     loadRecords
 };

@@ -28,9 +28,7 @@ const userSchema = new mongoose.Schema(
                 "advising_student",
                 "advisor",
                 "coordinator",
-                "administrator",
-                // Back on Track: student-success counselor
-                "counselor"
+                "administrator"
             ],
             required: true
         },

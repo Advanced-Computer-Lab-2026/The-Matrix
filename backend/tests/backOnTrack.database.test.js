@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATRIX_BOT_DB_TEST !== "1", timeout: 900000 }, async t => {
-    const { MongoMemoryServer } = require("mongodb-memory-server");
+    const { MongoMemoryReplSet } = require("mongodb-memory-server");
     const mongoose = require("mongoose");
     const express = require("express");
     const jwt = require("jsonwebtoken");
@@ -18,10 +18,10 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
     const Notification = require("../models/Notification");
     const SupportOffer = require("../models/SupportOffer");
     const SupportCase = require("../models/SupportCase");
-    const CounselingSession = require("../models/CounselingSession");
+    const Appointment = require("../models/AdvisingAppointment");
     const { runMonitoring } = require("../services/backOnTrack");
 
-    const mongo = await MongoMemoryServer.create({ binary: { downloadDir: require("node:path").resolve(__dirname, "../../.cache/mongodb") } });
+    const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { downloadDir: require("node:path").resolve(__dirname, "../../.cache/mongodb") } });
     let server;
     const previousSecret = process.env.JWT_SECRET;
     process.env.JWT_SECRET = randomUUID();
@@ -31,21 +31,28 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
         await Promise.all(Object.values(mongoose.models).map(model => model.init()));
         const app = express(); app.use(express.json());
         app.use("/api/back-on-track", require("../routes/backOnTrackRoutes"));
+        app.use("/api/advising-appointments", require("../routes/appointmentRoutes"));
         server = await new Promise(resolve => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
-        const base = `http://127.0.0.1:${server.address().port}/api/back-on-track`;
+        const root = `http://127.0.0.1:${server.address().port}/api`;
+        const base = `${root}/back-on-track`;
 
         const users = {};
         async function api(userKey, method, path, body) {
             const headers = { "Content-Type": "application/json", Authorization: `Bearer ${jwt.sign({ id: users[userKey]._id, jti: randomUUID() }, process.env.JWT_SECRET)}` };
-            const response = await fetch(base + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
-            return { status: response.status, body: await response.json() };
+            const url = path.startsWith("/advising-appointments") ? root + path : base + path;
+            const response = await fetch(url, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+            const text = await response.text();
+            let parsed = null; try { parsed = JSON.parse(text); } catch { parsed = text; }
+            return { status: response.status, body: parsed };
         }
         const notes = (key, type) => Notification.find({ recipient: users[key]._id, ...(type ? { type } : {}) }).lean();
 
         // ---- fixture: Omar (advising, slipping + probation), Mona (normal, failed a course), Karim (normal, fine)
-        const roles = { admin: "administrator", coordinator: "coordinator", advisor: "advisor", advisor2: "advisor", omar: "advising_student", mona: "normal_student", karim: "normal_student" };
+        // advisor: Omar's assigned advisor; advisor2: another advising advisor; outsider: an advisor not in the advising system.
+        const roles = { admin: "administrator", coordinator: "coordinator", advisor: "advisor", advisor2: "advisor", outsider: "advisor", omar: "advising_student", mona: "normal_student", karim: "normal_student" };
         for (const [key, role] of Object.entries(roles)) {
-            users[key] = await User.create({ fullName: key, email: `${key}@${role.includes("student") ? "student." : ""}guc.edu.eg`, password: "unused", role });
+            users[key] = await User.create({ fullName: key, email: `${key}@${role.includes("student") ? "student." : ""}guc.edu.eg`, password: "unused", role,
+                isInAdvisingSystem: role === "advisor" && key !== "outsider" });
         }
         const now = Date.now();
         const mkTerm = (academicYear, season, isActive = false) => Term.create({ academicYear, season, isActive,
@@ -67,17 +74,6 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
         await rec("omar", CUR, "ENG101", null, "current");
         await rec("mona", W24, "CSEN102", 1.7); await rec("mona", W25, "CSEN401", 1.3); await rec("mona", W25, "MATH203", 5.0);
         await rec("karim", W24, "CSEN102", 1.5); await rec("karim", W25, "CSEN401", 1.5);
-
-        await t.test("UC-1: only an Administrator creates counselors, with a staff email", async () => {
-            assert.equal((await api("coordinator", "POST", "/counselors", { fullName: "X", email: "x@guc.edu.eg", password: "Password123!" })).status, 403);
-            assert.equal((await api("admin", "POST", "/counselors", { fullName: "X", email: "x@student.guc.edu.eg", password: "Password123!" })).status, 400);
-            const nour = await api("admin", "POST", "/counselors", { fullName: "Ms. Nour", email: "nour@guc.edu.eg", password: "Password123!" });
-            const hany = await api("admin", "POST", "/counselors", { fullName: "Mr. Hany", email: "hany@guc.edu.eg", password: "Password123!" });
-            assert.equal(nour.status, 201);
-            users.nour = await User.findById(nour.body.counselor.id);
-            users.hany = await User.findById(hany.body.counselor.id);
-            assert.equal(users.nour.role, "counselor");
-        });
 
         await t.test("UC-4: the AI monitor flags Omar and Mona, not Karim, once per term", async () => {
             const sent = [];
@@ -108,145 +104,133 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
             }
             assert.equal(status.running, false);
             assert.equal(status.summary.offersCreated, 0, "already warned this term");
-            assert.equal(status.summary.total, status.summary.checked);
             assert.equal(status.progress.step, "done");
         });
 
-        await t.test("UC-6: dismissing blocks a new AI email this term; accepting assigns the least-loaded counselor", async () => {
-            const omarOffer = await SupportOffer.findOne({ student: students.omar._id, status: "pending" });
-            assert.equal((await api("omar", "POST", `/offers/${omarOffer._id}/respond`, { decision: "dismiss" })).status, 200);
+        await t.test("UC-5, UC-6: the advisor offers support to their own student; Omar's case goes to his own advisor", async () => {
+            const aiOffer = await SupportOffer.findOne({ student: students.omar._id, status: "pending" });
+            assert.equal((await api("advisor", "GET", `/students/${students.omar._id}/status`)).body.pendingAiOffer, true);
+            assert.equal((await api("omar", "POST", `/offers/${aiOffer._id}/respond`, { decision: "dismiss" })).status, 200);
             const after = await runMonitoring({ mailer: async () => { throw new Error("no"); }, writer: async () => ({ body: "x", writtenBy: "template" }), delayMs: 0 });
-            assert.equal(after.offersCreated, 0);
+            assert.equal(after.offersCreated, 0, "a dismissed offer blocks a new AI email this term");
 
-            const monaOffer = await SupportOffer.findOne({ student: students.mona._id, status: "pending" });
-            assert.equal((await api("omar", "POST", `/offers/${monaOffer._id}/respond`, { decision: "accept" })).status, 404, "a student cannot answer someone else's offer");
-            const accepted = await api("mona", "POST", `/offers/${monaOffer._id}/respond`, { decision: "accept" });
-            assert.equal(accepted.status, 200);
-            const monaCase = await SupportCase.findById(accepted.body.caseId).lean();
-            assert.ok([String(users.nour._id), String(users.hany._id)].includes(String(monaCase.counselor)));
-            users.monaCounselorKey = String(monaCase.counselor) === String(users.nour._id) ? "nour" : "hany";
-        });
-
-        await t.test("UC-5: an advisor refers only their own student; Omar accepts and gets the other counselor", async () => {
             assert.equal((await api("advisor2", "POST", "/referrals", { studentId: students.omar._id, reason: "x" })).status, 403);
-            const referral = await api("advisor", "POST", "/referrals", { studentId: students.omar._id, reason: "two failed courses, worth a talk" });
-            assert.equal(referral.status, 201);
-            assert.equal((await api("advisor", "POST", "/referrals", { studentId: students.omar._id })).status, 409, "only one open referral");
-            const status = await api("advisor", "GET", `/students/${students.omar._id}/status`);
-            assert.equal(status.body.referral.status, "Referred");
-
+            assert.equal((await api("advisor", "POST", "/referrals", { studentId: students.omar._id, reason: "two weak terms" })).status, 201);
+            assert.equal((await api("advisor", "POST", "/referrals", { studentId: students.omar._id })).status, 409, "only one open offer");
             const overview = await api("omar", "GET", "/me");
             assert.equal(overview.body.offer.source, "advisor_referral");
             const accepted = await api("omar", "POST", `/offers/${overview.body.offer.id}/respond`, { decision: "accept" });
             assert.equal(accepted.status, 200);
             const omarCase = await SupportCase.findById(accepted.body.caseId).lean();
-            const expected = users.monaCounselorKey === "nour" ? "hany" : "nour";
-            assert.equal(String(omarCase.counselor), String(users[expected]._id), "fewest open cases wins");
-            users.omarCounselorKey = expected;
-            assert.equal((await api("advisor", "GET", `/students/${students.omar._id}/status`)).body.referral.status, "Accepted");
-            assert.equal((await notes("advisor", "support_response")).length, 1);
-        });
-
-        await t.test("UC-7: the private check-in is validated and saved", async () => {
-            assert.equal((await api("omar", "PUT", "/me/check-in", { categories: ["bogus"] })).status, 400);
-            assert.equal((await api("omar", "PUT", "/me/check-in", { categories: ["adapting_to_university"], note: "x".repeat(1001) })).status, 400);
-            const saved = await api("omar", "PUT", "/me/check-in", { categories: ["adapting_to_university"], note: "Lectures in English are hard to follow." });
-            assert.equal(saved.status, 200);
-        });
-
-        let slotId;
-        await t.test("UC-8, UC-9, UC-10: slots, overlap, booking race and the 2-hour rule", async () => {
-            const c = users.omarCounselorKey;
-            const start = new Date(now + 3 * DAY);
-            const slot = await api(c, "POST", "/counselor/slots", { start: start.toISOString(), place: "C7.201" });
-            assert.equal(slot.status, 201);
-            assert.equal((await api(c, "POST", "/counselor/slots", { start: new Date(start.getTime() + 10 * 60000).toISOString(), place: "C7.201" })).status, 409);
-            slotId = slot.body.slot.id;
-
-            const slots = await api("omar", "GET", "/me/slots");
-            assert.deepEqual(slots.body.slots.map(s => s.id), [slotId]);
-            const results = await Promise.all([api("omar", "POST", `/sessions/${slotId}/book`), api("omar", "POST", `/sessions/${slotId}/book`)]);
-            assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
-            assert.equal((await api("mona", "POST", `/sessions/${slotId}/book`)).status, 409, "another counselor's student cannot book it");
-
-            // A session less than 2 hours away cannot be cancelled by the student.
-            await CounselingSession.updateOne({ _id: slotId }, { $set: { start: new Date(Date.now() + 60 * 60000), end: new Date(Date.now() + 90 * 60000) } });
-            assert.equal((await api("omar", "POST", `/sessions/${slotId}/cancel`)).status, 409);
-            await CounselingSession.updateOne({ _id: slotId }, { $set: { start: new Date(Date.now() - 60 * 60000), end: new Date(Date.now() - 30 * 60000) } });
-        });
-
-        await t.test("UC-11, UC-17, UC-18: notes, root cause gate, recommendation to the advisor", async () => {
-            const c = users.omarCounselorKey;
-            const cases = await api(c, "GET", "/counselor/cases");
-            const caseId = cases.body.cases.find(item => item.student.studentId === "91-00001").id;
-            assert.equal((await api(c, "PUT", `/counselor/sessions/${slotId}/note`, { text: "Struggles with English lectures." })).status, 200);
-            assert.equal((await api(c, "POST", `/counselor/cases/${caseId}/recommendations`, { type: "lighter_course_load", reason: "x" })).status, 409, "needs an academic cause first");
-            assert.equal((await api(c, "PUT", `/counselor/cases/${caseId}/root-cause`, { causes: [{ kind: "academic", category: "health" }] })).status, 400);
-            assert.equal((await api(c, "PUT", `/counselor/cases/${caseId}/root-cause`, { causes: [{ kind: "academic", category: "language" }] })).status, 200);
-            const recommendation = await api(c, "POST", `/counselor/cases/${caseId}/recommendations`, { type: "lighter_course_load", reason: "English-language difficulty; a lighter load next term would help" });
-            assert.equal(recommendation.status, 201);
-            assert.equal(recommendation.body.recommendation.recipientRole, "advisor");
-            assert.equal((await notes("advisor", "counselor_recommendation")).length, 1);
-
-            const other = c === "nour" ? "hany" : "nour";
-            assert.equal((await api(other, "GET", `/counselor/cases/${caseId}`)).status, 404, "another counselor cannot open the case");
-            const detail = await api(c, "GET", `/counselor/cases/${caseId}`);
-            assert.equal(detail.body.sessions[0].note, "Struggles with English lectures.");
-            // 120 completed + 5 registered hours: even 0.7s cannot pull 3.85 under 3.70 this term.
-            assert.equal(detail.body.path.items.find(item => item.reason === "probation").target.status, "not_this_term");
-        });
-
-        await t.test("UC-16: staff never see private data, and cannot reach counselor endpoints", async () => {
+            assert.equal(String(omarCase.advisor), String(users.advisor._id), "an advising student's case goes to their own advisor");
             const status = await api("advisor", "GET", `/students/${students.omar._id}/status`);
-            const text = JSON.stringify(status.body);
-            for (const secret of ["English lectures", "adapting_to_university", "Lectures in English", "checkIn", "rootCause", "\"category\""]) {
-                assert.ok(!text.includes(secret), `advisor response leaked ${secret}`);
-            }
-            assert.equal(status.body.recommendations.length, 1);
-            for (const key of ["advisor", "coordinator", "admin"]) {
-                assert.equal((await api(key, "GET", "/counselor/cases")).status, 403);
-                assert.equal((await api(key, "GET", "/me")).status, 403);
-            }
+            assert.equal(status.body.referral.status, "Accepted");
+            assert.equal(status.body.supportCase.isMine, true);
+            assert.equal((await notes("advisor", "support_response")).length, 1);
+            assert.equal((await notes("advisor", "support_advisor_assigned")).length, 1);
         });
 
-        await t.test("UC-18: the advisor answers; normal students' recommendations go to the Coordinator", async () => {
-            const list = await api("advisor", "GET", "/recommendations");
-            const id = list.body.recommendations[0].id;
-            assert.equal((await api("advisor2", "PATCH", `/recommendations/${id}`, { status: "done" })).status, 403);
-            assert.equal((await api("advisor", "PATCH", `/recommendations/${id}`, { status: "done", reply: "Lighter load planned" })).status, 200);
-            assert.equal((await api("advisor", "PATCH", `/recommendations/${id}`, { status: "done" })).status, 409);
+        await t.test("UC-6: a normal student's case goes to the advising advisor with the fewest open cases", async () => {
+            const monaOffer = await SupportOffer.findOne({ student: students.mona._id, status: "pending" });
+            assert.equal((await api("omar", "POST", `/offers/${monaOffer._id}/respond`, { decision: "accept" })).status, 404, "a student cannot answer someone else's offer");
+            const accepted = await api("mona", "POST", `/offers/${monaOffer._id}/respond`, { decision: "accept" });
+            assert.equal(accepted.status, 200);
+            const monaCase = await SupportCase.findById(accepted.body.caseId).lean();
+            assert.equal(String(monaCase.advisor), String(users.advisor2._id), "advisor already has Omar; the outsider is not in the advising system");
+            const loads = await api("coordinator", "GET", "/advisors");
+            assert.deepEqual(loads.body.advisors.map(a => [a.fullName, a.openCases]), [["advisor", 1], ["advisor2", 1]]);
+        });
 
-            const mc = users.monaCounselorKey;
-            const caseId = (await api(mc, "GET", "/counselor/cases")).body.cases.find(item => item.student.studentId === "91-00002").id;
-            await api(mc, "PUT", `/counselor/cases/${caseId}/root-cause`, { causes: [{ kind: "academic", category: "study_skills" }] });
-            const rec = await api(mc, "POST", `/counselor/cases/${caseId}/recommendations`, { type: "other", reason: "Study-skills workshop would help" });
-            assert.equal(rec.body.recommendation.recipientRole, "coordinator");
-            assert.equal((await api("coordinator", "GET", "/recommendations")).body.recommendations.length, 1);
+        await t.test("UC-7: the check-in is academic only, validated and saved", async () => {
+            assert.equal((await api("omar", "PUT", "/me/check-in", { categories: ["financial"] })).status, 400, "non-academic options are gone");
+            assert.equal((await api("omar", "PUT", "/me/check-in", { categories: ["language"], note: "x".repeat(1001) })).status, 400);
+            assert.equal((await api("omar", "PUT", "/me/check-in", { categories: ["language"], note: "Lectures in English are hard to follow." })).status, 200);
+            assert.equal((await api("karim", "PUT", "/me/check-in", { categories: ["language"] })).status, 409, "no case, no check-in");
+        });
+
+        let monaMeetingId, monaCaseId;
+        await t.test("UC-9: a normal student books with their Back on Track advisor through Advising appointments", async () => {
+            const hours = { day: 1, startDate: "2090-01-02", endDate: "2090-01-02", startTime: "09:00", endTime: "10:00", duration: 30, location: "C3.201" };
+            assert.equal((await api("advisor2", "POST", "/advising-appointments/office-hours", hours)).status, 201);
+            const slots = await api("mona", "GET", "/advising-appointments/availability?from=2090-01-02&to=2090-01-02");
+            assert.equal(slots.status, 200);
+            assert.equal(slots.body.advisor.fullName, "advisor2");
+            assert.equal(slots.body.slots.length, 2);
+            assert.equal((await api("karim", "GET", "/advising-appointments/availability?from=2090-01-02&to=2090-01-02")).status, 409, "no case, no advisor");
+            const booked = await api("mona", "POST", "/advising-appointments", { slotId: slots.body.slots[0]._id, reason: "Back on Track meeting" });
+            assert.equal(booked.status, 201, JSON.stringify(booked.body));
+            monaMeetingId = booked.body.appointment._id;
+            assert.equal((await api("karim", "POST", "/advising-appointments", { slotId: slots.body.slots[1]._id, reason: "x" })).status, 409);
+
+            const overview = await api("mona", "GET", "/me");
+            assert.equal(overview.body.nextMeeting.id, monaMeetingId);
+            assert.equal(overview.body.supportCase.advisor.name, "advisor2");
+            const cases = await api("advisor2", "GET", "/advisor/cases");
+            monaCaseId = cases.body.cases[0].id;
+            assert.equal(cases.body.cases[0].nextMeeting.id, monaMeetingId);
+        });
+
+        await t.test("UC-11, UC-17: meeting notes after the meeting, academic root causes only", async () => {
+            assert.equal((await api("advisor2", "PUT", `/advisor/meetings/${monaMeetingId}/note`, { attendance: "attended", text: "x" })).status, 409, "not before the meeting");
+            // Move the case open date and the meeting into the past.
+            await SupportCase.collection.updateOne({ _id: new mongoose.Types.ObjectId(monaCaseId) }, { $set: { createdAt: new Date(Date.now() - 3 * 3600000) } });
+            await Appointment.updateOne({ _id: monaMeetingId }, { $set: { startsAt: new Date(Date.now() - 3600000), endsAt: new Date(Date.now() - 1800000) } });
+            assert.equal((await api("advisor", "PUT", `/advisor/meetings/${monaMeetingId}/note`, { attendance: "attended", text: "x" })).status, 404, "only the meeting's advisor");
+            assert.equal((await api("advisor2", "PUT", `/advisor/meetings/${monaMeetingId}/note`, { attendance: "attended" })).status, 400, "attended needs a note");
+            assert.equal((await api("advisor2", "PUT", `/advisor/meetings/${monaMeetingId}/note`, { attendance: "attended", text: "Weak study routine before exams." })).status, 200);
+            assert.equal((await api("advisor2", "PUT", `/advisor/cases/${monaCaseId}/root-cause`, { causes: ["family"] })).status, 400);
+            assert.equal((await api("advisor2", "PUT", `/advisor/cases/${monaCaseId}/root-cause`, { causes: ["study_skills", "schedule"] })).status, 200);
+            const detail = await api("advisor2", "GET", `/advisor/cases/${monaCaseId}`);
+            assert.equal(detail.body.meetings[0].note, "Weak study routine before exams.");
+            assert.equal(detail.body.meetings[0].attendance, "attended");
+            assert.deepEqual(detail.body.case.rootCauses, ["study_skills", "schedule"]);
+            assert.equal((await api("advisor", "GET", `/advisor/cases/${monaCaseId}`)).status, 404, "another advisor cannot open the case");
+
+            const omarCaseId = (await api("advisor", "GET", "/advisor/cases")).body.cases[0].id;
+            const omarDetail = await api("advisor", "GET", `/advisor/cases/${omarCaseId}`);
+            // 120 completed + 5 registered hours: even 0.7s cannot pull 3.85 under 3.70 this term.
+            assert.equal(omarDetail.body.path.items.find(item => item.reason === "probation").target.status, "not_this_term");
+            assert.equal(omarDetail.body.case.checkIn.categories[0], "language");
+        });
+
+        await t.test("UC-16: staff never see private data; coordinators and admins never reach case endpoints", async () => {
+            const status = await api("coordinator", "GET", `/students/${students.mona._id}/status`);
+            const text = JSON.stringify(status.body);
+            for (const secret of ["study routine", "study_skills", "checkIn", "rootCause"]) assert.ok(!text.includes(secret), `staff response leaked ${secret}`);
+            assert.equal(status.body.supportCase.advisor.fullName, "advisor2");
+            assert.equal((await api("advisor", "GET", `/students/${students.mona._id}/status`)).status, 403, "not their advisee");
+            for (const key of ["coordinator", "admin", "omar"]) assert.equal((await api(key, "GET", "/advisor/cases")).status, 403);
+            for (const key of ["advisor", "coordinator", "admin"]) assert.equal((await api(key, "GET", "/me")).status, 403);
+            for (const path of ["/recommendations", "/counselors"]) assert.equal((await api("coordinator", "GET", path)).status, 404, "counselor endpoints are gone");
         });
 
         await t.test("UC-3, UC-12, UC-13: catalog items in the plan, removed resources stay marked", async () => {
-            const resource = await api("admin", "POST", "/resources", { name: "English academic support", type: "english_support", schedule: "Sunday 2:00", location: "C7.201" });
+            const resource = await api("admin", "POST", "/resources", { name: "Study skills workshop", type: "workshop", schedule: "Tuesday 12:00", location: "Online" });
             assert.equal(resource.status, 201);
-            const c = users.omarCounselorKey;
-            const caseId = (await api(c, "GET", "/counselor/cases")).body.cases.find(item => item.student.studentId === "91-00001").id;
-            const item = await api(c, "POST", `/counselor/cases/${caseId}/plan`, { resourceId: resource.body.resource.id, goal: "attend every week" });
+            const item = await api("advisor2", "POST", `/advisor/cases/${monaCaseId}/plan`, { resourceId: resource.body.resource.id, goal: "attend every session" });
             assert.equal(item.status, 201);
+            assert.equal((await api("advisor2", "POST", `/advisor/cases/${monaCaseId}/plan`, { title: "Revise MATH203 weekly" })).status, 201);
             assert.equal((await api("admin", "DELETE", `/resources/${resource.body.resource.id}`)).status, 200);
-            assert.equal((await api(c, "POST", `/counselor/cases/${caseId}/plan`, { resourceId: resource.body.resource.id })).status, 404);
-            const overview = await api("omar", "GET", "/me");
+            assert.equal((await api("advisor2", "POST", `/advisor/cases/${monaCaseId}/plan`, { resourceId: resource.body.resource.id })).status, 404);
+            const overview = await api("mona", "GET", "/me");
+            assert.equal(overview.body.plan.length, 2);
             assert.equal(overview.body.plan[0].noLongerOffered, true);
-            assert.equal((await api("mona", "PATCH", `/me/plan/${item.body.item.id}`, { status: "done" })).status, 404);
-            assert.equal((await api("omar", "PATCH", `/me/plan/${item.body.item.id}`, { status: "in_progress" })).status, 200);
+            assert.equal((await api("omar", "PATCH", `/me/plan/${item.body.item.id}`, { status: "done" })).status, 404);
+            assert.equal((await api("mona", "PATCH", `/me/plan/${item.body.item.id}`, { status: "in_progress" })).status, 200);
         });
 
-        await t.test("UC-2: reassignment hides the old counselor's notes from the new one", async () => {
-            const oldKey = users.omarCounselorKey, newKey = oldKey === "nour" ? "hany" : "nour";
-            assert.equal((await api("admin", "PUT", `/students/${students.omar._id}/counselor`, { counselorId: users[newKey]._id })).status, 200);
-            const caseId = (await api(newKey, "GET", "/counselor/cases")).body.cases.find(item => item.student.studentId === "91-00001").id;
-            const detail = await api(newKey, "GET", `/counselor/cases/${caseId}`);
-            assert.ok(detail.body.sessions.every(session => session.note === ""));
-            assert.equal((await api(oldKey, "GET", `/counselor/cases/${caseId}`)).status, 404);
-            users.omarCounselorKey = newKey;
+        await t.test("UC-2: an Administrator reassigns; the old advisor's notes stay private", async () => {
+            assert.equal((await api("admin", "PUT", `/students/${students.mona._id}/advisor`, { advisorId: users.outsider._id })).status, 404, "advisor must be in the advising system");
+            assert.equal((await api("coordinator", "PUT", `/students/${students.mona._id}/advisor`, { advisorId: users.advisor._id })).status, 403);
+            assert.equal((await api("admin", "PUT", `/students/${students.mona._id}/advisor`, { advisorId: users.advisor._id })).status, 200);
+            const detail = await api("advisor", "GET", `/advisor/cases/${monaCaseId}`);
+            assert.equal(detail.status, 200);
+            assert.ok(detail.body.meetings.every(m => m.advisor === undefined && m.note === ""));
+            assert.equal((await api("advisor2", "GET", `/advisor/cases/${monaCaseId}`)).status, 404);
+            // Admin assignment can also open a case for a student with none.
+            const karim = await api("admin", "PUT", `/students/${students.karim._id}/advisor`, { advisorId: users.advisor2._id });
+            assert.equal(karim.status, 200);
+            assert.equal((await api("karim", "GET", "/me")).body.supportCase.advisor.name, "advisor2");
         });
 
         await t.test("UC-14: clearing transfer; UC-19 closing a case; UC-15 masked statistics", async () => {
@@ -256,25 +240,18 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
             assert.equal(path.items.find(item => item.reason === "transfer").cleared, true);
             assert.equal(path.allCleared, false);
 
-            const c = users.omarCounselorKey;
-            const caseId = (await api(c, "GET", "/counselor/cases")).body.cases.find(item => item.student.studentId === "91-00001").id;
-            assert.equal((await api(c, "POST", `/counselor/cases/${caseId}/close`, { reason: "goals_met" })).status, 200);
-            assert.equal((await api(c, "POST", `/counselor/cases/${caseId}/close`, { reason: "goals_met" })).status, 409);
-            assert.equal((await api("omar", "GET", "/me")).body.supportCase.status, "closed");
+            assert.equal((await api("advisor", "POST", `/advisor/cases/${monaCaseId}/close`, { reason: "goals_met" })).status, 200);
+            assert.equal((await api("advisor", "POST", `/advisor/cases/${monaCaseId}/close`, { reason: "goals_met" })).status, 409);
+            const overview = (await api("mona", "GET", "/me")).body;
+            assert.equal(overview.supportCase.status, "closed");
+            assert.equal(overview.plan.length, 2, "the plan stays readable");
 
             const stats = await api("coordinator", "GET", "/statistics");
             assert.equal(stats.body.statistics.aiWarningsSent, "fewer than 3");
-            assert.equal(stats.body.statistics.checkInCategories.adapting_to_university, "fewer than 3");
-            assert.equal(stats.body.statistics.checkInCategories.health, 0);
+            assert.equal(stats.body.statistics.meetingsHeld, "fewer than 3");
+            assert.equal(stats.body.statistics.checkInCategories.language, "fewer than 3");
+            assert.equal(stats.body.statistics.checkInCategories.study_habits, 0);
             assert.equal((await api("advisor", "GET", "/statistics")).status, 403);
-        });
-
-        await t.test("UC-1: deactivating a counselor unassigns their open cases", async () => {
-            const key = users.monaCounselorKey;
-            const result = await api("admin", "PATCH", `/counselors/${users[key]._id}/status`, { active: false });
-            assert.equal(result.body.studentsUnassigned, 1);
-            const overview = await api("mona", "GET", "/me");
-            assert.equal(overview.body.supportCase.counselor, null);
         });
     } finally {
         if (server) await new Promise(resolve => server.close(resolve));

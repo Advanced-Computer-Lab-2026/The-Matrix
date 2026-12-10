@@ -1,5 +1,5 @@
 // Back on Track (UC-12, UC-13): one item in a student's support plan, either from
-// the catalog or a custom goal written by the counselor.
+// the catalog or a custom goal written by the advisor.
 
 const mongoose = require("mongoose");
 

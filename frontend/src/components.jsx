@@ -51,6 +51,19 @@ export function useDetailSelection(initialValue = "") {
   return [selected, select];
 }
 
+export function Tabs({ tabs, value, onChange, label }) {
+  return (
+    <div className="tabs" role="tablist" aria-label={label}>
+      {tabs.map(([key, title]) => (
+        <button key={key} type="button" role="tab" aria-selected={key === value}
+          className={key === value ? "active" : ""} onClick={() => onChange(key)}>
+          {title}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function BackButton({ children, buttonRef, ...props }) {
   return (
     <Button {...props} ref={buttonRef} type="button" variant="outlined" className="back-button"

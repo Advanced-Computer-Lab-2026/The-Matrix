@@ -180,4 +180,4 @@ async function setJobStatus(req, res) {
     }
 }
 
-module.exports = { listJobs, createJob, updateJob, setJobStatus, buildJobFields, startOfToday };
+module.exports = { listJobs, createJob, updateJob, setJobStatus, assertDeadlineNotPast, buildJobFields, startOfToday };

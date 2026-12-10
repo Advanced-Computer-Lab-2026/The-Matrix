@@ -4,7 +4,6 @@ import { useNotificationSound } from "./useNotificationSound.js";
 import { NotificationBell } from "./NotificationBell.jsx";
 import { OtpInput } from "./OtpInput.jsx";
 import { request, saveBlob, setToken } from "./api.js";
-import { createDemo } from "./demo.js";
 import {
   ActionIconButton,
   BackButton,
@@ -38,6 +37,8 @@ import { NotificationFeed } from "./NotificationFeed.jsx";
 import { useNotifications } from "./useNotifications.js";
 import { PaymentHistory } from "./payments.jsx";
 import { Jobs } from "./jobs.jsx";
+import { Events } from "./events.jsx";
+import { AdvisingAppointments } from "./appointments.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 import { SummerRequests } from "./summerRequests.jsx";
@@ -69,6 +70,7 @@ function studentFromProfile(profile, user) {
 }
 const navigation = {
   normal_student: [
+    ["appointments", "Advising appointments", "◷"],
     ["summer-requests", "Summer requests", "☀"],
     ["home", "Dashboard", "◈"],
     ["schedule", "My schedule", "▦"],
@@ -77,9 +79,11 @@ const navigation = {
     ["jobs", "Jobs", "✦"],
     ["back-on-track", "Back on Track", "↗"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
   advising_student: [
+    ["appointments", "Advising appointments", "◷"],
     ["summer-requests", "Summer requests", "☀"],
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
@@ -93,9 +97,11 @@ const navigation = {
     ["jobs", "Jobs", "✦"],
     ["back-on-track", "Back on Track", "↗"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
   advisor: [
+    ["appointments", "Advising appointments", "◷"],
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
     ["graduation-plans", "Graduation plans", "◎"],
@@ -105,6 +111,7 @@ const navigation = {
     ["students", "Advising students", "♙"],
     ["counselor-recommendations", "Counselor recommendations", "✉"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
   coordinator: [
@@ -125,6 +132,7 @@ const navigation = {
     ["back-on-track-admin", "Back on Track", "↗"],
     ["counselor-recommendations", "Counselor recommendations", "✉"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
   administrator: [
@@ -145,6 +153,7 @@ const navigation = {
     ["counselor-students", "My students", "◈"],
     ["counselor-availability", "My availability", "◷"],
     ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
   ],
 };
@@ -155,7 +164,7 @@ const profileShortcuts = {
   administrator: ["students", "terms", "courses", "offerings", "schedule-activity"],
 };
 
-function Login({ onLogin, onPreview }) {
+function Login({ onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -367,12 +376,13 @@ const portalSections = {
 const portalGroups = [
   ["scheduling", "Scheduling", ["schedule", "preferences", "templates", "schedule-activity"]],
   ["groups", "Groups & swaps", ["alternatives", "swaps"]],
-  ["academics", "Academics", ["history", "terms", "courses", "offerings"]],
+  ["academics", "Academics", ["appointments", "history", "terms", "courses", "offerings"]],
   ["graduation", "Graduation", ["graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams"]],
   ["requests", "Requests", ["summer-requests", "extra-hours", "slot-changes", "mandatory-removals", "pending-work"]],
   ["people", "Users", ["students", "advisors"]],
   ["finance", "Finances", ["payments", "financial-records"]],
   ["jobs", "Jobs", ["jobs"]],
+  ["events", "Events", ["events"]],
   ["counseling", "My students", ["counselor-students"]],
   ["support", "Back on Track", ["back-on-track", "back-on-track-admin", "counselor-recommendations", "counselor-availability"]],
 ];
@@ -608,6 +618,7 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [demo, setDemo] = useState(null);
   const [page, setPage] = useState("home");
+  const [jobTarget, setJobTarget] = useState("");
   const [selected, setSelected] = useState(null);
   const [notificationTarget, setNotificationTarget] = useState(null);
   const [toast, setToast] = useState("");
@@ -628,9 +639,11 @@ export default function App() {
     const timer = setTimeout(() => setToast(""), 6000);
     return () => clearTimeout(timer);
   }, [toast]);
-  const api = useMemo(() => (demo ? demo.request : request), [demo]);
   const user = session?.user;
   const role = user?.role;
+  const api = useMemo(() => demo
+    ? (path, options) => demo.request(path, options, role)
+    : request, [demo, role]);
   const notifications = useNotifications({ api, demo, user });
   const notificationSound = useNotificationSound({ userId: user?.id || user?._id, ringVersion: notifications.ringVersion });
   const studentsResource = useResource(
@@ -659,6 +672,7 @@ export default function App() {
   const [historyView, setHistoryView] = useState("completed-courses");
   const go = (p, section) => {
     setNotificationTarget(null);
+    setJobTarget(p === "jobs" ? section || "" : "");
     if (p === "schedule") {
       setScheduleView(section === "registered-courses" ? "courses" : "timetable");
     }
@@ -694,7 +708,7 @@ export default function App() {
   const login = (s) => {
     setToken(s.token);
     setSession(s);
-    setPage("home");
+    go("home");
   };
   const logout = async () => {
     try {
@@ -707,17 +721,10 @@ export default function App() {
       setToast(e.message);
     }
   };
-  const preview = () => {
-    const d = createDemo();
-    setDemo(d);
-    const u = d.db.users.find((u) => u.role === "administrator");
-    setSession({ user: { ...u, id: u._id } });
-    setPage("home");
-  };
   if (!user)
     return (
       <>
-        <Login onLogin={login} onPreview={preview} />
+        <Login onLogin={login} />
         {toast && (
           <div className="toast" role="status">
             {toast}
@@ -865,7 +872,9 @@ export default function App() {
       <PaymentHistory ctx={ctx} />
     </>
   );
-  else if (page === "jobs") content = <Jobs ctx={ctx} />;
+  else if (page === "jobs") content = <Jobs key={jobTarget} ctx={ctx} initialJobId={jobTarget} />;
+  else if (page === "events") content = <Events ctx={ctx} onOpenJob={(id) => go("jobs", id)} />;
+  else if (page === "appointments") content = <AdvisingAppointments ctx={ctx} />;
   else if (page === "checklist") content = <Checklist go={go} role={role} />;
   const isProfilePage = page === "profile" && !selected;
   return (
@@ -1215,11 +1224,11 @@ function Profile({ ctx, go }) {
     </div>
   );
 }
-export function PageTitle({ title, description, action }) {
+export function PageTitle({ title, description, action, status }) {
   return (
     <div className="page-heading">
       <div>
-        <h1>{title}</h1>
+        {status ? <div className="student-record-identity"><h1>{title}</h1><Badge>{status}</Badge></div> : <h1>{title}</h1>}
         {description && <p>{description}</p>}
       </div>
       {action}

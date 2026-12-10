@@ -59,6 +59,25 @@ test('Advising appointments on an isolated MongoDB replica set', {
         }
         const book = slot => api('student', 'POST', '', { slotId: slot._id, reason: 'Discuss my course choices' });
 
+        await t.test('date and slot exceptions restrict booking and keep confirmed meetings across regeneration', async () => {
+            const { hourId, slots } = await fixture();
+            const path = '/exceptions/' + hours.startDate;
+            assert.equal((await api('student','PUT',path)).status,403);
+            assert.equal((await api('advisor','PUT','/exceptions/2090-02-31')).status,400);
+            assert.equal((await api('advisor','PATCH','/slots/'+slots[0]._id,{blocked:true})).status,200);
+            assert.equal((await api('student','POST','',{slotId:slots[0]._id,reason:'Planning'})).status,409);
+            assert.equal((await api('advisor','PATCH','/slots/'+slots[0]._id,{blocked:false})).status,200);
+            const booking=await api('student','POST','',{slotId:slots[0]._id,reason:'Planning'});
+            assert.equal(booking.status,201);
+            assert.equal((await api('advisor','PUT',path)).status,200);
+            assert.equal((await api('student','POST','',{slotId:slots[1]._id,reason:'Planning'})).status,409);
+            assert.equal((await api('advisor','PUT','/office-hours/'+hourId,hours)).status,200);
+            const query='/availability?from='+hours.startDate+'&to='+hours.endDate;
+            assert.equal((await api('student','GET',query)).slots.length,0);
+            assert.equal((await api('advisor','GET','/'+booking.appointment._id)).appointment.status,'Confirmed');
+            assert.equal((await api('advisor','DELETE',path)).status,200);
+            assert.equal((await api('student','GET',query)).slots.length,2);
+        });
         await t.test('roles, assignment and ownership are enforced by the actual HTTP middleware', async () => {
             const { hourId, slots } = await fixture();
             assert.equal((await api(null, 'GET')).status, 401);

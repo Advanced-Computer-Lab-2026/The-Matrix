@@ -1,7 +1,7 @@
 const multer = require("multer");
 const router = require("express").Router();
 const { protect, authorize } = require("../middleware/auth");
-const { PUBLISHERS, listEvents, getEvent, getPoster, saveEvent, postUsherJob, setEventStatus } = require("../controllers/eventController");
+const { PUBLISHERS, STUDENTS, listEvents, getEvent, getPoster, saveEvent, postUsherJob, setEventStatus, setFavorite } = require("../controllers/eventController");
 
 const upload = multer({
     storage: multer.memoryStorage(),
@@ -21,6 +21,8 @@ function acceptPoster(req, res, next) {
 router.get("/", protect, listEvents);
 router.get("/:id/poster", protect, getPoster);
 router.get("/:id", protect, getEvent);
+router.put("/:id/favorite", protect, authorize(...STUDENTS), setFavorite);
+router.delete("/:id/favorite", protect, authorize(...STUDENTS), setFavorite);
 router.post("/", protect, authorize(...PUBLISHERS), acceptPoster, saveEvent);
 router.post("/:id/usher-job", protect, authorize(...PUBLISHERS), postUsherJob);
 router.put("/:id", protect, authorize(...PUBLISHERS), acceptPoster, saveEvent);

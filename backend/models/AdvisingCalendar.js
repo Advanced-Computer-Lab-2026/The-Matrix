@@ -16,6 +16,7 @@ const slotSchema = new mongoose.Schema({
     duration: { type: Number, required: true },
     location: { type: String, default: '' },
     timeZone: { type: String, required: true },
+    blocked: { type: Boolean, default: false },
     bookable: { type: Boolean, default: true },
 });
 // One calendar per advisor. Every booking and availability mutation writes this
@@ -23,6 +24,7 @@ const slotSchema = new mongoose.Schema({
 module.exports = mongoose.model('AdvisingCalendar', new mongoose.Schema({
     _id: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     revision: { type: Number, default: 0 },
+    blockedDates: { type: [String], default: [] },
     hours: { type: [hourSchema], default: [] },
     slots: { type: [slotSchema], default: [] },
 }, { timestamps: true }));

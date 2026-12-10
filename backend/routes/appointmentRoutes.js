@@ -13,6 +13,8 @@ const handle = (work, status = 200) => async (req, res) => {
             : error.code === 11000 ? 'This time has already been booked. Reload and choose another slot.' : 'The appointment request could not be completed.' });
     }
 };
+router.put('/exceptions/:date', advisor, handle(req => service.setBlockedDate(req.user, req.params.date, true)));
+router.delete('/exceptions/:date', advisor, handle(req => service.setBlockedDate(req.user, req.params.date, false)));
 router.get('/availability', handle(req => service.availability(req.user, req.query)));
 router.post('/office-hours', advisor, handle(req => service.saveHours(req.user, null, req.body || {}), 201));
 router.put('/office-hours/:id', advisor, handle(req => service.saveHours(req.user, req.params.id, req.body || {})));

@@ -46,13 +46,15 @@ async function availability(user, query = {}, now = new Date()) {
     const to = query.to ? dateOnly(query.to) : addDays(from, 30);
     if (to < from || to > addDays(from, 366)) fail(400, 'Choose a date window of up to one year.');
     const calendar = await Calendar.findById(advisor._id).lean();
+    const blockedDates = new Set(calendar?.blockedDates || []);
     const appointments = await Appointment.find({ advisor: advisor._id, status: 'Confirmed', endsAt: { $gt: now } })
         .select('startsAt endsAt').lean();
     const slots = (calendar?.slots || []).filter(slot => slot.startsAt > now && (slot.bookable || (advisorRole && appointments.some(appointment => overlaps(slot, appointment))))
         && localDate(slot.startsAt, slot.timeZone) >= from && localDate(slot.startsAt, slot.timeZone) <= to)
-        .map(slot => ({ ...slot, available: slot.bookable && !appointments.some(appointment => overlaps(slot, appointment)) }))
+        .map(slot => ({ ...slot, blocked: Boolean(slot.blocked || blockedDates.has(localDate(slot.startsAt, slot.timeZone))), available: slot.bookable && !slot.blocked && !blockedDates.has(localDate(slot.startsAt, slot.timeZone)) && !appointments.some(appointment => overlaps(slot, appointment)) }))
         .filter(slot => advisorRole || slot.available).sort((a, b) => a.startsAt - b.startsAt);
     return { advisor: { _id: advisor._id, fullName: advisor.fullName }, timeZone, from, to,
+        blockedDates: advisorRole ? [...blockedDates] : undefined,
         hours: advisorRole ? calendar?.hours || [] : undefined, slots };
 }
 
@@ -106,7 +108,10 @@ async function changeSlot(user, slotId, body, now = new Date()) {
         const booked = await futureConfirmed(user._id, now, session);
         if (booked.some(appointment => overlaps(slot, appointment))) fail(409, 'A booked slot cannot be changed. Cancel the appointment with a reason first.');
         if (body === null) calendar.slots.pull(slotId);
-        else {
+        else if (Object.hasOwn(body, 'blocked')) {
+            if (typeof body.blocked !== 'boolean') fail(400, 'Choose a valid slot status.');
+            slot.blocked = body.blocked;
+        } else {
             const startsAt = wallTime(body.date, body.startTime, slot.timeZone);
             const endsAt = wallTime(body.date, body.endTime, slot.timeZone);
             const duration = (+endsAt - +startsAt) / MINUTE;
@@ -134,7 +139,7 @@ async function book(user, body, now = new Date()) {
         if (!current) fail(409, 'Your assigned advisor changed. Reload availability.');
         const advisor = await liveAdvisor(current.assignedAdvisor, session);
         const slot = calendar.slots.id(body.slotId);
-        if (!slot || !slot.bookable || slot.startsAt <= currentNow) fail(409, 'This appointment slot is no longer available.');
+        if (!slot || !slot.bookable || slot.blocked || calendar.blockedDates.includes(localDate(slot.startsAt, slot.timeZone)) || slot.startsAt <= currentNow) fail(409, 'This appointment slot is no longer available.');
         const conflicts = await Appointment.exists({ status: 'Confirmed', $or: [{ advisor: advisor._id }, { studentUser: user._id }],
             startsAt: { $lt: slot.endsAt }, endsAt: { $gt: slot.startsAt } }).session(session);
         if (conflicts) fail(409, 'This slot or your meeting time has already been booked. Please choose another.');
@@ -188,4 +193,15 @@ async function detail(user, id) {
     if (!appointment) fail(404, 'Appointment not found.');
     return { appointment };
 }
-module.exports = { availability, saveHours, removeHours, changeSlot, book, cancel, list, detail };
+async function setBlockedDate(user, value, blocked) {
+    const date = dateOnly(value);
+    if (date < localDate(new Date(), universityTimeZone())) fail(400, 'Choose today or a future date.');
+    await liveAdvisor(user._id);
+    return locked(user._id, async (calendar, session) => {
+        if (blocked) calendar.blockedDates.addToSet(date);
+        else calendar.blockedDates.pull(date);
+        await calendar.save({ session });
+        return { message: blocked ? 'Date blocked. Confirmed appointments are preserved.' : 'Date reopened.' };
+    });
+}
+module.exports = { setBlockedDate, availability, saveHours, removeHours, changeSlot, book, cancel, list, detail };

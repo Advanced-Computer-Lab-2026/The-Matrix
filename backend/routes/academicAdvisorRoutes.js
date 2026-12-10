@@ -53,7 +53,14 @@ router.post("/", questionLimiter, async (req, res) => {
         return res.json({ answer });
     } catch (error) {
         console.error("Academic advisor request failed:", error.name,
-            /^OpenAI returned HTTP \d{3}$/.test(error.message) ? error.message : "");
+            error.providerStatus ? `OpenAI HTTP ${error.providerStatus}` : "", error.quotaCode || "");
+        if (error.providerStatus === 429) {
+            return res.status(503).json({
+                error: error.quotaCode
+                    ? "The AI advisor has reached its OpenAI usage limit. Ask the project owner to check API billing and usage limits, or choose a sample question."
+                    : "OpenAI is limiting requests. Try again later or choose a sample question."
+            });
+        }
         return res.status(502).json({ error: "The AI advisor could not answer right now. Try again or choose a sample question." });
     }
 });

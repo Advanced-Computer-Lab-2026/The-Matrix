@@ -75,4 +75,19 @@ test("student advisor serves guide answers and grounds custom questions in catal
     assert.equal(provider.mock.callCount(), 1);
     assert.equal((await call("normal_student", info.questions[1])).status, 200);
     assert.equal(provider.mock.callCount(), 1);
+
+    provider.mock.mockImplementation(async () => Response.json({
+        error: { code: "credit_balance_exhausted", message: "Provider detail for developers" }
+    }, { status: 429 }));
+    const quota = await call("normal_student", "How many credits does CSEN202 have?");
+    assert.equal(quota.status, 503);
+    assert.match((await quota.json()).error, /check API billing and usage limits/);
+
+    provider.mock.mockImplementation(async () => Response.json({
+        error: { code: "rate_limit_exceeded" }
+    }, { status: 429 }));
+    const throttle = await call("normal_student", "How many credits does CSEN202 have?");
+    assert.equal(throttle.status, 503);
+    assert.match((await throttle.json()).error, /Try again later/);
+    assert.equal((await call("normal_student", info.questions[2])).status, 200);
 });

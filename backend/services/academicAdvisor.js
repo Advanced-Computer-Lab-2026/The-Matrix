@@ -34,6 +34,15 @@ function findGuideAnswer(question) {
     return topics.find(topic => normalizeQuestion(topic.question) === normalizeQuestion(question));
 }
 
+const quotaCodes = new Set([
+    "insufficient_quota",
+    "credit_balance_exhausted",
+    "organization_usage_limit_exceeded",
+    "organization_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded"
+]);
+
 async function askOpenAI(question, catalogue, { apiKey, model, fetchResponse = fetch }) {
     const response = await fetchResponse("https://api.openai.com/v1/responses", {
         method: "POST",
@@ -57,7 +66,16 @@ async function askOpenAI(question, catalogue, { apiKey, model, fetchResponse = f
         })
     });
 
-    if (!response.ok) throw new Error(`OpenAI returned HTTP ${response.status}`);
+    if (!response.ok) {
+        const error = Object.assign(new Error(`OpenAI returned HTTP ${response.status}`), { providerStatus: response.status });
+        if (response.status === 429) {
+            const body = await response.json().catch(() => null);
+            const code = body?.error?.code;
+            if (quotaCodes.has(code)) error.quotaCode = code;
+            else if (quotaCodes.has(body?.error?.type)) error.quotaCode = body.error.type;
+        }
+        throw error;
+    }
     const result = await response.json();
     const answer = (result.output || [])
         .filter(item => item.type === "message" && item.role === "assistant")

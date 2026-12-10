@@ -3,6 +3,7 @@ import { Button } from '@mui/material';
 import { PageTitle } from './App.jsx';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, Notice, Panel, Select, Table, Tabs, useResource } from './components.jsx';
 import { AdvisorCalendar } from './AdvisorCalendar.jsx';
+import { AddToCalendar, SyncCalendar } from './personalCalendar.jsx';
 import './appointments.css';
 
 const base = '/advising-appointments';
@@ -26,6 +27,7 @@ function StudentAppointments({ ctx }) {
   const [range, setRange] = useState({ from: '', to: '' });
   const [revision, setRevision] = useState(0);
   const [editor, setEditor] = useState(null);
+  const [confirmed, setConfirmed] = useState(null);
   const refresh = () => setRevision(value => value + 1);
   useEffect(() => {
     const timer = setInterval(() => setRevision(value => value + 1), 30000);
@@ -52,7 +54,11 @@ function StudentAppointments({ ctx }) {
   const rows = history.data?.appointments || [];
   const slotActions = row => <Button variant="contained" onClick={() => setEditor({ kind: 'book', record: row })}>Book Appointment</Button>;
   return <>
-    <PageTitle title="Advising appointments" description="Book a meeting with your assigned academic advisor and keep track of your appointments." />
+    <PageTitle title="Advising appointments" description="Book a meeting with your assigned academic advisor and keep track of your appointments."
+      action={<SyncCalendar ctx={ctx} />} />
+    {confirmed && <Notice kind="success" action={<AddToCalendar ctx={ctx} kind="appointment" id={confirmed._id} />}>
+      Appointment confirmed for {when(confirmed)}.
+    </Notice>}
     <Tabs label="Advising appointments sections" value={tab} onChange={setTab}
       tabs={[['available', 'Book an appointment'], ['appointments', 'My appointments']]} />
     <p className="muted">Times are shown in the university timezone: {timeZone}.</p>
@@ -71,7 +77,8 @@ function StudentAppointments({ ctx }) {
           { label: 'Advisor', render: row => row.advisorName },
           { label: 'Meeting', render: row => <><b>{when(row)} – {endTime(row)}</b><small>{row.duration} minutes · {row.timeZone}</small><small>{row.location || 'Location to be arranged'}</small></> },
           { label: 'Reason', render: row => <div className="appointment-reason">{row.reason}</div> },
-          { label: 'Status', render: row => <><Badge>{row.status}</Badge>{row.cancellationReason && <p className="appointment-reason"><b>Cancellation reason:</b> {row.cancellationReason}</p>}</> },
+          { label: 'Status', render: row => <><Badge>{row.status}</Badge>{row.cancellationReason && <p className="appointment-reason"><b>Cancellation reason:</b> {row.cancellationReason}</p>}
+            {row.status === 'Confirmed' && <AddToCalendar ctx={ctx} kind="appointment" id={row._id} />}</> },
         ]} />
       </Panel>}
     </> : <>
@@ -107,7 +114,8 @@ function StudentAppointments({ ctx }) {
     </>}
     {editor && <AppointmentEditor key={`${editor.kind}:${editor.record._id || 'new'}`} editor={editor} timeZone={timeZone} today={today}
       onClose={() => setEditor(null)} onSave={async body => {
-        await mutate('', 'POST', { slotId: editor.record._id, ...body });
+        const result = await mutate('', 'POST', { slotId: editor.record._id, ...body });
+        setConfirmed(result.appointment);
         setTab('appointments'); setView('upcoming'); setDate(''); setStatus('');
       }} />}
   </>;

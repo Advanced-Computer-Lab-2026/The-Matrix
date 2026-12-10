@@ -36,11 +36,11 @@ const views = {
   manage: { label: "Manage events", empty: "No event drafts or posts yet." },
 };
 
-export function Events({ ctx, onOpenJob }) {
+export function Events({ ctx, onOpenJob, initialEventId = "" }) {
   const canPublish = !ctx.demo && publisherRoles.has(ctx.role);
   const canFavorite = ["normal_student", "advising_student"].includes(ctx.role);
   const [view, setView] = useState("upcoming");
-  const [selected, setSelected] = useDetailSelection("");
+  const [selected, setSelected] = useDetailSelection(initialEventId);
   const [editing, setEditing] = useState(null);
   const [changing, setChanging] = useState(null);
   const [postingJob, setPostingJob] = useState(null);

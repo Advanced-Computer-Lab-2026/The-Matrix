@@ -5,6 +5,13 @@ const mongoose = require("mongoose");
 const JobPosting = require("../models/JobPosting");
 const Course = require("../models/Course");
 const JobApplication = require("../models/JobApplication");
+const SavedJob = require("../models/SavedJob");
+const CampusEvent = require("../models/CampusEvent");
+const Student = require("../models/Student");
+const { normalizeEligibility, eligibilityForJobs } = require("../services/jobEligibility");
+const { localDate, universityTimeZone } = require("../services/calendarEvents");
+const { dateOnly, wallTime } = require("../services/appointmentTimes");
+const { loadTimetable, checkTimetable } = require("../services/jobSchedule");
 
 const { JOB_TYPES, JOB_STATUSES } = JobPosting;
 const STAFF_ROLES = new Set(["administrator", "coordinator"]);
@@ -29,15 +36,16 @@ function sendError(res, error, fallback) {
     if (error instanceof mongoose.Error.CastError) {
         return res.status(400).json({ message: `Invalid value for ${error.path}` });
     }
+    if (error instanceof mongoose.Error.VersionError) {
+        return res.status(409).json({ message: "This job changed. Reload it before trying again." });
+    }
     if (!error.status) console.error(fallback, error);
     return res.status(error.status || 500).json({ message: error.status ? error.message : fallback });
 }
 
 // A deadline is a whole day: a job stays open until that day ends.
 function startOfToday(now = new Date()) {
-    const day = new Date(now);
-    day.setHours(0, 0, 0, 0);
-    return day;
+    return new Date(localDate(now, universityTimeZone()) + "T00:00:00Z");
 }
 
 // Keeps only the fields that belong to the job type, so a Junior TA job never
@@ -55,9 +63,29 @@ function buildJobFields(body, existing = {}) {
     if (fields.course === "") fields.course = null;
     if (fields.course != null && !mongoose.isValidObjectId(fields.course)) fail(400, "Choose a valid course");
     if (fields.eventDate === "") fields.eventDate = null;
+    for (const field of ["deadline", "eventDate"]) {
+        if (typeof fields[field] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fields[field])) dateOnly(fields[field]);
+    }
 
-    if (type === "junior_ta") Object.assign(fields, { eventName: "", eventDate: null, eventLocation: "" });
-    else fields.course = null;
+    if (type === "junior_ta") {
+        Object.assign(fields, { eventName: "", eventDate: null, eventLocation: "" });
+        if (Object.hasOwn(body || {}, "eligibility")) fields.eligibility = normalizeEligibility(body.eligibility);
+    } else Object.assign(fields, { course: null, eligibility: {} });
+    if (Object.hasOwn(body || {}, "session")) {
+        const session = body.session;
+        if (session == null) fields.session = {};
+        else {
+            const parse = value => {
+                const match = typeof value === "string" && /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(value);
+                if (!match) fail(400, "Enter a valid work session date and time");
+                return wallTime(dateOnly(match[1]), match[2], universityTimeZone());
+            };
+            const startsAt = parse(session.start);
+            const endsAt = parse(session.end);
+            if (endsAt <= startsAt || endsAt - startsAt > 24 * 60 * 60_000) fail(400, "A work session must end within 24 hours of its start");
+            fields.session = { startsAt, endsAt, location: typeof session.location === "string" ? session.location.trim() : "" };
+        }
+    }
     return fields;
 }
 
@@ -74,6 +102,24 @@ function populateJob(query) {
         .populate("course", "code name")
         .populate("createdBy", "fullName role")
         .populate("updatedBy", "fullName role");
+}
+
+async function studentJobs(jobs, userId) {
+    if (!jobs.length) return [];
+    const eligibility = await eligibilityForJobs(jobs, userId);
+    const timed = jobs.some(job => job.session?.startsAt);
+    const student = timed ? await Student.findOne({ user: userId }).select("_id") : null;
+    const timetable = timed ? await loadTimetable(student?._id) : null;
+    const mine = await JobApplication.find({ user: userId, job: { $in: jobs.map(job => job._id) } }).select("job status");
+    const statusByJob = new Map(mine.map(application => [String(application.job), application.status]));
+    const today = startOfToday();
+    return jobs.map(job => {
+        const { createdBy, updatedBy, __v, ...visible } = job.toObject ? job.toObject() : job;
+        return { ...visible, openForApplications: job.status === "Open" && job.deadline >= today,
+            eligibilityResult: eligibility.get(String(job._id)) || null,
+            scheduleCheck: checkTimetable(timetable, job.session),
+            myApplicationStatus: statusByJob.get(String(job._id)) || null };
+    });
 }
 
 // GET /api/jobs  (staff: every job; students: open jobs before their deadline)
@@ -111,18 +157,45 @@ async function listJobs(req, res) {
             .select("-createdBy -updatedBy")
             .populate("course", "code name")
             .sort({ deadline: 1 });
-        // Tell the student which of these jobs they already applied to.
-        const mine = await JobApplication.find({ user: req.user._id, job: { $in: jobs.map((j) => j._id) } })
-            .select("job status");
-        const statusByJob = new Map(mine.map((a) => [String(a.job), a.status]));
-        const withStatus = jobs.map((job) => ({
-            ...(job.toObject ? job.toObject() : job),
-            myApplicationStatus: statusByJob.get(String(job._id)) || null
-        }));
-        return res.status(200).json({ count: jobs.length, jobs: withStatus });
+        return res.status(200).json({ count: jobs.length, jobs: await studentJobs(jobs, req.user._id) });
     } catch (error) {
         return sendError(res, error, "Failed to retrieve jobs");
     }
+}
+
+async function listSavedJobs(req, res) {
+    try {
+        const saved = await SavedJob.find({ user: req.user._id }).select("job");
+        const jobs = await JobPosting.find({ _id: { $in: saved.map(row => row.job) } })
+            .select("-createdBy -updatedBy").populate("course", "code name").sort({ deadline: 1 });
+        return res.json({ jobs: await studentJobs(jobs, req.user._id) });
+    } catch (error) { return sendError(res, error, "Failed to load saved jobs"); }
+}
+
+async function setSavedJob(req, res) {
+    try {
+        const { id } = req.params;
+        if (!mongoose.isObjectIdOrHexString(id)) fail(400, "Invalid job ID");
+        const filter = { user: req.user._id, job: id };
+        const saved = req.method === "PUT";
+        if (saved) {
+            if (!await JobPosting.exists({ _id: id, status: "Open", deadline: { $gte: startOfToday() } })) {
+                fail(404, "This job is no longer open");
+            }
+            try { await SavedJob.updateOne(filter, { $setOnInsert: filter }, { upsert: true }); }
+            catch (error) { if (error.code !== 11000) throw error; }
+        } else await SavedJob.deleteOne(filter);
+        return res.json({ saved });
+    } catch (error) { return sendError(res, error, "Failed to update saved jobs"); }
+}
+
+async function relatedEvent(req, res) {
+    try {
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) fail(400, "Invalid job ID");
+        const event = await CampusEvent.findOne({ usherJob: req.params.id, status: { $in: ["Published", "Cancelled"] },
+            audience: { $in: ["everyone", "students"] } }).select("_id title").lean();
+        return res.json({ event });
+    } catch (error) { return sendError(res, error, "Failed to load the related event"); }
 }
 
 // POST /api/jobs  (administrator, coordinator)
@@ -180,4 +253,4 @@ async function setJobStatus(req, res) {
     }
 }
 
-module.exports = { listJobs, createJob, updateJob, setJobStatus, assertDeadlineNotPast, buildJobFields, startOfToday };
+module.exports = { listJobs, listSavedJobs, setSavedJob, relatedEvent, createJob, updateJob, setJobStatus, assertDeadlineNotPast, buildJobFields, startOfToday };

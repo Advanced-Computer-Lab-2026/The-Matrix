@@ -132,6 +132,8 @@ const TYPES = Object.freeze({
     // Students (job applications)
     JOB_INTERVIEW_SCHEDULED: "job_interview_scheduled",
     JOB_APPLICATION_REJECTED: "job_application_rejected",
+    JOB_APPLICATION_UPDATED: "job_application_updated",
+    JOB_DEADLINE_REMINDER: "job_deadline_reminder",
     // Advisors
     ADVISOR_ASSIGNED: "advisor_assigned",
     SLOT_CHANGE_SUBMITTED: "slot_change_submitted",

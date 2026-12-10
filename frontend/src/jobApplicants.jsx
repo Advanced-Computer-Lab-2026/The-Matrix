@@ -5,9 +5,10 @@ import {
 } from "./components.jsx";
 import { PageTitle } from "./App.jsx";
 import { formatAnswer } from "./jobQuestions.jsx";
+import { jobLocalInput, jobTime } from "./jobTime.js";
 
-const OPEN_STATUSES = new Set(["Pending", "Interview scheduled"]);
-const interviewText = (a) => (a.interview?.at ? `${date(a.interview.at)} · ${a.interview.location}` : "—");
+const OPEN_STATUSES = new Set(["Pending", "Under review", "Interview scheduled"]);
+const interviewText = (a) => (a.interview?.at ? `${jobTime(a.interview.at)} (Cairo) · ${a.interview.location}` : "—");
 const answerOf = (a, questionId) => a.answers?.find((x) => x.questionId === questionId);
 const grade = (value) => (value === null || value === undefined ? "Not on record" : Number(value).toFixed(2));
 
@@ -50,7 +51,8 @@ export function JobApplicants({ ctx, job, onBack, children }) {
 function ReviewApplication({ ctx, job, application: a, onBack, onDecided }) {
   const formId = useId();
   const [mode, setMode] = useState("");
-  const [interviewAt, setInterviewAt] = useState(a.interview?.at ? toLocalInput(a.interview.at) : "");
+  const [interviewAt, setInterviewAt] = useState(jobLocalInput(a.interview?.at));
+  const [duration, setDuration] = useState(a.interview?.endsAt ? (Date.parse(a.interview.endsAt) - Date.parse(a.interview.at)) / 60_000 : 30);
   const [location, setLocation] = useState(a.interview?.location || "");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,6 +61,7 @@ function ReviewApplication({ ctx, job, application: a, onBack, onDecided }) {
   const rescheduling = a.status === "Interview scheduled";
   const interviewLabel = rescheduling ? "Reschedule interview" : "Invite to interview";
   const isInterview = mode === "interview";
+  const decisionLabel = { interview: interviewLabel, reject: "Reject application", accept: "Accept application", review: "Move to review" }[mode];
   const applicant = a.user?.fullName || "Applicant";
   const ta = job.type === "junior_ta";
   const answers = a.answers || [];
@@ -70,8 +73,8 @@ function ReviewApplication({ ctx, job, application: a, onBack, onDecided }) {
     setError(null);
     try {
       const body = isInterview
-        ? { decision: "interview", interviewAt: new Date(interviewAt).toISOString(), location, note }
-        : { decision: "reject", note };
+        ? { decision: "interview", interviewLocal: interviewAt, duration: Number(duration), location, note }
+        : { decision: mode, note };
       const result = await ctx.api(`/jobs/applications/${a._id}/decision`, { method: "PATCH", body });
       ctx.notify(result.message);
       onDecided();
@@ -117,23 +120,28 @@ function ReviewApplication({ ctx, job, application: a, onBack, onDecided }) {
               <div><dt>Student ID</dt><dd>{a.student?.studentId || "—"}</dd></div>
               <div><dt>Applied</dt><dd>{date(a.submittedAt)}</dd></div>
               {a.interview?.at && <div><dt>Interview</dt><dd>{interviewText(a)}</dd></div>}
+              {a.interview?.response === "confirmed" && <div><dt>Student response</dt><dd>Attendance confirmed</dd></div>}
+              {a.interview?.response === "reschedule_requested" && <div><dt>Reschedule requested</dt><dd>{a.interview.responseNote}</dd></div>}
               {a.decidedBy?.fullName && <div><dt>Decided by</dt><dd>{a.decidedBy.fullName}</dd></div>}
               {a.decisionNote && <div><dt>Note to student</dt><dd>{a.decisionNote}</dd></div>}
             </dl>
           </Panel>
-          {open && <Panel title={mode ? (isInterview ? interviewLabel : "Reject application") : "Review application"} className="job-card">
+          {open && <Panel title={decisionLabel || "Review application"} className="job-card">
             {mode ? <>
               <form id={formId} onSubmit={decide} className="job-editor-text">
                 {isInterview && <>
-                  <Field label="Interview date and time">
-                    <input required type="datetime-local" min={toLocalInput(new Date())} value={interviewAt}
+                  <Field label="Interview date and time (Cairo)">
+                    <input required type="datetime-local" min={jobLocalInput(new Date())} value={interviewAt}
                       onChange={(e) => setInterviewAt(e.target.value)} />
+                  </Field>
+                  <Field label="Duration (minutes)">
+                    <input required type="number" min={5} max={120} step={1} value={duration} onChange={event => setDuration(event.target.value)} />
                   </Field>
                   <Field label="Place on campus" hint="For example, Building C7, room 201.">
                     <input required maxLength={200} value={location} onChange={(e) => setLocation(e.target.value)} />
                   </Field>
                 </>}
-                {!isInterview && <p className="muted">The student will be notified that their application was not selected.</p>}
+                {mode === "reject" && <p className="muted">The student will be notified that their application was not selected.</p>}
                 <Field label="Note to the student (optional)">
                   <textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
                 </Field>
@@ -141,12 +149,14 @@ function ReviewApplication({ ctx, job, application: a, onBack, onDecided }) {
               </form>
               <div className="job-review-actions">
                 <Button variant="outlined" type="button" disabled={busy} onClick={cancelDecision}>Cancel</Button>
-                <Button type="submit" form={formId} variant="contained" color={isInterview ? "primary" : "error"} loading={busy}>
-                  {isInterview && !rescheduling ? "Send invitation" : isInterview ? interviewLabel : "Reject application"}
+                <Button type="submit" form={formId} variant="contained" color={mode === "reject" ? "error" : "primary"} loading={busy}>
+                  {isInterview && !rescheduling ? "Send invitation" : decisionLabel}
                 </Button>
               </div>
             </> : <div className="job-review-actions">
               <Button type="button" variant="outlined" color="error" onClick={() => setMode("reject")}>Reject</Button>
+              {a.status === "Pending" && <Button type="button" variant="outlined" onClick={() => setMode("review")}>Move to review</Button>}
+              <Button type="button" variant="outlined" onClick={() => setMode("accept")}>Accept</Button>
               <Button type="button" variant="contained" onClick={() => setMode("interview")}>{interviewLabel}</Button>
             </div>}
           </Panel>}
@@ -159,11 +169,4 @@ function ReviewApplication({ ctx, job, application: a, onBack, onDecided }) {
 function mismatch(answer, recorded) {
   if (!answer || recorded === null || recorded === undefined) return false;
   return Math.abs(Number(answer.value) - Number(recorded)) > 0.001;
-}
-
-// Value for a datetime-local input, in the browser's time zone.
-function toLocalInput(value) {
-  const d = new Date(value);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

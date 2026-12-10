@@ -1,0 +1,178 @@
+.opportunity-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+  align-items: end;
+}
+
+.opportunity-workspace {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.85fr) minmax(0, 1.55fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.opportunity-results, .opportunity-eligibility ul, .application-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.opportunity-results { display: grid; gap: 8px; }
+.opportunity-results li { position: relative; }
+.opportunity-bookmark {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #28655d;
+  cursor: pointer;
+}
+.opportunity-bookmark span {
+  display: block;
+  width: 13px;
+  height: 17px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 71%, 0 100%, 0 0, 15% 13%, 15% 76%, 50% 55%, 85% 76%, 85% 13%, 15% 13%);
+}
+.opportunity-bookmark[aria-pressed="true"] span { clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 71%, 0 100%); }
+.opportunity-bookmark:hover:not(:disabled) { background: #deede7; }
+.opportunity-bookmark:focus-visible { outline: 2px solid #17645d; outline-offset: 1px; }
+.opportunity-bookmark:disabled { cursor: default; opacity: .55; }
+
+.opportunity-choice, .opportunity-detail, .application-card {
+  border: 1px solid var(--border, #dcded9);
+  border-radius: 12px;
+  background: var(--paper, #fff);
+  min-width: 0;
+}
+
+.opportunity-choice {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 16px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.opportunity-results li:has(.opportunity-bookmark) .opportunity-choice { padding-inline-end: 48px; }
+
+.opportunity-choice:hover, .opportunity-choice[aria-pressed="true"] {
+  border-color: #367b77;
+  background: #edf5f1;
+}
+
+.opportunity-choice[aria-pressed="true"] { box-shadow: inset 3px 0 #276e68; }
+.opportunity-choice:focus-visible { outline: 2px solid #17645d; outline-offset: 2px; }
+.opportunity-choice strong, .opportunity-detail, .application-card { overflow-wrap: anywhere; }
+.opportunity-choice small, .opportunity-eligibility small { color: #4d625f; }
+.opportunity-choice .opportunity-deadline-today { font-weight: 700; color: #8a4425; }
+.opportunity-choice .badge { margin-top: 4px; }
+
+.opportunity-type, .opportunity-result {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #e2efea;
+  color: #225752;
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.opportunity-type.event_usher { background: #f4ead5; color: #624a25; }
+.opportunity-result { flex-shrink: 0; white-space: nowrap; }
+.opportunity-detail, .application-card { padding: clamp(14px, 2.8vw, 24px); }
+.opportunity-detail h2, .application-card h2 { margin: 6px 0; }
+.opportunity-detail h3, .application-card h3 { margin: 15px 0 6px; }
+.opportunity-detail p, .application-card p { margin: 6px 0 12px; }
+.opportunity-detail .opportunity-mobile-back { display: none; }
+
+.opportunity-title-row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.opportunity-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 14px;
+  margin: 15px 0;
+  padding-block: 12px;
+  border-block: 1px solid var(--border, #dcded9);
+}
+
+.opportunity-facts dt { color: #4d625f; font-size: .87rem; }
+.opportunity-facts dd { margin: 3px 0 0; font-weight: 600; }
+.opportunity-description { white-space: pre-wrap; }
+.opportunity-eligibility { padding-bottom: 12px; }
+.opportunity-eligibility li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border, #dcded9);
+  padding: 7px 0;
+  gap: 8px 16px;
+}
+.opportunity-eligibility small, .application-history time { display: block; margin-top: 3px; }
+.opportunity-result[data-status="unmet"] { background: #f6e4e0; color: #802e26; }
+.opportunity-result[data-status="unknown"] { background: #f4ead5; color: #624a25; }
+
+.opportunity-apply-actions, .personal-calendar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.opportunity-apply-actions { margin-top: 12px; }
+.personal-calendar-option { display: flex; align-items: center; gap: 8px; margin-block: 10px; }
+.personal-calendar-option input { width: auto; min-height: 0; }
+.opportunity-form-set {
+  margin: 12px 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--border, #dcded9);
+  border-radius: 8px;
+  min-width: 0;
+}
+.opportunity-form-set legend { padding-inline: 4px; font-weight: 700; }
+.opportunity-form-set p { margin: 0 0 8px; }
+
+.application-list { display: grid; gap: 12px; max-width: 940px; margin: 16px 0; }
+.application-interview, .application-note { padding: 6px 12px; border-radius: 8px; background: #f1f6f3; }
+.application-interview { margin-block: 8px; }
+.application-interview h3 { margin-top: 3px; }
+.application-interview .opportunity-apply-actions { margin: 0 0 5px; }
+.application-history { margin-top: 12px; }
+.application-history li { padding: 0 0 12px 12px; border-inline-start: 2px solid #80a698; }
+.application-history time { font-size: .86rem; color: #4d625f; }
+.application-history p { white-space: pre-wrap; }
+.application-empty { margin: 16px 0; }
+
+@media (max-width: 850px) {
+  .opportunity-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .opportunity-workspace { grid-template-columns: minmax(0, 1fr); }
+  .opportunity-browser:not(.has-selection) .opportunity-detail,
+  .opportunity-browser.has-selection .opportunity-results,
+  .opportunity-browser.has-selection .opportunity-filters { display: none; }
+  .opportunity-detail .opportunity-mobile-back { display: inline-flex; margin-bottom: 8px; }
+  .opportunity-tabs .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; overflow: visible; }
+  .opportunity-tabs .tabs button { min-width: 0; white-space: normal; padding: 10px 6px; line-height: 1.25; }
+  .portal-app-opportunities .portal-header .header-logo-image { width: clamp(112px, 37vw, 180px); }
+  .portal-app-opportunities .portal-header .account-details { display: none; }
+}
+@media (max-width: 380px) {
+  .opportunity-filters { grid-template-columns: minmax(0, 1fr); }
+}

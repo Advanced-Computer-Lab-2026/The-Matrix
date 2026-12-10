@@ -149,10 +149,14 @@
 .event-feed {
   display: grid;
   align-items: start;
-  gap: 24px;
+  gap: 16px;
 }
 
 .event-post {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 16px;
   min-width: 0;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--navy) 22%, var(--border));
@@ -160,6 +164,58 @@
   background: var(--surface-subtle);
   box-shadow: 0 4px 18px rgb(21 38 65 / 8%);
   scroll-margin-top: 24px;
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+@media (hover: hover) {
+  .event-post:hover {
+    transform: translateY(-2px);
+    border-color: var(--teal);
+    box-shadow: 0 7px 20px rgb(21 38 65 / 13%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-post { transition: none; }
+  .event-post:hover { transform: none; }
+}
+
+.event-post-content {
+  min-width: 0;
+}
+
+.event-favorite.MuiIconButton-root {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+  z-index: 1;
+  color: var(--muted);
+  background: var(--surface-subtle);
+}
+
+.event-favorite.MuiIconButton-root[aria-pressed="true"] {
+  color: #b5425a;
+}
+
+.event-favorite.MuiIconButton-root:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.event-saved-count {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.event-usher-action.MuiButton-root {
+  background: var(--teal);
+}
+
+.event-usher-action.MuiButton-root:hover {
+  background: color-mix(in srgb, var(--teal) 85%, black);
 }
 
 .event-post:focus-visible {
@@ -175,11 +231,6 @@
 
 .event-post-poster {
   min-width: 0;
-  padding: 16px 16px 0;
-}
-
-.event-caption + .event-post-poster {
-  padding-block: 0 16px;
 }
 
 .event-post-header {
@@ -187,6 +238,7 @@
   justify-content: space-between;
   align-items: start;
   gap: 12px;
+  padding: 0 32px 0 0;
 }
 
 .event-post-header > div {
@@ -198,8 +250,8 @@
 }
 
 .event-post-header h3 {
-  margin: 2px 0 6px;
-  font-size: var(--text-section);
+  margin: 4px 0 8px;
+  font-size: var(--text-subheading);
   overflow-wrap: anywhere;
 }
 
@@ -237,7 +289,7 @@
 }
 
 .event-caption {
-  padding: 12px 20px;
+  padding: 10px 0 0;
 }
 
 .event-post-header + .event-caption {
@@ -254,23 +306,22 @@
 }
 
 .event-poster-post {
-  width: fit-content;
+  width: 100%;
   max-width: 100%;
   margin: 0 auto;
   border-radius: 8px;
 }
 
 .event-poster-post:empty {
-  width: min(100%, 320px, 43.33svh);
-  aspect-ratio: 2 / 3;
+  height: 190px;
   background: var(--selection);
 }
 
 .event-poster-post img {
-  width: auto;
-  max-width: 100%;
-  max-height: min(420px, 60svh);
-  object-fit: contain;
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  object-position: top;
 }
 
 .event-poster-post > small {
@@ -285,41 +336,34 @@
   background: var(--surface-subtle);
 }
 
-@media (min-width: 900px) {
+.event-post-content > .event-post-actions {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  gap: 8px;
+}
+
+@media (min-width: 600px) {
   .event-post[data-layout="poster_first"],
   .event-post[data-layout="description_first"] {
-    display: grid;
-    grid-template-rows: auto 1fr auto;
+    align-items: start;
   }
 
   .event-post[data-layout="poster_first"] {
-    grid-template-columns: min(38%, 300px) minmax(0, 1fr);
-    grid-template-areas:
-      "poster heading"
-      "poster caption"
-      "poster actions";
+    grid-template-columns: clamp(108px, 24%, 160px) minmax(0, 1fr);
   }
 
   .event-post[data-layout="description_first"] {
-    grid-template-columns: minmax(0, 1fr) min(38%, 300px);
-    grid-template-areas:
-      "heading poster"
-      "caption poster"
-      "actions poster";
+    grid-template-columns: minmax(0, 1fr) clamp(108px, 24%, 160px);
   }
+}
 
-  .event-post > .event-post-poster {
-    grid-area: poster;
-    padding: 16px;
-  }
-
-  .event-post-header { grid-area: heading; }
-  .event-post > .event-caption { grid-area: caption; }
-
-  .event-post > .event-post-actions {
-    grid-area: actions;
-    background: transparent;
-  }
+@media (max-width: 599px) {
+  .event-post { padding: 14px; }
+  .event-post-content > .event-post-header { padding: 0 34px 0 0; }
+  .event-post-content > .event-caption { padding: 10px 0 0; }
+  .event-post-poster { max-width: 180px; }
 }
 
 .event-detail-shell {

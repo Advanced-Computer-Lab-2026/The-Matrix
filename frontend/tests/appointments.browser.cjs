@@ -76,7 +76,7 @@ async function screenshot(name) {
       const root = createRoot(target);
       const template = { advisorName: 'Dr. Test Advisor', studentName: 'Test Student', studentId: '99-10001', timeZone: 'Africa/Cairo',
         duration: 20, location: 'C3.201', reason: 'Discuss courses', status: 'Confirmed' };
-      window.testData = { calls: [], appointments: [], hours: [], slots: [0, 1, 2].map(i => ({ ...template, _id: 'slot-' + i,
+      window.testData = { calls: [], appointments: [], hours: [], slots: [0, 1, 2].map(i => ({ ...template, status: undefined, studentName: undefined, _id: 'slot-' + i,
         startsAt: new Date(Date.UTC(2090, 0, 2, 7, i * 20)).toISOString(), endsAt: new Date(Date.UTC(2090, 0, 2, 7, i * 20 + 20)).toISOString(), available: true })) };
       window.renderRole = role => {
         const api = async (url, options = {}) => {
@@ -95,7 +95,7 @@ async function screenshot(name) {
           }
           if (options.method === 'POST') {
             const slot = data.slots.find(item => item._id === options.body.slotId); slot.available = false;
-            const appointment = { ...slot, _id: 'meeting-1', reason: options.body.reason }; data.appointments.push(appointment);
+            const appointment = { ...slot, ...template, slotId: slot._id, _id: 'meeting-1', reason: options.body.reason }; data.appointments.push(appointment);
             return { appointment, message: 'Your appointment is confirmed.' };
           }
           return { appointments: data.appointments, timeZone: 'Africa/Cairo' };
@@ -114,24 +114,39 @@ async function screenshot(name) {
     await waitFor(`!document.querySelector('[role="dialog"]') && document.body.innerText.includes('Discuss course prerequisites')`);
     assert.equal(await evaluate('window.lastToast'), 'Your appointment is confirmed.');
     await screenshot('student-confirmation');
+    await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
     await evaluate(`window.renderRole('advisor')`);
-    await waitFor(`document.body.innerText.includes('Booked appointments') && document.body.innerText.includes('Test Student')`);
+    await waitFor(`document.body.innerText.includes('Upcoming appointments') && document.body.innerText.includes('Test Student')`);
+    await evaluate(`document.querySelector('.ac-agenda button').click()`);
+    await waitFor(`!!document.querySelector('.ac-item[data-kind=Confirmed] button')`);
+    await screenshot('advisor-day');
+    await click('Week'); await waitFor(`document.querySelectorAll('.ac-day').length === 7`);
+    await click('Month'); await waitFor(`!!document.querySelector('.ac-grid.month')`);
+    await click('Day');
+    await evaluate(`document.querySelector('.ac-item[data-kind=Confirmed] button').click()`);
     await click('Cancel appointment');
     await waitFor(`!!document.querySelector('[role="dialog"] textarea')`);
-    await click('Cancel appointment', `document.querySelector('[role="dialog"]')`);
+    await click('Cancel appointment', `[...document.querySelectorAll('[role="dialog"]')].at(-1)`);
     assert.equal(await evaluate(`window.testData.calls.filter(call => call.url.endsWith('/cancel')).length`), 0);
-    await typeReason('Department meeting');
-    await click('Cancel appointment', `document.querySelector('[role="dialog"]')`);
-    await waitFor(`!document.querySelector('[role="dialog"]') && document.body.innerText.includes('Department meeting')`);
-    await click('Office hours');
-    await waitFor(`document.body.innerText.includes('Add office hours')`);
-    await click('Add office hours');
+    await evaluate(`document.querySelector('textarea').focus()`); await send('Input.insertText', {text:'Department meeting'});
+    await click('Cancel appointment', `[...document.querySelectorAll('[role="dialog"]')].at(-1)`);
+    await waitFor(`!document.querySelector('textarea') && window.testData.appointments[0].status === 'Cancelled'`);
+    assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.ac-modes button'), b => b.textContent)`), ['Day','Week','Month']);
+    await waitFor(`!!document.querySelector('.ac-item[data-kind=Cancelled]')`);
+    await click('Set availability');
+    await waitFor(`!!document.querySelector('.ac-hours button')`);
+    await evaluate(`document.querySelector('.ac-hours button').click()`);
     await waitFor(`!!document.querySelector('[role="dialog"] input[type="date"]')`);
-    await click('Save', `document.querySelector('[role="dialog"]')`);
-    await waitFor(`!document.querySelector('[role="dialog"]') && window.testData.hours.length === 1`);
+    await click('Save');
+    await waitFor(`!document.querySelector('form input[type="date"]') && window.testData.hours.length === 1`);
     assert.equal(await evaluate('typeof window.testData.hours[0].day'), 'number');
     await screenshot('advisor-office-hours');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+    await evaluate(`document.querySelector('.ac-close').click()`);
+    await click('Day');
+    await waitFor(`!!document.querySelector('.ac-track')`);
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= 390'), 'Advisor calendar overflows mobile viewport');
+    await screenshot('advisor-mobile');
     await evaluate(`window.renderRole('normal_student')`);
     await waitFor(`document.body.innerText.includes('Your advisor: Dr. Test Advisor')`);
     assert.ok(await evaluate('document.documentElement.scrollWidth <= 390'), 'The page overflows the mobile viewport');

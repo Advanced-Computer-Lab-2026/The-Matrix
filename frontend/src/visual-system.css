@@ -328,13 +328,15 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .portal-app :is(.schedule-summary, .wallet-balance) :is(small, span) { color: var(--muted); }
 
 /* Small areas of colour give the open layouts a little warmth and direction. */
-.portal-app .page-heading h1::after {
+.portal-app .page-heading h1::after,
+.ac-title h1::after {
   content: "";
   display: block;
   height: 3px;
   margin-top: 14px;
   background: linear-gradient(90deg, var(--teal) 0 65%, var(--gold) 65%);
 }
+.ac-title h1::after { margin-bottom: 10px; }
 .portal-app .panel-heading h2 { border-left: 3px solid var(--teal); padding-left: 12px; }
 .portal-app .table-wrap .MuiTableCell-head {
   color: #405873;

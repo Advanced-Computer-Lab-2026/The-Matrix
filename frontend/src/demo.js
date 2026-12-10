@@ -169,7 +169,7 @@ export function createDemo() {
       const method = opts.method || "GET";
       const body = opts.body || {};
       if (route === "/events" || route.startsWith("/events/")) {
-        return copy(sampleEventsRequest(db, route, params, role));
+        return copy(sampleEventsRequest(db, route, params, role, method));
       }
       if (route === "/jobs/questions" && method === "GET") return copy({ questions: db.jobQuestions });
       if (/^\/jobs\/questions\/[^/]+$/.test(route)) {

@@ -49,14 +49,25 @@ export function sampleEvents(usherJob) {
   ].map((event) => ({ postLayout: "poster_first", ...event, status: "Published", hasPoster: Boolean(event.posterSrc) }));
 }
 
-export function sampleEventsRequest(db, route, params, role) {
+export function sampleEventsRequest(db, route, params, role, method = "GET") {
+  db.eventFavorites ??= {};
+  const favorites = db.eventFavorites[role] ??= [];
   const today = new Date().toISOString().slice(0, 10);
   const events = db.events.filter((event) => role !== "advisor" || event.audience === "everyone");
   const present = ({ usherJob, ...event }) => {
     const job = db.jobs.find((item) => item._id === usherJob && item.type === "event_usher");
     const open = Boolean(job && job.status === "Open" && job.deadline.slice(0, 10) >= today);
-    return { ...event, usherHiring: usherJob && role !== "advisor" ? { open, jobId: open ? job._id : null } : null };
+    return { ...event, isFavorite: favorites.includes(event._id), usherHiring: usherJob && role !== "advisor" ? { open, jobId: open ? job._id : null } : null };
   };
+
+  if (route.endsWith("/favorite")) {
+    const event = events.find((item) => route === `/events/${item._id}/favorite`);
+    if (!event) throw new Error("Event not found.");
+    const isFavorite = method === "PUT";
+    db.eventFavorites[role] = favorites.filter((id) => id !== event._id);
+    if (isFavorite) db.eventFavorites[role].push(event._id);
+    return { eventId: event._id, isFavorite };
+  }
 
   if (route !== "/events") {
     const event = events.find((item) => route === `/events/${item._id}`);
@@ -67,7 +78,8 @@ export function sampleEventsRequest(db, route, params, role) {
   const past = params.get("view") === "past";
   const now = new Date().toISOString();
   return {
-    events: events.filter((event) => past ? event.endsAt < now : event.endsAt >= now)
+    events: events.filter((event) => params.get("view") === "favorites"
+      ? favorites.includes(event._id) : past ? event.endsAt < now : event.endsAt >= now)
       .sort((a, b) => past ? b.startsAt.localeCompare(a.startsAt) : a.startsAt.localeCompare(b.startsAt))
       .map(present),
   };

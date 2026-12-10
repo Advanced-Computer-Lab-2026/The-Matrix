@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Button } from '@mui/material';
 import { PageTitle } from './App.jsx';
-import { Badge, Confirm, Empty, ErrorBox, Field, Loading, Modal, Notice, Panel, Select, Table, Tabs, useResource } from './components.jsx';
+import { Badge, Empty, ErrorBox, Field, Loading, Modal, Notice, Panel, Select, Table, Tabs, useResource } from './components.jsx';
+import { AdvisorCalendar } from './AdvisorCalendar.jsx';
 import './appointments.css';
 
 const base = '/advising-appointments';
@@ -14,15 +15,17 @@ const localInput = (value, timeZone) => new Intl.DateTimeFormat('sv-SE', {
 const rangeQuery = range => new URLSearchParams(Object.entries(range).filter(([, value]) => value)).toString();
 
 export function AdvisingAppointments({ ctx }) {
-  const advisor = ctx.role === 'advisor';
-  const [tab, setTab] = useState(advisor ? 'appointments' : 'available');
+  return ctx.role === 'advisor' ? <AdvisorCalendar ctx={ctx} /> : <StudentAppointments ctx={ctx} />;
+}
+
+function StudentAppointments({ ctx }) {
+  const [tab, setTab] = useState('available');
   const [view, setView] = useState('upcoming');
   const [status, setStatus] = useState('');
   const [date, setDate] = useState('');
   const [range, setRange] = useState({ from: '', to: '' });
   const [revision, setRevision] = useState(0);
   const [editor, setEditor] = useState(null);
-  const [removing, setRemoving] = useState(null);
   const refresh = () => setRevision(value => value + 1);
   useEffect(() => {
     const timer = setInterval(() => setRevision(value => value + 1), 30000);
@@ -47,17 +50,11 @@ export function AdvisingAppointments({ ctx }) {
   }
   const slots = availability.data?.slots || [];
   const rows = history.data?.appointments || [];
-  const slotActions = row => advisor
-    ? row.available ? <div className="appointment-actions"><Button onClick={() => setEditor({ kind: 'slot', record: row })}>Edit slot</Button>
-      <Button color="error" onClick={() => setRemoving({ kind: 'slot', record: row })}>Remove slot</Button></div> : <Badge>Booked</Badge>
-    : <Button variant="contained" onClick={() => setEditor({ kind: 'book', record: row })}>Book Appointment</Button>;
+  const slotActions = row => <Button variant="contained" onClick={() => setEditor({ kind: 'book', record: row })}>Book Appointment</Button>;
   return <>
-    <PageTitle title="Advising appointments" description={advisor
-      ? 'Manage your office hours and meetings with your assigned students.'
-      : 'Book a meeting with your assigned academic advisor and keep track of your appointments.'} />
+    <PageTitle title="Advising appointments" description="Book a meeting with your assigned academic advisor and keep track of your appointments." />
     <Tabs label="Advising appointments sections" value={tab} onChange={setTab}
-      tabs={advisor ? [['appointments', 'Booked appointments'], ['hours', 'Office hours'], ['available', 'Appointment slots']]
-        : [['available', 'Book an appointment'], ['appointments', 'My appointments']]} />
+      tabs={[['available', 'Book an appointment'], ['appointments', 'My appointments']]} />
     <p className="muted">Times are shown in the university timezone: {timeZone}.</p>
     {tab === 'appointments' ? <>
       <div className="appointment-filters">
@@ -69,39 +66,26 @@ export function AdvisingAppointments({ ctx }) {
         {(date || status) && <Button onClick={() => { setDate(''); setStatus(''); }}>Clear filters</Button>}
       </div>
       <ErrorBox error={history.error} />
-      {history.loading ? <Loading /> : !history.error && <Panel title={advisor ? 'Appointments with your students' : 'Your appointments'}>
+      {history.loading ? <Loading /> : !history.error && <Panel title="Your appointments">
         <Table label="Advising appointments" rows={rows} empty="No appointments match these filters." columns={[
-          { label: advisor ? 'Student' : 'Advisor', render: row => advisor ? <><b>{row.studentName}</b><small>{row.studentId}</small></> : row.advisorName },
+          { label: 'Advisor', render: row => row.advisorName },
           { label: 'Meeting', render: row => <><b>{when(row)} – {endTime(row)}</b><small>{row.duration} minutes · {row.timeZone}</small><small>{row.location || 'Location to be arranged'}</small></> },
           { label: 'Reason', render: row => <div className="appointment-reason">{row.reason}</div> },
           { label: 'Status', render: row => <><Badge>{row.status}</Badge>{row.cancellationReason && <p className="appointment-reason"><b>Cancellation reason:</b> {row.cancellationReason}</p>}</> },
-          ...(advisor ? [{ label: 'Actions', render: row => row.status === 'Confirmed' && new Date(row.startsAt) > new Date()
-            ? <Button color="error" onClick={() => setEditor({ kind: 'cancel', record: row })}>Cancel appointment</Button> : '—' }] : []),
         ]} />
       </Panel>}
     </> : <>
       <ErrorBox error={availability.error} />
-      {availability.loading ? <Loading /> : !availability.error && (tab === 'hours' ? <Panel title="Weekly office hours"
-        action={<Button variant="contained" onClick={() => setEditor({ kind: 'hours', record: {} })}>Add office hours</Button>}>
-        <Notice>Office hours repeat weekly during the selected date range. Editing or removing hours keeps confirmed appointments at their original times. Changes regenerate unbooked slots for that entry.</Notice>
-        <Table label="Weekly office hours" rows={availability.data?.hours || []} empty="Add office hours so your assigned students can book meetings." columns={[
-          { label: 'Day and time', render: row => <><b>{days[row.day]} · {row.startTime}–{row.endTime}</b><small>{row.timeZone}</small></> },
-          { label: 'Date range', render: row => `${row.startDate} to ${row.endDate}` },
-          { label: 'Slot duration', render: row => `${row.duration} minutes` },
-          { label: 'Location', render: row => row.location || 'To be arranged' },
-          { label: 'Actions', render: row => <div className="appointment-actions"><Button onClick={() => setEditor({ kind: 'hours', record: row })}>Edit</Button>
-            <Button color="error" onClick={() => setRemoving({ kind: 'hours', record: row })}>Remove</Button></div> },
-        ]} />
-      </Panel> : <>
-        <Panel title={advisor ? 'Your appointment slots' : `Your advisor: ${availability.data?.advisor?.fullName || ''}`}>
+      {availability.loading ? <Loading /> : !availability.error && (<>
+        <Panel title={`Your advisor: ${availability.data?.advisor?.fullName || ''}`}>
           <div className="appointment-filters">
             <Field label="From date"><input type="date" min={today} value={range.from} onChange={event => setRange({ ...range, from: event.target.value })} /></Field>
             <Field label="Through date"><input type="date" min={range.from || today} value={range.to} onChange={event => setRange({ ...range, to: event.target.value })} /></Field>
             {(range.from || range.to) && <Button onClick={() => setRange({ from: '', to: '' })}>Reset dates</Button>}
           </div>
           <p className="muted">Showing {availability.data?.from} through {availability.data?.to}.</p>
-          {!advisor && <Notice>Select a time and enter your meeting reason. Your appointment is confirmed immediately.</Notice>}
-          {!slots.length ? <Empty title="No available appointment slots">{advisor ? 'Add office hours or choose a different date range.' : 'Your advisor has no available slots in this date range. Try another range or check again later.'}</Empty>
+          <Notice>Select a time and enter your meeting reason. Your appointment is confirmed immediately.</Notice>
+          {!slots.length ? <Empty title="No available appointment slots">Your advisor has no available slots in this date range. Try another range or check again later.</Empty>
             : <>
             <div className="appointment-slot-table"><Table label="Advising appointment slots" rows={slots} columns={[
               { label: 'Date and time', render: row => <><b>{when(row)} – {endTime(row)}</b><small>{row.timeZone}</small></> },
@@ -123,21 +107,13 @@ export function AdvisingAppointments({ ctx }) {
     </>}
     {editor && <AppointmentEditor key={`${editor.kind}:${editor.record._id || 'new'}`} editor={editor} timeZone={timeZone} today={today}
       onClose={() => setEditor(null)} onSave={async body => {
-        const { kind, record } = editor;
-        if (kind === 'hours') return mutate(`/office-hours${record._id ? `/${record._id}` : ''}`, record._id ? 'PUT' : 'POST', body);
-        if (kind === 'slot') return mutate(`/slots/${record._id}`, 'PATCH', body);
-        if (kind === 'cancel') return mutate(`/${record._id}/cancel`, 'POST', body);
-        await mutate('', 'POST', { slotId: record._id, ...body });
+        await mutate('', 'POST', { slotId: editor.record._id, ...body });
         setTab('appointments'); setView('upcoming'); setDate(''); setStatus('');
       }} />}
-    {removing && <Confirm title={removing.kind === 'hours' ? 'Remove office hours?' : 'Remove this slot?'}
-      text={removing.kind === 'hours' ? 'Unbooked slots from this entry will be removed. Confirmed appointments will keep their original times and locations.' : 'Students will no longer be able to book this slot.'}
-      confirmLabel="Remove" onClose={() => setRemoving(null)}
-      onConfirm={() => mutate(`/${removing.kind === 'hours' ? 'office-hours' : 'slots'}/${removing.record._id}`, 'DELETE')} />}
   </>;
 }
 
-function AppointmentEditor({ editor: { kind, record }, timeZone, today, onSave, onClose }) {
+export function AppointmentEditor({ editor: { kind, record }, timeZone, today, onSave, onClose }) {
   const slotStart = record.startsAt ? localInput(record.startsAt, record.timeZone) : '';
   const slotEnd = record.endsAt ? localInput(record.endsAt, record.timeZone) : '';
   const [form, setForm] = useState(kind === 'hours' ? {

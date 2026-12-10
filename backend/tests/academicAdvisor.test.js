@@ -11,14 +11,13 @@ const router = require("../routes/academicAdvisorRoutes");
 test("student advisor serves guide answers and grounds custom questions in catalogue data", async t => {
     const savedEnv = { ...process.env };
     t.after(() => {
-        for (const key of ["JWT_SECRET", "OPENAI_API_KEY", "OPENAI_MODEL"]) {
+        for (const key of ["JWT_SECRET", "OLLAMA_MODEL"]) {
             if (savedEnv[key] === undefined) delete process.env[key];
             else process.env[key] = savedEnv[key];
         }
     });
     process.env.JWT_SECRET = "advisor-test-secret";
-    delete process.env.OPENAI_API_KEY;
-    delete process.env.OPENAI_MODEL;
+    delete process.env.OLLAMA_MODEL;
     t.mock.method(User, "findById", async id => ({ _id: id, role: id, enrollmentStatus: "active" }));
     t.mock.method(RevokedToken, "exists", async () => null);
 
@@ -49,24 +48,29 @@ test("student advisor serves guide answers and grounds custom questions in catal
     assert.equal((await call("normal_student", "  ")).status, 400);
     assert.equal((await call("normal_student", "What is CSEN102?")).status, 503);
 
-    process.env.OPENAI_API_KEY = "test-key";
+    process.env.OLLAMA_MODEL = "qwen3-vl:235b-cloud";
+    assert.equal((await (await call("normal_student")).json()).aiEnabled, false);
+    assert.equal((await call("normal_student", "What is CSEN102?")).status, 503);
+
+    process.env.OLLAMA_MODEL = "qwen3:4b";
     const query = {
         select: () => query, sort: () => query, populate: () => query,
         lean: async () => [{ code: "CSEN202", prerequisites: [{ code: "CSEN102" }] }]
     };
     t.mock.method(Course, "find", () => query);
     const provider = t.mock.method(globalThis, "fetch", async (endpoint, request) => {
-        assert.equal(endpoint, "https://api.openai.com/v1/responses");
-        assert.equal(request.headers.Authorization, "Bearer test-key");
+        assert.equal(endpoint, "http://127.0.0.1:11434/api/chat");
+        assert.deepEqual(request.headers, { "Content-Type": "application/json" });
+        assert.equal(request.redirect, "error");
         const body = JSON.parse(request.body);
-        assert.equal(body.store, false);
-        assert.equal(body.model, "gpt-6.1-terra");
-        assert.deepEqual(JSON.parse(body.input[0].content).courseCatalogue,
+        assert.equal(body.stream, false);
+        assert.equal(body.think, false);
+        assert.equal(body.model, "qwen3:4b");
+        assert.equal(body.messages[0].role, "system");
+        assert.deepEqual(JSON.parse(body.messages[0].content.split("\n").at(-1)).courseCatalogue,
             [{ code: "CSEN202", prerequisites: ["CSEN102"] }]);
-        assert.deepEqual(body.input[1], { role: "user", content: "What does CSEN202 require?" });
-        return Response.json({ status: "completed", output: [
-            { type: "message", role: "assistant", content: [{ type: "output_text", text: "CSEN202 requires CSEN102." }] }
-        ] });
+        assert.deepEqual(body.messages[1], { role: "user", content: "What does CSEN202 require?" });
+        return Response.json({ done: true, message: { role: "assistant", content: "CSEN202 requires CSEN102." } });
     });
     assert.equal((await (await call("normal_student")).json()).aiEnabled, true);
     const ai = await call("normal_student", "What does CSEN202 require?");
@@ -76,18 +80,14 @@ test("student advisor serves guide answers and grounds custom questions in catal
     assert.equal((await call("normal_student", info.questions[1])).status, 200);
     assert.equal(provider.mock.callCount(), 1);
 
-    provider.mock.mockImplementation(async () => Response.json({
-        error: { code: "credit_balance_exhausted", message: "Provider detail for developers" }
-    }, { status: 429 }));
-    const quota = await call("normal_student", "How many credits does CSEN202 have?");
-    assert.equal(quota.status, 503);
-    assert.match((await quota.json()).error, /check API billing and usage limits/);
+    provider.mock.mockImplementation(async () => Response.json({ error: "Model unavailable" }, { status: 404 }));
+    const missing = await call("normal_student", "How many credits does CSEN202 have?");
+    assert.equal(missing.status, 503);
+    assert.match((await missing.json()).error, /Download the configured model/);
 
-    provider.mock.mockImplementation(async () => Response.json({
-        error: { code: "rate_limit_exceeded" }
-    }, { status: 429 }));
-    const throttle = await call("normal_student", "How many credits does CSEN202 have?");
-    assert.equal(throttle.status, 503);
-    assert.match((await throttle.json()).error, /Try again later/);
+    provider.mock.mockImplementation(async () => { throw new TypeError("fetch failed"); });
+    const disconnected = await call("normal_student", "How many credits does CSEN202 have?");
+    assert.equal(disconnected.status, 503);
+    assert.match((await disconnected.json()).error, /Check that Ollama is running/);
     assert.equal((await call("normal_student", info.questions[2])).status, 200);
 });

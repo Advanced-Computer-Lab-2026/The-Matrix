@@ -14,7 +14,7 @@ export function AcademicAdvisor({ api }) {
     setError(null);
     setResult(null);
     try {
-      const reply = await api("/academic-advisor", { method: "POST", body: { question: text } });
+      const reply = await api("/academic-advisor", { method: "POST", body: { question: text }, timeoutMs: 130000 });
       setResult({ ...reply, question: text });
     } catch (failure) {
       setError(failure);
@@ -34,7 +34,7 @@ export function AcademicAdvisor({ api }) {
   return (
     <Stack spacing={2} sx={{ maxWidth: 800 }}>
       {aiEnabled ? (
-        <Notice>Custom questions are sent to OpenAI. Leave out names, student IDs, and grades. For decisions about your own plan, contact your assigned advisor.</Notice>
+        <Notice>Custom questions use the local Ollama model. Leave out names, student IDs, and grades. For decisions about your own plan, contact your assigned advisor.</Notice>
       ) : (
         <Notice>Guide mode is active. Choose a sample question below.</Notice>
       )}

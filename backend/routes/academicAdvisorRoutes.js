@@ -2,15 +2,18 @@ const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const { protect, authorize } = require("../middleware/auth");
 const Course = require("../models/Course");
-const { topics, findGuideAnswer, askOpenAI } = require("../services/academicAdvisor");
+const { topics, findGuideAnswer, askOllama } = require("../services/academicAdvisor");
 
 const router = express.Router();
-const apiKey = () => process.env.OPENAI_API_KEY?.trim();
+function localModel() {
+    const model = process.env.OLLAMA_MODEL?.trim();
+    if (model && !/[:\-]cloud$/i.test(model)) return model;
+}
 
 router.use(protect, authorize("normal_student", "advising_student"));
 
 router.get("/", (req, res) => {
-    res.json({ questions: topics.map(topic => topic.question), aiEnabled: Boolean(apiKey()) });
+    res.json({ questions: topics.map(topic => topic.question), aiEnabled: Boolean(localModel()) });
 });
 
 const questionLimiter = rateLimit({
@@ -31,9 +34,9 @@ router.post("/", questionLimiter, async (req, res) => {
     const guide = findGuideAnswer(question);
     if (guide) return res.json({ answer: guide.answer, source: guide.source });
 
-    const key = apiKey();
-    if (!key) {
-        return res.status(503).json({ error: "AI is currently unavailable. Choose a sample question to open the advising guide." });
+    const model = localModel();
+    if (!model) {
+        return res.status(503).json({ error: "Set OLLAMA_MODEL to a downloaded local model, or choose a sample question." });
     }
 
     try {
@@ -46,22 +49,14 @@ router.post("/", questionLimiter, async (req, res) => {
             ...course,
             prerequisites: (course.prerequisites || []).map(prerequisite => prerequisite.code)
         }));
-        const answer = await askOpenAI(question, catalogue, {
-            apiKey: key,
-            model: process.env.OPENAI_MODEL?.trim() || "gpt-6.1-terra"
-        });
+        const answer = await askOllama(question, catalogue, model);
         return res.json({ answer });
     } catch (error) {
-        console.error("Academic advisor request failed:", error.name,
-            error.providerStatus ? `OpenAI HTTP ${error.providerStatus}` : "", error.quotaCode || "");
-        if (error.providerStatus === 429) {
-            return res.status(503).json({
-                error: error.quotaCode
-                    ? "The AI advisor has reached its OpenAI usage limit. Ask the project owner to check API billing and usage limits, or choose a sample question."
-                    : "OpenAI is limiting requests. Try again later or choose a sample question."
-            });
+        console.error("Academic advisor request failed:", error.name, error.ollamaStatus || "");
+        if (error.ollamaStatus === 404) {
+            return res.status(503).json({ error: "The local Ollama model is missing. Download the configured model or choose a sample question." });
         }
-        return res.status(502).json({ error: "The AI advisor could not answer right now. Try again or choose a sample question." });
+        return res.status(503).json({ error: "The local AI advisor could not answer. Check that Ollama is running, or choose a sample question." });
     }
 });
 

@@ -69,16 +69,6 @@ function DemoNotice({ ctx }) {
   return <Notice kind="warning">Back on Track needs the live server. Sign in with a real account to use it.</Notice>;
 }
 
-function UrgentHelp() {
-  return (
-    <Notice kind="warning">
-      <strong>Need urgent help?</strong> If you are in danger or thinking about harming yourself, call emergency
-      services (123 for an ambulance in Egypt) or go to the nearest hospital, and tell someone you trust.
-      Counseling appointments are not an emergency service.
-    </Notice>
-  );
-}
-
 // Runs an action with busy/error state and a toast on success.
 function useAction(ctx) {
   const [busy, setBusy] = useState(false);
@@ -135,7 +125,6 @@ export function BackOnTrackStudent({ ctx }) {
               </p>
             </Panel>
           )}
-          <UrgentHelp />
         </div>
       )}
     </>

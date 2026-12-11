@@ -32,6 +32,7 @@ import { ScheduleActivityHistory } from "./scheduleActivity.jsx";
 import { TEACHING_DAYS, teachingPeriodFor } from "./scheduleDays.js";
 import { ScheduleGrid } from "./ScheduleGrid.jsx";
 import { CalendarSyncAction } from "./calendarSync.jsx";
+import { StudentSupportTab } from "./backOnTrack.jsx";
 export const DAYS = TEACHING_DAYS;
 export function termsFrom(offerings) {
   return [
@@ -364,6 +365,8 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
     ...(student.studentType === "advising" && (ctx.role === "coordinator" ||
       (ctx.role === "advisor" && idOf(current.assignedAdvisor) === idOf(ctx.user)))
       ? ["bachelor project"] : []),
+    // Sprint 3: Back on Track (referral status, recommendations, counselor assignment; never private data)
+    ...(["advisor", "coordinator", "administrator"].includes(ctx.role) ? ["back on track"] : []),
   ];
   return (
     <section className="student-record">
@@ -597,6 +600,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
       {tab === "history" && !ctx.demo && <h2 className="student-tab-title">Academic history</h2>}
       {tab === "history" && <AcademicHistory student={current} ctx={ctx} />}{" "}
       {tab === "schedule-activity" && <ScheduleActivityHistory student={current} ctx={ctx} />}
+      {tab === "back on track" && <StudentSupportTab student={current} ctx={ctx} />}
       {confirm && (
         <Confirm
           title="Change account access?"

@@ -65,12 +65,14 @@ test("student advisor serves guide answers and grounds custom questions in catal
         const body = JSON.parse(request.body);
         assert.equal(body.stream, false);
         assert.equal(body.think, false);
+        assert.deepEqual(body.format.required, ["answer"]);
         assert.equal(body.model, "qwen3:4b");
         assert.equal(body.messages[0].role, "system");
         assert.deepEqual(JSON.parse(body.messages[0].content.split("\n").at(-1)).courseCatalogue,
             [{ code: "CSEN202", prerequisites: ["CSEN102"] }]);
         assert.deepEqual(body.messages[1], { role: "user", content: "What does CSEN202 require?" });
-        return Response.json({ done: true, message: { role: "assistant", content: "Template reasoning text.\n</think>\nCSEN202 requires CSEN102." } });
+        const content = "Template reasoning text.\n</think>\n" + JSON.stringify({ answer: "CSEN202 requires CSEN102." });
+        return Response.json({ done: true, message: { role: "assistant", content } });
     });
     assert.equal((await (await call("normal_student")).json()).aiEnabled, true);
     const ai = await call("normal_student", "What does CSEN202 require?");
@@ -95,6 +97,11 @@ test("student advisor serves guide answers and grounds custom questions in catal
     }));
     const truncated = await call("normal_student", "How many credits does CSEN202 have?");
     assert.equal(truncated.status, 503);
-    assert.doesNotMatch((await truncated.json()).error, /Unfinished model reasoning/);
+    assert.match((await truncated.json()).error, /Ollama returned an incomplete answer/);
+
+    provider.mock.mockImplementation(async () => Response.json({ done: true, message: { content: "unstructured text" } }));
+    const malformed = await call("normal_student", "How many credits does CSEN202 have?");
+    assert.equal(malformed.status, 503);
+    assert.match((await malformed.json()).error, /Ollama returned an incomplete answer/);
     assert.equal((await call("normal_student", info.questions[2])).status, 200);
 });

@@ -52,9 +52,15 @@ router.post("/", questionLimiter, async (req, res) => {
         const answer = await askOllama(question, catalogue, model);
         return res.json({ answer });
     } catch (error) {
-        console.error("Academic advisor request failed:", error.name, error.ollamaStatus || "");
+        console.error("Academic advisor request failed:", error.name, error.ollamaStatus || error.code || "");
         if (error.ollamaStatus === 404) {
             return res.status(503).json({ error: "The local Ollama model is missing. Download the configured model or choose a sample question." });
+        }
+        if (error.code === "OLLAMA_INCOMPLETE_ANSWER") {
+            return res.status(503).json({ error: "Ollama returned an incomplete answer. Try a more specific question or choose a sample question." });
+        }
+        if (error.name === "TimeoutError") {
+            return res.status(503).json({ error: "Ollama took too long to answer. Try again once the model has loaded, or choose a sample question." });
         }
         return res.status(503).json({ error: "The local AI advisor could not answer. Check that Ollama is running, or choose a sample question." });
     }

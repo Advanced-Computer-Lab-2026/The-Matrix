@@ -24,5 +24,6 @@ router.delete('/slots/:id', advisor, handle(req => service.changeSlot(req.user, 
 router.get('/', handle(req => service.list(req.user, req.query)));
 router.post('/', student, handle(req => service.book(req.user, req.body || {}), 201));
 router.get('/:id', handle(req => service.detail(req.user, req.params.id)));
-router.post('/:id/cancel', advisor, handle(req => service.cancel(req.user, req.params.id, req.body || {})));
+router.post('/:id/reschedule', student, handle(req => service.book(req.user, { ...(req.body || {}), rescheduleId: req.params.id })));
+router.post('/:id/cancel', handle(req => service.cancel(req.user, req.params.id, req.body || {})));
 module.exports = router;

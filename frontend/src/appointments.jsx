@@ -1,9 +1,10 @@
+import { StudentAppointments } from './StudentAppointments.jsx';
 import React, { useEffect, useState } from 'react';
 import { Button } from '@mui/material';
 import { PageTitle } from './App.jsx';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, Notice, Panel, Select, Table, Tabs, useResource } from './components.jsx';
 import { AdvisorCalendar } from './AdvisorCalendar.jsx';
-import { AddToCalendar, SyncCalendar } from './personalCalendar.jsx';
+import { AddToCalendar } from './personalCalendar.jsx';
 import './appointments.css';
 
 const base = '/advising-appointments';
@@ -17,108 +18,6 @@ const rangeQuery = range => new URLSearchParams(Object.entries(range).filter(([,
 
 export function AdvisingAppointments({ ctx }) {
   return ctx.role === 'advisor' ? <AdvisorCalendar ctx={ctx} /> : <StudentAppointments ctx={ctx} />;
-}
-
-function StudentAppointments({ ctx }) {
-  const [tab, setTab] = useState('available');
-  const [view, setView] = useState('upcoming');
-  const [status, setStatus] = useState('');
-  const [date, setDate] = useState('');
-  const [range, setRange] = useState({ from: '', to: '' });
-  const [revision, setRevision] = useState(0);
-  const [editor, setEditor] = useState(null);
-  const [confirmed, setConfirmed] = useState(null);
-  const refresh = () => setRevision(value => value + 1);
-  useEffect(() => {
-    const timer = setInterval(() => setRevision(value => value + 1), 30000);
-    return () => clearInterval(timer);
-  }, []);
-  const availability = useResource(signal => ctx.api(`${base}/availability?${rangeQuery(range)}`, { signal }),
-    [ctx.api, range.from, range.to, revision]);
-  const history = useResource(signal => ctx.api(`${base}?${rangeQuery({ view, status, date })}`, { signal }),
-    [ctx.api, view, status, date, revision]);
-  const timeZone = availability.data?.timeZone || history.data?.timeZone || 'Africa/Cairo';
-  const today = localInput(new Date(), timeZone).slice(0, 10);
-  async function mutate(path, method, body) {
-    try {
-      const result = await ctx.api(base + path, { method, ...(body ? { body } : {}) });
-      ctx.notify(result.message);
-      refresh();
-      return result;
-    } catch (error) {
-      refresh();
-      throw error;
-    }
-  }
-  const slots = availability.data?.slots || [];
-  const rows = history.data?.appointments || [];
-  const slotActions = row => <Button variant="contained" onClick={() => setEditor({ kind: 'book', record: row })}>Book Appointment</Button>;
-  return <>
-    <PageTitle title="Advising appointments" description="Book a meeting with your assigned academic advisor and keep track of your appointments."
-      action={<SyncCalendar ctx={ctx} />} />
-    {confirmed && <Notice kind="success" action={<AddToCalendar ctx={ctx} kind="appointment" id={confirmed._id} />}>
-      Appointment confirmed for {when(confirmed)}.
-    </Notice>}
-    <Tabs label="Advising appointments sections" value={tab} onChange={setTab}
-      tabs={[['available', 'Book an appointment'], ['appointments', 'My appointments']]} />
-    <p className="muted">Times are shown in the university timezone: {timeZone}.</p>
-    {tab === 'appointments' ? <>
-      <div className="appointment-filters">
-        <Select label="Show" value={view} onChange={setView} empty={null} options={[
-          { value: 'upcoming', label: 'Upcoming' }, { value: 'previous', label: 'Previous' }, { value: 'all', label: 'All appointments' },
-        ]} />
-        <Select label="Status" value={status} onChange={setStatus} empty="All statuses" options={['Confirmed', 'Cancelled', 'Completed']} />
-        <Field label="Meeting date"><input type="date" value={date} onChange={event => setDate(event.target.value)} /></Field>
-        {(date || status) && <Button onClick={() => { setDate(''); setStatus(''); }}>Clear filters</Button>}
-      </div>
-      <ErrorBox error={history.error} />
-      {history.loading ? <Loading /> : !history.error && <Panel title="Your appointments">
-        <Table label="Advising appointments" rows={rows} empty="No appointments match these filters." columns={[
-          { label: 'Advisor', render: row => row.advisorName },
-          { label: 'Meeting', render: row => <><b>{when(row)} – {endTime(row)}</b><small>{row.duration} minutes · {row.timeZone}</small><small>{row.location || 'Location to be arranged'}</small></> },
-          { label: 'Reason', render: row => <div className="appointment-reason">{row.reason}</div> },
-          { label: 'Status', render: row => <><Badge>{row.status}</Badge>{row.cancellationReason && <p className="appointment-reason"><b>Cancellation reason:</b> {row.cancellationReason}</p>}
-            {row.status === 'Confirmed' && <AddToCalendar ctx={ctx} kind="appointment" id={row._id} />}</> },
-        ]} />
-      </Panel>}
-    </> : <>
-      <ErrorBox error={availability.error} />
-      {availability.loading ? <Loading /> : !availability.error && (<>
-        <Panel title={`Your advisor: ${availability.data?.advisor?.fullName || ''}`}>
-          <div className="appointment-filters">
-            <Field label="From date"><input type="date" min={today} value={range.from} onChange={event => setRange({ ...range, from: event.target.value })} /></Field>
-            <Field label="Through date"><input type="date" min={range.from || today} value={range.to} onChange={event => setRange({ ...range, to: event.target.value })} /></Field>
-            {(range.from || range.to) && <Button onClick={() => setRange({ from: '', to: '' })}>Reset dates</Button>}
-          </div>
-          <p className="muted">Showing {availability.data?.from} through {availability.data?.to}.</p>
-          <Notice>Select a time and enter your meeting reason. Your appointment is confirmed immediately.</Notice>
-          {!slots.length ? <Empty title="No available appointment slots">Your advisor has no available slots in this date range. Try another range or check again later.</Empty>
-            : <>
-            <div className="appointment-slot-table"><Table label="Advising appointment slots" rows={slots} columns={[
-              { label: 'Date and time', render: row => <><b>{when(row)} – {endTime(row)}</b><small>{row.timeZone}</small></> },
-              { label: 'Duration', render: row => `${row.duration} minutes` },
-              { label: 'Location', render: row => row.location || 'To be arranged' },
-              { label: 'Actions', render: slotActions },
-            ]} /></div>
-            <div className="appointment-slot-cards" aria-label="Advising appointment slots">
-              {slots.map(slot => <article key={slot._id}>
-                <b>{when(slot)} – {endTime(slot)}</b>
-                <p>{slot.duration} minutes · {slot.timeZone}</p>
-                <p>{slot.location || 'Location to be arranged'}</p>
-                {slotActions(slot)}
-              </article>)}
-            </div>
-            </>}
-        </Panel>
-      </>)}
-    </>}
-    {editor && <AppointmentEditor key={`${editor.kind}:${editor.record._id || 'new'}`} editor={editor} timeZone={timeZone} today={today}
-      onClose={() => setEditor(null)} onSave={async body => {
-        const result = await mutate('', 'POST', { slotId: editor.record._id, ...body });
-        setConfirmed(result.appointment);
-        setTab('appointments'); setView('upcoming'); setDate(''); setStatus('');
-      }} />}
-  </>;
 }
 
 export function AppointmentEditor({ editor: { kind, record }, timeZone, today, onSave, onClose }) {

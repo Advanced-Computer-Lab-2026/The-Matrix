@@ -8,7 +8,7 @@
 
 .opportunity-workspace {
   display: grid;
-  grid-template-columns: minmax(230px, 0.85fr) minmax(0, 1.55fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   align-items: start;
   gap: 16px;
 }
@@ -67,11 +67,11 @@
 .opportunity-results li:has(.opportunity-bookmark) .opportunity-choice { padding-inline-end: 48px; }
 
 .opportunity-choice:hover, .opportunity-choice[aria-pressed="true"] {
-  border-color: #367b77;
-  background: #edf5f1;
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 8%, var(--paper));
 }
 
-.opportunity-choice[aria-pressed="true"] { box-shadow: inset 3px 0 #276e68; }
+.opportunity-choice[aria-pressed="true"] { box-shadow: inset 3px 0 var(--teal); }
 .opportunity-choice:focus-visible { outline: 2px solid #17645d; outline-offset: 2px; }
 .opportunity-choice strong, .opportunity-detail, .application-card { overflow-wrap: anywhere; }
 .opportunity-choice small, .opportunity-eligibility small { color: #4d625f; }
@@ -148,7 +148,7 @@
 .opportunity-form-set legend { padding-inline: 4px; font-weight: 700; }
 .opportunity-form-set p { margin: 0 0 8px; }
 
-.application-list { display: grid; gap: 12px; max-width: 940px; margin: 16px 0; }
+.application-list { display: grid; gap: 12px; margin: 16px 0; }
 .application-interview, .application-note { padding: 6px 12px; border-radius: 8px; background: #f1f6f3; }
 .application-interview { margin-block: 8px; }
 .application-interview h3 { margin-top: 3px; }
@@ -159,11 +159,122 @@
 .application-history p { white-space: pre-wrap; }
 .application-empty { margin: 16px 0; }
 
+.submitted-opportunity { position:relative; min-width:0; background:var(--paper); }
+.opportunity-workspace { gap:20px; }
+.opportunity-workspace > .opportunity-detail { border:1px solid var(--border); border-radius:10px; padding:20px; margin:0; background:var(--paper); color:var(--navy); }
+.opportunity-results { padding:0 0 4px; align-content:start; }
+.opportunity-choice { padding:12px 14px; gap:3px; border-radius:7px; transition:background .16s ease,border-color .16s ease; }
+.opportunity-choice:hover { background:color-mix(in srgb,var(--teal) 3%,var(--paper)); border-color:color-mix(in srgb,var(--teal) 30%,var(--border)); }
+.opportunity-choice[aria-pressed="true"] { background:color-mix(in srgb,var(--teal) 4%,var(--paper)); border-color:color-mix(in srgb,var(--teal) 22%,var(--border)); box-shadow:none; }
+.opportunity-choice strong { font-size:.94rem; line-height:1.4; margin:3px 0 0; }
+.opportunity-choice .opportunity-type { display:flex; gap:7px; align-items:center; background:none; padding:0; font-weight:500; color:var(--muted); font-size:.78rem; }
+.opportunity-choice .opportunity-type svg { width:17px; color:var(--teal); }
+.opportunity-course-code { font-size:.8rem; color:var(--muted); }
+.opportunity-choice small { font-size:.75rem; line-height:1.4; }
+.opportunity-choice .opportunity-applied { color:var(--teal); }
+.opportunity-choice .opportunity-deadline-today { font-weight:500; }
+.opportunity-detail .opportunity-title-row { justify-content:flex-start; flex-wrap:nowrap; align-items:center; gap:12px; padding-right:38px; position:relative; }
+.submitted-icon { display:grid; place-items:center; width:38px; height:38px; border-radius:7px; background:var(--teal-soft); color:var(--teal); flex-shrink:0; }
+.submitted-icon svg { width:23px; height:23px; }
+.opportunity-heading { min-width:0; }
+.opportunity-detail .opportunity-heading h2 { font-size:clamp(1.1rem,1.5vw,1.4rem); line-height:1.35; margin:3px 0; color:var(--navy); }
+.opportunity-detail .opportunity-type { background:none; padding:0; color:var(--muted); font-size:.78rem; font-weight:500; }
+.opportunity-heading small { font-size:.8rem; color:var(--muted); }
+.opportunity-bookmark { width:32px; height:32px; inset:7px 7px auto auto; color:var(--muted); transition:background .16s,color .16s; }
+.opportunity-bookmark[aria-pressed="true"] { color:var(--teal); }
+.opportunity-title-row .opportunity-bookmark { inset:50% 0 auto auto; transform:translateY(-50%); }
+.opportunity-detail .opportunity-facts { display:flex; flex-wrap:wrap; gap:10px 22px; margin:16px 0; padding:0; border:0; }
+.opportunity-facts > div { display:flex; align-items:center; gap:7px; min-width:0; }
+.opportunity-facts dt { display:flex; flex-shrink:0; color:var(--muted); }
+.opportunity-facts dd { font-size:.84rem; font-weight:400; margin:0; }
+.opportunity-facts .opportunity-closing { color:#8a5b2c; }
+.opportunity-facts .opportunity-closing dt { color:inherit; }
+.opportunity-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.submission-notice { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:12px 14px; border-radius:6px; background:var(--surface-subtle); }
+.submission-notice strong { font-size:.85rem; font-weight:600; }
+.opportunity-detail .submission-notice p { margin:3px 0 0; color:var(--muted); font-size:.8rem; line-height:1.5; }
+.submission-notice .MuiButton-root { flex-shrink:0; display:inline-flex; align-items:center; padding:4px 0; min-height:32px; border:0; color:var(--teal); gap:6px; white-space:nowrap; text-transform:none; font-size:.8rem; }
+.submission-notice .MuiButton-root:hover { background:color-mix(in srgb,var(--teal) 6%,transparent); }
+.opportunity-detail h3 { font-size:.95rem; margin:20px 0 7px; }
+.opportunity-detail .opportunity-description { font-size:.88rem; line-height:1.65; }
+.opportunity-detail .opportunity-apply-actions { margin-top:12px; }
+.opportunity-detail .opportunity-navigation-link,.opportunity-detail .opportunity-event-link { color:var(--teal); text-transform:none; }
+.opportunity-related-event { display:flex; align-items:center; gap:12px; border-top:1px solid var(--border); padding-top:16px; margin-top:16px; }
+.opportunity-related-event > div:not(.event-poster) { display:grid; gap:3px; flex:1; min-width:0; }
+.opportunity-related-event small,.opportunity-related-event span { font-size:.75rem; color:var(--muted); }
+.opportunity-related-event strong { font-size:.85rem; line-height:1.4; }
+.opportunity-related-event .event-poster-thumbnail { width:48px; height:58px; flex:0 0 48px; overflow:hidden; border-radius:5px; background:var(--surface-subtle); }
+.opportunity-related-event img { width:100%; height:100%; object-fit:cover; }
+.opportunity-related-event .MuiButton-root { flex-shrink:0; border:0; padding:4px 0; gap:6px; min-height:32px; font-size:.8rem; }
+@media(prefers-reduced-motion:reduce) { .opportunity-choice,.opportunity-bookmark { transition:none; } }
+
+#opportunity-application {
+  margin-top: 18px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+#application-heading { scroll-margin-block: 5rem; }
+#opportunity-application .application-submit-actions {
+  display: flex;
+  flex-flow: row nowrap;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: 8px;
+}
+.application-list > header { align-items: center; }
+.application-list > header h2 { margin: 0; }
+.application-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 22px 0;
+}
+.application-progress li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: clamp(.72rem, 2vw, .95rem);
+}
+.application-progress li + li::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--border);
+}
+.application-progress li span {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--navy);
+}
+.application-progress li[data-reached="true"] span,
+.application-progress li[data-reached="true"] + li[data-reached="true"]::before {
+  background: var(--teal);
+  color: white;
+}
+.application-progress [aria-current="step"] { color: var(--navy); font-weight: 700; }
+
 @media (max-width: 850px) {
   .opportunity-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .opportunity-workspace { grid-template-columns: minmax(0, 1fr); }
+  .opportunity-workspace { grid-template-columns: minmax(0, 1fr); height:auto; }
+  .opportunity-results { padding:0; }
+  .opportunity-workspace > .opportunity-detail { padding:16px; }
+  .submission-notice { flex-wrap:wrap; gap:6px; }
+  .opportunity-related-event { flex-wrap:wrap; }
+  .opportunity-related-event .opportunity-event-link { margin-left:auto; }
   .opportunity-browser:not(.has-selection) .opportunity-detail,
   .opportunity-browser.has-selection .opportunity-results,
   .opportunity-browser.has-selection .opportunity-filters { display: none; }
@@ -175,4 +286,13 @@
 }
 @media (max-width: 380px) {
   .opportunity-filters { grid-template-columns: minmax(0, 1fr); }
+}
+/* Keep normal page scrolling without a visible scrollbar on opportunities. */
+html:has(.opportunity-browser),
+body:has(.opportunity-browser) {
+  scrollbar-width: none;
+}
+html:has(.opportunity-browser)::-webkit-scrollbar,
+body:has(.opportunity-browser)::-webkit-scrollbar {
+  display: none;
 }

@@ -42,6 +42,7 @@ const calendarConnectionSchema = new mongoose.Schema(
         },
 
         // The dedicated "GUC schedule" calendar created in the student's account.
+        personalCalendarId: String,
         calendarId: {
             type: String,
             default: null

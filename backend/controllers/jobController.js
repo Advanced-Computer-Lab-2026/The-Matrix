@@ -193,7 +193,8 @@ async function relatedEvent(req, res) {
     try {
         if (!mongoose.isObjectIdOrHexString(req.params.id)) fail(400, "Invalid job ID");
         const event = await CampusEvent.findOne({ usherJob: req.params.id, status: { $in: ["Published", "Cancelled"] },
-            audience: { $in: ["everyone", "students"] } }).select("_id title").lean();
+            audience: { $in: ["everyone", "students"] } }).select("_id title organizer updatedAt poster.contentType").lean();
+        if (event) { event.hasPoster = Boolean(event.poster?.contentType); delete event.poster; }
         return res.json({ event });
     } catch (error) { return sendError(res, error, "Failed to load the related event"); }
 }

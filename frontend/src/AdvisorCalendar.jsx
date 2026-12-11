@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Drawer } from '@mui/material';
-import { AddToCalendar, SyncCalendar } from './personalCalendar.jsx';
+import { AddToCalendar } from './personalCalendar.jsx';
 import { ActionIconButton, Confirm, ErrorBox, Field, Loading, Modal, useResource } from './components.jsx';
 import { AppointmentEditor } from './appointments.jsx';
 import './advisorCalendar.css';
@@ -116,7 +116,7 @@ export function AdvisorCalendar({ctx}) {
   const agenda=rows.filter(r=>r.status==='Confirmed' && new Date(r.endsAt)>now);
   return <div className="ac-workspace">
     <header className="ac-title"><div><h1>Advising appointments</h1><small>Manage your availability and student meetings.</small></div>
-      <div className="personal-calendar-actions"><SyncCalendar ctx={ctx} /><Button variant="contained" onClick={openHours}>Set availability</Button></div></header>
+      <div className="personal-calendar-actions"><AddToCalendar ctx={ctx} kind="advisor" /><Button variant="contained" onClick={openHours}>Set availability</Button></div></header>
     <ErrorBox error={meetings.error||availability.error}/>
     <div className="ac-layout"><aside>
       <div className="ac-controls"><strong>{label(month,{month:'long',year:'numeric'})}</strong><button aria-label="Previous month" onClick={()=>select(moveMonth(month,-1))}>‹</button><button aria-label="Next month" onClick={()=>select(moveMonth(month,1))}>›</button></div>
@@ -135,7 +135,6 @@ export function AdvisorCalendar({ctx}) {
     <Drawer anchor="right" open={!!active} onClose={()=>setActive(null)}>{active&&<div className="ac-drawer"><div className="ac-controls"><h2>{active.status?'Meeting details':'Appointment slot'}</h2><Button onClick={()=>setActive(null)}>Close</Button></div><h3>{rowName(active)}</h3><p>{active.studentId}</p>
     <dl>{Object.entries({Status:category(active),Date:dateKey(active.startsAt,zone),Time:time(active.startsAt,zone)+'–'+time(active.endsAt,zone)+' · '+zone,Location:active.location||'To be arranged',Reason:active.reason,'Cancellation reason':active.cancellationReason}).filter(([,v])=>v).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {active.status==='Confirmed'&&new Date(active.startsAt)>now&&<Button color="error" onClick={()=>edit({kind:'cancel',record:active})}>Cancel appointment</Button>}
-    {active.status==='Confirmed'&&<AddToCalendar ctx={ctx} kind="appointment" id={active._id}/>}
     {!active.status&&<><Button onClick={()=>edit({kind:'slot',record:active})}>Edit slot</Button>
     {!blocked.includes(dateKey(active.startsAt,zone))&&<Button onClick={()=>ask({title:active.blocked?'Reopen slot':'Block slot',path:'/slots/'+active._id,method:'PATCH',body:{blocked:!active.blocked}})}>{active.blocked?'Reopen slot':'Block slot'}</Button>}
     <Button color="error" onClick={()=>ask({title:'Remove slot',path:'/slots/'+active._id,method:'DELETE'})}>Remove slot</Button></>}</div>}</Drawer>

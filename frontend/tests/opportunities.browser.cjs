@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const { createRequire } = require("node:module");
 const { randomUUID } = require("node:crypto");
-const { existsSync, readFileSync } = require("node:fs");
+const http = require("node:http");
 const { resolve, join } = require("node:path");
 const { browserHarness, freePort, waitFor } = require("./browserHarness.cjs");
 
@@ -38,6 +38,7 @@ async function signIn(page, name) {
 }
 
 async function chooseJob(page, title) {
+  title = title === "QA Junior TA" ? "Algorithms" : title;
   await page.wait(`[...document.querySelectorAll(".opportunity-choice strong")].some(node => node.textContent === ${JSON.stringify(title)})`);
   await page.evaluate(`[...document.querySelectorAll(".opportunity-choice strong")].find(node => node.textContent === ${JSON.stringify(title)}).closest("button").click()`);
   await page.contains(title, 'document.querySelector(".opportunity-detail h2")');
@@ -50,7 +51,26 @@ async function openAppointments(page) {
 }
 
 (async () => {
-  const database = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  const database = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { downloadDir: join(root, ".cache/mongodb") } });
+  const added = new Map();
+  const provider = http.createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const json = body => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(body)); };
+    if (req.url === "/token") return json({ access_token: "test-token", refresh_token: "test-refresh", expires_in: 3600 });
+    if (req.url === "/calendars" || req.url === "/calendars/test-calendar") return json({ id: "test-calendar" });
+    if (req.url.startsWith("/calendars/test-calendar/events")) {
+      const event = JSON.parse(raw);
+      const id = event.id || req.url.split("/").pop();
+      if (req.method === "POST" && added.has(id)) { res.statusCode = 409; return json({}); }
+      added.set(id, event);
+      return json({ id });
+    }
+    res.statusCode = 404;
+    json({});
+  });
+  await new Promise(resolve => provider.listen(0, "127.0.0.1", resolve));
+  const providerUrl = "http://127.0.0.1:" + provider.address().port;
   try {
     const uri = database.getUri("matrix_opportunities_browser");
     await mongoose.connect(uri);
@@ -80,11 +100,12 @@ async function openAppointments(page) {
       createdBy: accounts.admin.user._id });
     await CampusEvent.create({ title: "QA Campus Fair", description: "A local test event", organizer: "QA Events", location: "Social Hub",
       startsAt: new Date(addDays(today, 18) + "T08:00Z"), endsAt: new Date(addDays(today, 18) + "T09:00Z"), status: "Published",
+      poster: { contentType: "image/png", data: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=", "base64") },
       createdBy: accounts.admin.user._id, usherJob: usher._id, audience: "students" });
     const backendPort = await freePort(), frontendPort = await freePort();
     const backendUrl = `http://127.0.0.1:${backendPort}`, frontendUrl = `http://127.0.0.1:${frontendPort}`;
     browser.start(process.execPath, ["server.js"], join(root, "backend"), { ...process.env, PORT: String(backendPort),
-      JWT_SECRET: randomUUID(), MONGO_URI: uri, SCHEDULED_JOBS_DISABLED: "true", SUMMER_REQUESTS_ENABLED: "false",
+      GOOGLE_CLIENT_ID: "test", GOOGLE_CLIENT_SECRET: "test", GOOGLE_OAUTH_TOKEN_URL: providerUrl + "/token", GOOGLE_CALENDAR_API_URL: providerUrl, JWT_SECRET: randomUUID(), MONGO_URI: uri, SCHEDULED_JOBS_DISABLED: "true", SUMMER_REQUESTS_ENABLED: "false",
       APPLICATION_PROTECTED_TESTING: "false", UNIVERSITY_TIMEZONE: zone, FRONTEND_URL: frontendUrl });
     browser.start(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", String(frontendPort), "--strictPort"],
       join(root, "frontend"), { ...process.env, API_PROXY_TARGET: backendUrl, VITE_API_BASE_URL: "" });
@@ -140,6 +161,9 @@ async function openAppointments(page) {
     await student.contains("Test connection temporarily unavailable");
     await student.button("Retry loading opportunities");
     await student.contains("Your academic record meets all the configured requirements.");
+    const split = await student.evaluate(`(() => {const grid=document.querySelector('.opportunity-workspace'); const [list,detail]=grid.children; return { ratio: list.getBoundingClientRect().width / grid.getBoundingClientRect().width, listScroll:getComputedStyle(list).overflowY,detailScroll:getComputedStyle(detail).overflowY };})()`);
+    assert.ok(split.ratio > .32 && split.ratio < .34);
+    assert.equal(split.listScroll, 'visible'); assert.equal(split.detailScroll, 'visible');
     await student.screenshot("opportunities-desktop");
     const search = 'input[type="search"]';
     await student.input(search, "not-an-existing-opportunity");
@@ -152,9 +176,12 @@ async function openAppointments(page) {
     await student.contains("No opportunities match these filters.");
     await student.input('select:has(option[value="ineligible"])', "");
     await student.input('select:has(option[value="matches"])', "matches");
-    assert.equal(await student.evaluate('document.querySelector(".opportunity-choice strong").textContent'), "QA Junior TA");
+    assert.equal(await student.evaluate('document.querySelector(".opportunity-choice strong").textContent'), "Algorithms");
     await chooseJob(student, "QA Campus Fair Ushers");
-    await student.button("View event");
+    await student.wait('document.querySelector(".opportunity-related-event img")?.naturalWidth > 0', 'real related event thumbnail');
+    assert.equal(await student.evaluate('document.querySelector(".opportunity-title-row .opportunity-event-link")'), null);
+    await student.screenshot("opportunities-event-preview");
+    await student.button("View event \u2192");
     await student.contains("QA Campus Fair", 'document.querySelector(".event-detail-shell")');
     await student.button("View usher opportunity");
     await student.contains("QA Campus Fair Ushers", 'document.querySelector(".job-summary-panel")');
@@ -167,11 +194,13 @@ async function openAppointments(page) {
     await student.button("Remove saved job: QA Junior TA");
     await student.button("Save job: QA Junior TA");
     await student.wait('document.querySelector(".opportunity-bookmark[aria-pressed=true]:not(:disabled)")');
+    assert.equal(await student.evaluate('document.querySelector(".opportunity-choice[aria-pressed=true]").parentElement.querySelector(".opportunity-bookmark").getAttribute("aria-pressed")'), 'true');
+    assert.equal(await student.evaluate('document.querySelector(".opportunity-detail .opportunity-bookmark").getAttribute("aria-pressed")'), 'true');
     await student.send("Page.reload");
     await signIn(student, "student");
     await student.button("Campus Opportunities");
     await student.button("Saved jobs");
-    await student.contains("QA Junior TA", 'document.querySelector(".opportunity-results")');
+    await student.contains("Algorithms", 'document.querySelector(".opportunity-results")');
     await other.button("Saved jobs");
     await other.contains("No saved jobs yet.");
     await other.button("Explore opportunities");
@@ -195,9 +224,22 @@ async function openAppointments(page) {
     await student.viewport(1440);
     await chooseJob(student, "QA Junior TA");
     await student.button("Apply now");
-    await student.input('[role="dialog"] input', "I enjoy helping classmates.");
-    await student.button("Send application", dialog);
+    await student.wait('document.activeElement?.id === "application-heading"', "inline application opened");
+    await student.button("Cancel", 'document.querySelector("#opportunity-application")');
+    await student.button("Apply now");
+    await student.input('#opportunity-application input', "I enjoy helping classmates.");
+    await student.button("Submit application", 'document.querySelector("#opportunity-application")');
     await student.contains("Pending", 'document.querySelector(".application-card")');
+    await connectFromButton(student);
+    assert.ok([...added.values()].some(event => event.summary === "Applied: QA Junior TA" && event.start.date));
+    await student.button("Explore opportunities");
+    await chooseJob(student, "QA Junior TA");
+    await student.contains("Pending review", 'document.querySelector(".submission-notice")');
+    assert.ok(await student.evaluate('getComputedStyle(document.querySelector(".is-submitted")).backgroundColor === getComputedStyle(document.querySelector(".submitted-opportunity")).backgroundColor'));
+    await student.screenshot("submitted-opportunity");
+    await student.evaluate('document.querySelector(".submission-notice button").click()');
+    await student.contains("Pending", 'document.querySelector(".application-card")');
+    await student.contains("Applied", 'document.querySelector(".application-progress [aria-current=step]")');
     await student.button("View history");
     await student.contains("Application submitted", 'document.querySelector(".application-history")');
     console.log("PASS responsive opportunities down to 320px, mobile focus restoration and application submission");
@@ -222,6 +264,7 @@ async function openAppointments(page) {
     await student.button("Explore opportunities");
     await student.button("My applications");
     await student.contains("10:00 (Cairo)");
+    await student.contains("Interview", 'document.querySelector(".application-progress [aria-current=step]")');
     await student.button("Request reschedule");
     await student.input('[role="dialog"] textarea', "After class, please.");
     await student.button("Send request", dialog);
@@ -239,28 +282,16 @@ async function openAppointments(page) {
     await student.viewport(1440);
     console.log("PASS staff review and interview, student responses, Cairo display and application history");
 
+    async function connectFromButton(page) {
+      await page.evaluate('window.open = url => { window.calendarConsent = url; return {}; }');
+      await page.button("Add to calendar");
+      await page.wait('Boolean(window.calendarConsent)', "Google consent");
+      const state = new URL(await page.evaluate("window.calendarConsent")).searchParams.get("state");
+      const callback = await fetch(backendUrl + "/api/calendar/google/callback?code=test&state=" + encodeURIComponent(state));
+      assert.match(await callback.text(), /outcome:"synced"/);
+    }
     await student.button("Add to calendar");
-    await student.contains("Google Calendar", dialog);
-    assert.match(await student.evaluate('[...document.querySelectorAll("[role=dialog] a")].find(link => link.textContent === "Google Calendar").href'), /20900102T080000Z/);
-    const outlook = await student.evaluate('[...document.querySelectorAll("[role=dialog] a")].filter(link => link.href.includes("outlook")).length');
-    assert.equal(outlook, 2);
-    await browser.command("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: output, browserContextId: student.browserContextId });
-    await student.button("Apple Calendar / download .ics", dialog);
-    const download = join(output, "linear-event.ics");
-    await waitFor(() => existsSync(download), "iCalendar download");
-    assert.match(readFileSync(download, "utf8"), /SUMMARY:Interview: QA Junior TA/);
-    await student.button("Close dialog", dialog);
-    await student.button("Sync calendar");
-    await student.button("Create subscription link", dialog);
-    await student.contains("Private subscription link", dialog);
-    const feed = await student.evaluate('document.querySelector("[role=dialog] input[readonly]").value');
-    assert.match(await (await fetch(feed)).text(), /SUMMARY:Interview: QA Junior TA/);
-    await student.screenshot("calendar-subscription");
-    await student.button("Revoke link", dialog);
-    await student.contains("Create subscription link", dialog);
-    assert.equal((await fetch(feed)).status, 404);
-    await student.button("Close dialog", dialog);
-
+    await waitFor(() => [...added.values()].some(event => event.summary === "Interview: QA Junior TA"), "scheduled interview");
     await admin.button("Review");
     await admin.button("Accept");
     await admin.button("Accept application", 'document.querySelector(".job-review-actions")');
@@ -270,41 +301,24 @@ async function openAppointments(page) {
     await student.contains("Accepted", 'document.querySelector(".application-card")');
     await student.contains("Work session", 'document.querySelector(".application-card")');
     await student.button("Add to calendar");
-    await student.contains("Google Calendar", dialog);
-    assert.match(await student.evaluate('[...document.querySelectorAll("[role=dialog] a")].find(link => link.textContent === "Google Calendar").href'), /20900109T080000Z/);
-    await student.button("Close dialog", dialog);
-
+    await waitFor(() => [...added.values()].some(event => event.summary === "Work session: QA Junior TA"), "accepted work session");
     await openAppointments(student);
-    await student.button("Book Appointment");
-    await student.input('[role="dialog"] textarea', "Private audit reason");
-    await student.button("Book Appointment", dialog);
-    await student.contains("Appointment confirmed for");
+    await student.wait('document.querySelector(".booking-time-grid button:not(:disabled)")');
+    await student.evaluate('document.querySelector(".booking-time-grid button:not(:disabled)").click()');
+    await student.button("Continue \u2192");
+    await student.input('.booking-review textarea', "Private audit reason");
+    await student.button("Confirm appointment");
+    await student.contains("Appointment confirmed");
     await student.button("Add to calendar");
-    await student.contains("Google Calendar", dialog);
-    await student.button("Close dialog", dialog);
+    await waitFor(() => [...added.values()].some(event => event.summary === "Advising appointment"), "confirmed appointment");
     await openAppointments(advisor);
-    await advisor.wait('document.querySelector(".ac-agenda button")', "advisor's booked appointment");
-    await advisor.evaluate('document.querySelector(".ac-agenda button").click()');
-    await advisor.wait('document.querySelector(".ac-item[data-kind=Confirmed] button")');
-    await advisor.evaluate('document.querySelector(".ac-item[data-kind=Confirmed] button").click()');
-    await advisor.button("Add to calendar");
-    await advisor.contains("Google Calendar", dialog);
-    await advisor.button("Close dialog", dialog);
-    await advisor.button("Close", 'document.querySelector(".ac-drawer")');
-    await advisor.button("Sync calendar");
-    await advisor.contains("Include recurring office hours", dialog);
-    await advisor.evaluate('document.querySelector("[role=dialog] input[type=checkbox]").click()');
-    await advisor.button("Create subscription link", dialog);
-    await advisor.contains("Private subscription link", dialog);
-    const advisorFeed = await advisor.evaluate('document.querySelector("[role=dialog] input[readonly]").value');
-    const data = await (await fetch(advisorFeed)).text();
-    assert.match(data, /SUMMARY:Advising appointment/);
-    assert.match(data, /SUMMARY:Advising office hours/);
-    assert.doesNotMatch(data, /Private audit reason|QA Junior TA/);
-    console.log("PASS calendar provider links, actual .ics download, feed revoke, booking confirmation and advisor office-hours opt-in");
+    await connectFromButton(advisor);
+    assert.doesNotMatch(JSON.stringify([...added.values()]), /Private audit reason/);
+    console.log("PASS Google consent, interview, accepted work session, confirmed appointment and advisor calendar");
     assert.deepEqual(browser.errors, []);
     console.log(`Browser evidence: ${output}`);
   } finally {
+    provider.close();
     await browser.close();
     await mongoose.disconnect();
     await database.stop();

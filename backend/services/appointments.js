@@ -5,7 +5,7 @@ const AppointmentEmail = require('../models/AppointmentEmail');
 const Student = require('../models/Student');
 const User = require('../models/User');
 const SupportCase = require('../models/SupportCase');
-const { universityTimeZone, localDate, addDays } = require('./calendarEvents');
+const { universityTimeZone, localDate, addDays, weekday } = require('./calendarEvents');
 const { fail, dateOnly, wallTime, startOfDate, text, hourFields, hourIntervals, makeSlots, overlaps, completionTime, MINUTE } = require('./appointmentTimes');
 const { queueMessages } = require('./appointmentMessages');
 const idOf = value => String(value?._id || value);
@@ -46,23 +46,49 @@ async function bookingAdvisor(student, session) {
 }
 const futureConfirmed = (advisor, now, session) => Appointment.find({ advisor, status: 'Confirmed', endsAt: { $gt: now } }).session(session).lean();
 
+async function studentConflicts(student, userId, session) {
+    const Schedule = require('../models/Schedule');
+    require('../models/Course'); require('../models/CourseOffering');
+    const Term = require('../models/AcademicTerm');
+    const term = await Term.findOne({ isActive: true }).session(session || null).lean();
+    const schedule = term && await Schedule.findOne({ student: student._id, term: term._id, status: 'Processed' })
+        .populate('courses.course', 'code').populate('courses.offering', 'slots').session(session || null).lean();
+    const meetings = await Appointment.find({ studentUser: userId, status: 'Confirmed' }).session(session || null).lean();
+    return slot => {
+        const conflicts = meetings.filter(row => overlaps(slot, row)).map(() => 'Conflicts with a confirmed appointment');
+        const date = localDate(slot.startsAt, slot.timeZone);
+        if (schedule && date >= localDate(term.teachingStart, slot.timeZone) && date <= localDate(term.teachingEnd, slot.timeZone)) {
+            for (const course of schedule.courses) {
+                const selected = new Set(course.selectedSlots.map(String));
+                for (const lesson of course.offering?.slots || []) {
+                    if (!selected.has(String(lesson._id)) || ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][weekday(date)] !== lesson.day) continue;
+                    if (overlaps(slot, { startsAt: wallTime(date, lesson.startTime, slot.timeZone), endsAt: wallTime(date, lesson.endTime, slot.timeZone) }))
+                        conflicts.push(`${course.course?.code || 'Class'} ${lesson.type}: ${lesson.startTime}?${lesson.endTime}`);
+                }
+            }
+        }
+        return conflicts;
+    };
+}
+
 async function availability(user, query = {}, now = new Date()) {
     const advisorRole = user.role === 'advisor';
     const student = advisorRole ? null : await assignedStudent(user._id);
     const advisor = await liveAdvisor(advisorRole ? user._id : (await bookingAdvisor(student)).id);
     const timeZone = universityTimeZone();
     const from = query.from ? dateOnly(query.from) : localDate(now, timeZone);
-    const to = query.to ? dateOnly(query.to) : addDays(from, 30);
+    const to = query.to ? dateOnly(query.to) : addDays(from, query.days === '366' ? 366 : 30);
     if (to < from || to > addDays(from, 366)) fail(400, 'Choose a date window of up to one year.');
     const calendar = await Calendar.findById(advisor._id).lean();
     const blockedDates = new Set(calendar?.blockedDates || []);
     const appointments = await Appointment.find({ advisor: advisor._id, status: 'Confirmed', endsAt: { $gt: now } })
         .select('startsAt endsAt').lean();
+    const conflictCheck = student ? await studentConflicts(student, user._id) : () => [];
     const slots = (calendar?.slots || []).filter(slot => slot.startsAt > now && (slot.bookable || (advisorRole && appointments.some(appointment => overlaps(slot, appointment))))
         && localDate(slot.startsAt, slot.timeZone) >= from && localDate(slot.startsAt, slot.timeZone) <= to)
         .map(slot => ({ ...slot, blocked: Boolean(slot.blocked || blockedDates.has(localDate(slot.startsAt, slot.timeZone))), available: slot.bookable && !slot.blocked && !blockedDates.has(localDate(slot.startsAt, slot.timeZone)) && !appointments.some(appointment => overlaps(slot, appointment)) }))
-        .filter(slot => advisorRole || slot.available).sort((a, b) => a.startsAt - b.startsAt);
-    return { advisor: { _id: advisor._id, fullName: advisor.fullName }, timeZone, from, to,
+        .filter(slot => advisorRole || query.days === '366' || slot.available).map(slot => ({ ...slot, conflicts: conflictCheck(slot) })).sort((a, b) => a.startsAt - b.startsAt);
+    return { advisor: { _id: advisor._id, fullName: advisor.fullName, roleLabel: 'Academic advisor' }, timeZone, from, to,
         blockedDates: advisorRole ? [...blockedDates] : undefined,
         hours: advisorRole ? calendar?.hours || [] : undefined, slots };
 }
@@ -149,8 +175,19 @@ async function book(user, body, now = new Date()) {
         if (!current) fail(409, 'Your assigned advisor changed. Reload availability.');
         if (target.viaSupport && idOf((await bookingAdvisor(current, session)).id) !== idOf(calendar._id)) fail(409, 'Your advisor changed. Reload availability.');
         const advisor = await liveAdvisor(calendar._id, session);
+        if (body.rescheduleId) {
+            validId(body.rescheduleId);
+            const previous = await Appointment.findOneAndUpdate({ _id: body.rescheduleId, studentUser: user._id, advisor: calendar._id, status: 'Confirmed', startsAt: { $gt: currentNow } },
+                { $set: { status: 'Cancelled', cancellationReason: 'Rescheduled', cancelledAt: currentNow } }, { returnDocument: 'after', session });
+            if (!previous) fail(409, 'Only your upcoming confirmed appointments can be rescheduled.');
+            if (idOf(previous.slotId) === body.slotId) fail(400, 'Choose a different appointment time.');
+            await AppointmentEmail.updateMany({ appointment: previous._id, kind: { $in: ['booking','reminder'] }, status: { $in: ['Pending','Failed'] } }, { $set: { status: 'Skipped' } }, { session });
+            await queueMessages(previous, 'cancellation', session, currentNow);
+        }
         const slot = calendar.slots.id(body.slotId);
         if (!slot || !slot.bookable || slot.blocked || calendar.blockedDates.includes(localDate(slot.startsAt, slot.timeZone)) || slot.startsAt <= currentNow) fail(409, 'This appointment slot is no longer available.');
+        const timetableConflicts = (await studentConflicts(current, user._id, session))(slot);
+        if (timetableConflicts.length) fail(409, timetableConflicts.join('; '));
         const conflicts = await Appointment.exists({ status: 'Confirmed', $or: [{ advisor: advisor._id }, { studentUser: user._id }],
             startsAt: { $lt: slot.endsAt }, endsAt: { $gt: slot.startsAt } }).session(session);
         if (conflicts) fail(409, 'This slot or your meeting time has already been booked. Please choose another.');
@@ -169,9 +206,11 @@ async function book(user, body, now = new Date()) {
 async function cancel(user, appointmentId, body, now = new Date()) {
     validId(appointmentId);
     const cancellationReason = text(body.reason, 'cancellation reason');
-    return locked(user._id, async (_calendar, session) => {
+    const owned = await Appointment.findOne({ _id: appointmentId, ...ownership(user) }).lean();
+    if (!owned) fail(409, 'Only your upcoming confirmed appointments can be cancelled.');
+    return locked(owned.advisor, async (_calendar, session) => {
         const currentNow = new Date(Math.max(+now, Date.now()));
-        const appointment = await Appointment.findOneAndUpdate({ _id: appointmentId, advisor: user._id, status: 'Confirmed', startsAt: { $gt: currentNow } },
+        const appointment = await Appointment.findOneAndUpdate({ _id: appointmentId, ...ownership(user), status: 'Confirmed', startsAt: { $gt: currentNow } },
             { $set: { status: 'Cancelled', cancellationReason, cancelledAt: currentNow } }, { returnDocument: 'after', session });
         if (!appointment) fail(409, 'Only your upcoming confirmed appointments can be cancelled.');
         await AppointmentEmail.updateMany({ appointment: appointment._id, kind: { $in: ['booking', 'reminder'] }, status: { $in: ['Pending', 'Failed'] } },

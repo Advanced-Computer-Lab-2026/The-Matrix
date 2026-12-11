@@ -59,6 +59,44 @@ test('Advising appointments on an isolated MongoDB replica set', {
         }
         const book = slot => api('student', 'POST', '', { slotId: slot._id, reason: 'Discuss my course choices' });
 
+        await t.test('student cancellation and atomic rescheduling enforce ownership and preserve the original on failure', async () => {
+            const { slots } = await fixture();
+            const original = (await book(slots[0])).appointment;
+            assert.equal((await api('outside', 'POST', `/${original._id}/reschedule`, { slotId: slots[1]._id, reason: 'Other time' })).status, 409);
+            assert.equal((await Appointment.findById(original._id)).status, 'Confirmed');
+            const occupied = await api('second', 'POST', '', { slotId: slots[1]._id, reason: 'Other student' });
+            assert.equal(occupied.status, 201);
+            assert.equal((await api('student', 'POST', `/${original._id}/reschedule`, { slotId: slots[1]._id, reason: 'Try occupied' })).status, 409);
+            assert.equal((await Appointment.findById(original._id)).status, 'Confirmed');
+            const moved = await api('student', 'POST', `/${original._id}/reschedule`, { slotId: slots[2]._id, reason: 'Graduation planning' });
+            assert.equal(moved.status, 200, JSON.stringify(moved));
+            assert.equal((await Appointment.findById(original._id)).status, 'Cancelled');
+            assert.equal(moved.appointment.reason, 'Graduation planning');
+            assert.equal((await api('outside', 'POST', `/${moved.appointment._id}/cancel`, { reason: 'Not mine' })).status, 409);
+            assert.equal((await api('student', 'POST', `/${moved.appointment._id}/cancel`, { reason: 'No longer needed' })).status, 200);
+        });
+
+        await t.test('lecture, tutorial and lab conflicts are explained in availability and rejected on confirmation', async () => {
+            const { slots } = await fixture();
+            const Schedule = require('../models/Schedule');
+            const Term = require('../models/AcademicTerm');
+            const Course = require('../models/Course');
+            const Offering = require('../models/CourseOffering');
+            const termId = new mongoose.Types.ObjectId(), courseId = new mongoose.Types.ObjectId(), offeringId = new mongoose.Types.ObjectId();
+            const student = await Student.findOne({ user: users.student._id });
+            await Term.collection.insertOne({ _id: termId, isActive: true, teachingStart: new Date('2090-01-01'), teachingEnd: new Date('2090-02-01') });
+            await Course.collection.insertOne({ _id: courseId, code: 'TEST101' });
+            const lessons = ['lecture','tutorial','lab'].map((type, i) => ({ _id: new mongoose.Types.ObjectId(), type, day: 'Monday', startTime: ['09:00','09:20','09:40'][i], endTime: ['09:20','09:40','10:00'][i] }));
+            await Offering.collection.insertOne({ _id: offeringId, slots: lessons });
+            await Schedule.collection.insertOne({ student: student._id, term: termId, status: 'Processed', courses: [{ course: courseId, offering: offeringId, selectedSlots: lessons.map(row => row._id) }] });
+            const available = await api('student', 'GET', '/availability?from=2090-01-02&to=2090-01-02');
+            for (let i=0;i<3;i++) {
+                assert.match(available.slots[i].conflicts.join(), new RegExp(lessons[i].type));
+                assert.equal((await book(slots[i])).status, 409);
+            }
+            assert.equal(await Appointment.countDocuments(), 0);
+        });
+
         await t.test('date and slot exceptions restrict booking and keep confirmed meetings across regeneration', async () => {
             const { hourId, slots } = await fixture();
             const path = '/exceptions/' + hours.startDate;
@@ -161,7 +199,7 @@ test('Advising appointments on an isolated MongoDB replica set', {
             const route = `/${appointment._id}/cancel`;
             assert.equal((await api('advisor', 'POST', route, { reason: ' ' })).status, 400);
             assert.equal((await api('other', 'POST', route, { reason: 'No' })).status, 409);
-            assert.equal((await api('student', 'POST', route, { reason: 'No' })).status, 403);
+            assert.equal((await api('outside', 'POST', route, { reason: 'No' })).status, 409);
             const cancelled = await api('advisor', 'POST', route, { reason: 'Department meeting' });
             assert.equal(cancelled.status, 200);
             assert.equal(cancelled.appointment.status, 'Cancelled');

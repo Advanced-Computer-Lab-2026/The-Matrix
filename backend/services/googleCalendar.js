@@ -109,14 +109,14 @@ async function api(accessToken, method, path, body) {
     return result;
 }
 
-async function ensureCalendar(accessToken, calendarId, { summary, timeZone }) {
+async function ensureCalendar(accessToken, calendarId, { summary, timeZone, description = "Weekly GUC class schedule synchronized by The Matrix advising platform." }) {
     if (calendarId) {
         const existing = await api(accessToken, "GET", `/calendars/${encodeURIComponent(calendarId)}`);
         if (existing.ok) return calendarId;
         if (![404, 410].includes(existing.status)) fail(502, "Google Calendar could not load the GUC schedule calendar");
     }
     const created = await api(accessToken, "POST", "/calendars", {
-        summary, timeZone, description: "Weekly GUC class schedule synchronized by The Matrix advising platform."
+        summary, timeZone, description
     });
     if (!created.ok || !created.body?.id) fail(502, "Google Calendar could not create the GUC schedule calendar");
     return created.body.id;
@@ -133,4 +133,12 @@ async function insertEvent(accessToken, calendarId, event) {
     return result.body.id;
 }
 
-module.exports = { SCOPE, isConfigured, authorizationUrl, exchangeCode, refresh, revoke, ensureCalendar, deleteEvent, insertEvent, config };
+async function putPersonalEvent(token, calendar, id, event) {
+    const path = `/calendars/${encodeURIComponent(calendar)}/events`;
+    const inserted = await api(token, "POST", path, { id, ...event });
+    if (inserted.ok) return;
+    if (inserted.status === 409 && (await api(token, "PUT", path + "/" + id, event)).ok) return;
+    fail(502, "Google Calendar could not save this event.");
+}
+
+module.exports = { SCOPE, isConfigured, authorizationUrl, exchangeCode, refresh, revoke, ensureCalendar, deleteEvent, insertEvent, putPersonalEvent, config };

@@ -146,6 +146,14 @@ const navigation = {
     ["profile", "My profile", "○"],
     ["notifications", "Notifications", "♧"],
   ],
+  counselor: [
+    ["home", "My students", "◈"],
+    ["counselor-students", "My students", "◈"],
+    ["counselor-availability", "My availability", "◷"],
+    ["profile", "My profile", "○"],
+    ["events", "Events", "◷"],
+    ["notifications", "Notifications", "♧"],
+  ],
 };
 const profileShortcuts = {
   normal_student: ["schedule", "swaps"],

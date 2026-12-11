@@ -13,3 +13,49 @@
   .appointment-slot-cards p { margin: 8px 0; }
   .appointment-slot-cards .MuiButton-root { margin-top: 8px; }
 }
+.student-appointments { width:100%; max-width:none; margin:0; min-width:0; }
+.booking-advisor { display:flex; align-items:center; gap:16px; padding:24px 0; border-bottom:1px solid #dfded6; }
+.booking-advisor h2 { margin:2px 0; font-size:23px; color:#152641; }
+.booking-advisor small,.booking-advisor span:not(.booking-avatar) { color:#53616a; }
+.booking-avatar { display:grid; place-items:center; background:#e7f3ef; color:#24766f; border-radius:50%; width:58px; height:58px; font-size:22px; font-weight:700; flex-shrink:0; }
+.booking-meta { margin-left:auto; text-align:right; font-size:14px; }
+.booking-steps { display:flex; justify-content:space-between; gap:20px; border-bottom:1px solid #dfded6; padding:16px 0; color:#68747b; }
+.booking-steps .active { color:#24766f; font-weight:700; }
+.booking-grid { display:grid; grid-template-columns:1fr 1fr; gap:40px; padding:12px 0 24px; }
+.booking-grid h2,.booking-review h2 { font-size:19px; margin:0 0 16px; }
+.booking-month { display:flex; justify-content:space-between; align-items:center; margin:10px 0; }
+.booking-month .MuiButton-root { min-width:36px; font-size:22px; border:0; }
+.booking-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; text-align:center; }
+.booking-calendar small { color:#53616a; padding:8px 0; }
+.booking-calendar button { aspect-ratio:1; width:min(100%,64px); justify-self:center; border:0; border-radius:5px; background:transparent; font:inherit; cursor:pointer; }
+.booking-calendar button.available { background:#e7f3ef; color:#195b55; font-weight:700; }
+.booking-calendar button:disabled { color:#92999e; cursor:default; }
+.booking-calendar button.selected,.booking-time-grid button.selected { background:#24766f; border-color:#24766f; color:white; }
+.booking-legend,.booking-timezone { font-size:13px; color:#53616a; }
+.booking-legend { color:#24766f; }
+.booking-times { border-left:1px solid #dfded6; padding-left:32px; }
+.booking-times h2 { min-height:28px; }
+.booking-time-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:20px 0; }
+.booking-time-grid button { border:1px solid #b9ccc7; border-radius:8px; background:white; color:#195b55; padding:12px 8px; cursor:pointer; font:inherit; font-size:14px; font-weight:700; transition:background .15s,border-color .15s; }
+.booking-time-grid small { display:block; font-weight:400; font-size:11px; margin-top:4px; }
+.booking-time-grid button:disabled { color:#68747b; background:#f4f2ed; border-style:dashed; cursor:default; }
+.booking-time-grid button.conflict { color:#9e3545; }
+.booking-calendar button:not(:disabled):hover,.booking-time-grid button:not(:disabled):hover { box-shadow:0 0 0 2px #24766f55; }
+.student-appointments button:focus-visible { outline:3px solid #24766f; outline-offset:3px; }
+.booking-review { width:100%; margin:24px 0; }
+.booking-review-details { background:#f7f6f1; border-left:3px solid #24766f; padding:16px 20px; margin-bottom:24px; border-radius:4px; }
+.booking-review-details p,.booking-summary p { margin:6px 0; }
+.booking-success { text-align:center; padding:40px 16px; }
+.booking-success h2 { color:#152641; }
+.booking-check { display:inline-grid; place-items:center; width:48px; height:48px; border-radius:50%; background:#e7f3ef; color:#24766f; font-size:28px; }
+.booking-success .appointment-actions { justify-content:center; margin-top:24px; }
+.booking-summary { display:flex; align-items:flex-start; gap:20px; padding:24px 0; border-bottom:1px solid #dfded6; }
+.booking-date { display:grid; text-align:center; background:#e7f3ef; color:#24766f; padding:10px 16px; border-radius:8px; }
+.booking-date strong { font-size:28px; }
+.booking-summary-body { flex:1; min-width:0; }
+.booking-summary .appointment-reason { max-width:none; margin:12px 0; }
+.booking-timezone { border-top:1px solid #dfded6; padding-top:16px; }
+@media(max-width:700px) { .booking-grid { grid-template-columns:1fr; gap:20px; }.booking-times { border-left:0; padding:20px 0 0; border-top:1px solid #dfded6; }.booking-summary{gap:12px;flex-wrap:wrap}.booking-advisor{flex-wrap:wrap}.booking-meta{margin-left:74px;text-align:left}.booking-time-grid{grid-template-columns:1fr 1fr} }
+
+#main-content:has(.student-appointments), #main-content:has(.ac-workspace) { width:100%; max-width:none; margin-inline:0; }
+.ac-workspace { max-width:none; width:100%; margin:0; }

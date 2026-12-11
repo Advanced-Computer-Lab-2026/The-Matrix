@@ -19,9 +19,12 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
     const SupportOffer = require("../models/SupportOffer");
     const SupportCase = require("../models/SupportCase");
     const Appointment = require("../models/AdvisingAppointment");
-    const { runMonitoring } = require("../services/backOnTrack");
+    const { runMonitoring, sendOfferReminders } = require("../services/backOnTrack");
 
-    const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { downloadDir: require("node:path").resolve(__dirname, "../../.cache/mongodb") } });
+    const mongo = await MongoMemoryReplSet.create({
+        replSet: { count: 1, args: ["--setParameter", "indexBuildMinAvailableDiskSpaceMB=64"] },
+        binary: { downloadDir: require("node:path").resolve(__dirname, "../../.cache/mongodb") }
+    });
     let server;
     const previousSecret = process.env.JWT_SECRET;
     process.env.JWT_SECRET = randomUUID();
@@ -76,6 +79,11 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
         await rec("karim", W24, "CSEN102", 1.5); await rec("karim", W25, "CSEN401", 1.5);
 
         await t.test("UC-4: the AI monitor flags Omar and Mona, not Karim, once per term", async () => {
+            const preview = await api("coordinator", "POST", "/monitoring/preview");
+            assert.equal(preview.status, 200);
+            assert.equal(preview.body.preview.emails, 2);
+            assert.equal(preview.body.preview.offers, 2);
+            assert.equal(await SupportOffer.countDocuments(), 0, "preview creates no offers");
             const sent = [];
             const summary = await runMonitoring({ mailer: async mail => { sent.push(mail); }, writer: async () => ({ body: "We noticed a change.", writtenBy: "template" }), delayMs: 0 });
             assert.equal(summary.offersCreated, 2);
@@ -93,7 +101,12 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
 
         await t.test("UC-4: staff start the monitor in the background and poll its progress", async () => {
             assert.equal((await api("advisor", "POST", "/monitoring/run")).status, 403);
-            const started = await api("coordinator", "POST", "/monitoring/run");
+            assert.equal((await api("coordinator", "POST", "/monitoring/run")).status, 400);
+            const { preview } = (await api("coordinator", "POST", "/monitoring/preview")).body;
+            assert.equal(preview.emails, 0, "already warned this term");
+            const confirmation = { previewId: preview.id, confirmed: true };
+            assert.equal((await api("admin", "POST", "/monitoring/run", confirmation)).status, 409, "a preview belongs to its creator");
+            const started = await api("coordinator", "POST", "/monitoring/run", confirmation);
             assert.equal(started.status, 202);
             assert.equal(started.body.status.running, true);
             let status;
@@ -105,12 +118,24 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
             assert.equal(status.running, false);
             assert.equal(status.summary.offersCreated, 0, "already warned this term");
             assert.equal(status.progress.step, "done");
+            const { history } = (await api("admin", "GET", "/monitoring/status")).body;
+            assert.equal(history[0].id, preview.id);
+            assert.equal(history[0].status, "completed");
+            assert.equal((await api("coordinator", "POST", "/monitoring/run", confirmation)).status, 409);
         });
 
         await t.test("UC-5, UC-6: the advisor offers support to their own student; Omar's case goes to his own advisor", async () => {
             const aiOffer = await SupportOffer.findOne({ student: students.omar._id, status: "pending" });
             assert.equal((await api("advisor", "GET", `/students/${students.omar._id}/status`)).body.pendingAiOffer, true);
-            assert.equal((await api("omar", "POST", `/offers/${aiOffer._id}/respond`, { decision: "dismiss" })).status, 200);
+            const deferred = await api("omar", "POST", `/offers/${aiOffer._id}/respond`, { decision: "remind" });
+            assert.equal(deferred.body.status, "pending");
+            assert.equal((await api("omar", "GET", "/me")).body.offer, null);
+            const reminderTime = new Date(Date.now() - 1000);
+            await SupportOffer.updateOne({ _id: aiOffer._id }, { $set: { remindAt: reminderTime } });
+            assert.equal((await sendOfferReminders()).sent, 1);
+            assert.equal((await sendOfferReminders()).sent, 0);
+            assert.equal((await api("omar", "GET", "/me")).body.offer.id, String(aiOffer._id));
+            assert.equal((await api("omar", "POST", `/offers/${aiOffer._id}/respond`, { decision: "decline" })).body.status, "declined");
             const after = await runMonitoring({ mailer: async () => { throw new Error("no"); }, writer: async () => ({ body: "x", writtenBy: "template" }), delayMs: 0 });
             assert.equal(after.offersCreated, 0, "a dismissed offer blocks a new AI email this term");
 
@@ -175,9 +200,22 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
             // Move the case open date and the meeting into the past.
             await SupportCase.collection.updateOne({ _id: new mongoose.Types.ObjectId(monaCaseId) }, { $set: { createdAt: new Date(Date.now() - 3 * 3600000) } });
             await Appointment.updateOne({ _id: monaMeetingId }, { $set: { startsAt: new Date(Date.now() - 3600000), endsAt: new Date(Date.now() - 1800000) } });
+            const studentProgress = async () => (await api("mona", "GET", "/me")).body;
+            const advisorProgress = async () => (await api("advisor2", "GET", "/advisor/cases")).body.cases.find(c => c.id === monaCaseId);
+            for (const progress of [await studentProgress(), await advisorProgress()]) {
+                assert.equal(progress.awaitingAttendance, true);
+                assert.equal(progress.meetingsHeld, 0);
+            }
             assert.equal((await api("advisor", "PUT", `/advisor/meetings/${monaMeetingId}/note`, { attendance: "attended", text: "x" })).status, 404, "only the meeting's advisor");
             assert.equal((await api("advisor2", "PUT", `/advisor/meetings/${monaMeetingId}/note`, { attendance: "attended" })).status, 400, "attended needs a note");
+            assert.equal((await api("advisor2", "PUT", `/advisor/meetings/${monaMeetingId}/note`, { attendance: "missed" })).status, 200);
+            for (const progress of [await studentProgress(), await advisorProgress()]) {
+                assert.equal(progress.awaitingAttendance, false);
+                assert.equal(progress.meetingsHeld, 0);
+            }
             assert.equal((await api("advisor2", "PUT", `/advisor/meetings/${monaMeetingId}/note`, { attendance: "attended", text: "Weak study routine before exams." })).status, 200);
+            assert.equal((await studentProgress()).meetingsHeld, 1);
+            assert.equal((await advisorProgress()).meetingsHeld, 1);
             assert.equal((await api("advisor2", "PUT", `/advisor/cases/${monaCaseId}/root-cause`, { causes: ["family"] })).status, 400);
             assert.equal((await api("advisor2", "PUT", `/advisor/cases/${monaCaseId}/root-cause`, { causes: ["study_skills", "schedule"] })).status, 200);
             const detail = await api("advisor2", "GET", `/advisor/cases/${monaCaseId}`);
@@ -207,16 +245,33 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
         await t.test("UC-3, UC-12, UC-13: catalog items in the plan, removed resources stay marked", async () => {
             const resource = await api("admin", "POST", "/resources", { name: "Study skills workshop", type: "workshop", schedule: "Tuesday 12:00", location: "Online" });
             assert.equal(resource.status, 201);
+            assert.equal((await api("coordinator", "GET", "/resources")).body.resources[0].id, resource.body.resource.id);
+            assert.equal((await api("coordinator", "DELETE", `/resources/${resource.body.resource.id}`)).status, 403);
             const item = await api("advisor2", "POST", `/advisor/cases/${monaCaseId}/plan`, { resourceId: resource.body.resource.id, goal: "attend every session" });
             assert.equal(item.status, 201);
-            assert.equal((await api("advisor2", "POST", `/advisor/cases/${monaCaseId}/plan`, { title: "Revise MATH203 weekly" })).status, 201);
+            const plan = `/advisor/cases/${monaCaseId}/plan`;
+            const custom = await api("advisor2", "POST", plan, { title: "Revise MATH203 weekly" });
+            assert.equal(custom.status, 201);
+            const edit = { title: "Review MATH203 exercises", goal: "Complete practice sheet", deadline: "2027-02-28" };
+            assert.equal((await api("advisor", "PATCH", `${plan}/${custom.body.item.id}`, edit)).status, 404);
+            assert.equal((await api("advisor2", "PATCH", `${plan}/${custom.body.item.id}`, { ...edit, deadline: "2027-02-30" })).status, 400);
+            assert.equal((await api("advisor2", "PATCH", `${plan}/${custom.body.item.id}`, edit)).status, 200);
+            const order = { ids: [custom.body.item.id, item.body.item.id], revision: 0 };
+            assert.equal((await api("advisor2", "PUT", `${plan}/order`, order)).status, 200);
+            assert.equal((await api("advisor2", "PUT", `${plan}/order`, order)).status, 409, "stale order cannot overwrite");
             assert.equal((await api("admin", "DELETE", `/resources/${resource.body.resource.id}`)).status, 200);
             assert.equal((await api("advisor2", "POST", `/advisor/cases/${monaCaseId}/plan`, { resourceId: resource.body.resource.id })).status, 404);
             const overview = await api("mona", "GET", "/me");
             assert.equal(overview.body.plan.length, 2);
-            assert.equal(overview.body.plan[0].noLongerOffered, true);
+            assert.equal(overview.body.plan[0].title, edit.title);
+            assert.equal(overview.body.plan[0].deadline, edit.deadline);
+            assert.equal(overview.body.plan[1].noLongerOffered, true);
             assert.equal((await api("omar", "PATCH", `/me/plan/${item.body.item.id}`, { status: "done" })).status, 404);
             assert.equal((await api("mona", "PATCH", `/me/plan/${item.body.item.id}`, { status: "in_progress" })).status, 200);
+            const activity = (await api("mona", "GET", "/me")).body.activity;
+            assert.ok(activity.some(event => event.label === "Plan step started" && event.detail === "Study skills workshop"));
+            assert.ok(activity.some(event => event.label === "Advising meeting attended"));
+            assert.doesNotMatch(JSON.stringify(activity), /Weak study routine/);
         });
 
         await t.test("UC-2: an Administrator reassigns; the old advisor's notes stay private", async () => {
@@ -231,6 +286,17 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
             const karim = await api("admin", "PUT", `/students/${students.karim._id}/advisor`, { advisorId: users.advisor2._id });
             assert.equal(karim.status, 200);
             assert.equal((await api("karim", "GET", "/me")).body.supportCase.advisor.name, "advisor2");
+            const omarCase = await api("admin", "PUT", `/students/${students.omar._id}/advisor`, { advisorId: users.advisor2._id });
+            assert.equal(omarCase.status, 200);
+            const availability = "/advising-appointments/availability?from=2090-01-02&to=2090-01-02";
+            assert.equal((await api("omar", "GET", availability)).body.advisor.fullName, "advisor");
+            const support = await api("omar", "GET", `${availability}&purpose=back-on-track`);
+            assert.equal(support.body.advisor.fullName, "advisor2");
+            const booked = await api("omar", "POST", "/advising-appointments", {
+                slotId: support.body.slots[1]._id, reason: "Academic progress", purpose: "back-on-track"
+            });
+            assert.equal(booked.status, 201, JSON.stringify(booked.body));
+            assert.equal(booked.body.appointment.supportCase, omarCase.body.caseId);
         });
 
         await t.test("UC-14: clearing transfer; UC-19 closing a case; UC-15 masked statistics", async () => {
@@ -245,13 +311,45 @@ test("Back on Track end to end on an isolated MongoDB", { skip: process.env.MATR
             const overview = (await api("mona", "GET", "/me")).body;
             assert.equal(overview.supportCase.status, "closed");
             assert.equal(overview.plan.length, 2, "the plan stays readable");
+            assert.equal(overview.activity[0].label, "Support case closed");
 
             const stats = await api("coordinator", "GET", "/statistics");
-            assert.equal(stats.body.statistics.aiWarningsSent, "fewer than 3");
+            assert.equal(stats.body.statistics.monitoredOffersCreated, "fewer than 3");
+            assert.equal(stats.body.statistics.warningEmailsSent, "fewer than 3");
             assert.equal(stats.body.statistics.meetingsHeld, "fewer than 3");
             assert.equal(stats.body.statistics.checkInCategories.language, "fewer than 3");
             assert.equal(stats.body.statistics.checkInCategories.study_habits, 0);
             assert.equal((await api("advisor", "GET", "/statistics")).status, 403);
+        });
+
+        await t.test("students request support with the existing assignment policy and safely retry", async () => {
+            const endpoint = "/me/request-support";
+            assert.equal((await api("coordinator", "POST", endpoint, {})).status, 403);
+            assert.equal((await api("mona", "GET", "/me")).body.canRequestSupport, true);
+            const responses = await Promise.all([
+                api("mona", "POST", endpoint, { studentId: students.omar._id }),
+                api("mona", "POST", endpoint, {})
+            ]);
+            assert.deepEqual(responses.map(result => result.status).sort(), [200, 201]);
+            assert.equal(responses[0].body.caseId, responses[1].body.caseId);
+            const current = await SupportCase.findById(responses[0].body.caseId).lean();
+            assert.equal(String(current.student), String(students.mona._id));
+            assert.equal(current.source, "student_request");
+            assert.equal((await SupportCase.findById(monaCaseId)).status, "closed");
+            assert.equal((await api("mona", "GET", "/me")).body.activity[0].label, "Support requested");
+            const assignedKey = String(current.advisor) === String(users.advisor._id) ? "advisor" : "advisor2";
+            const assigned = await api(assignedKey, "GET", `/advisor/cases/${current._id}`);
+            assert.equal(assigned.body.case.source, "student_request");
+            assert.equal((await api("coordinator", "GET", "/assignments")).status, 403);
+            const { assignments } = (await api("admin", "GET", "/assignments")).body;
+            assert.equal(assignments.find(row => row.student === String(students.mona._id)).advisor.fullName, assignedKey);
+        });
+
+        await t.test("the student timeline excludes private notes", async () => {
+            const omar = (await api("omar", "GET", "/me")).body;
+            assert.ok(omar.activity.some(event => event.label === "Private check-in updated"));
+            assert.ok(omar.activity.some(event => event.label === "Advising meeting booked"));
+            assert.doesNotMatch(JSON.stringify(omar.activity), /Lectures in English|Weak study routine/);
         });
     } finally {
         if (server) await new Promise(resolve => server.close(resolve));

@@ -10,14 +10,16 @@ const dateLabel = date => new Date(date + 'T12:00:00Z').toLocaleDateString('en-G
 const time = row => new Date(row.startsAt).toLocaleTimeString('en-GB', { timeZone:row.timeZone, hour:'2-digit', minute:'2-digit' }) + ' – ' + new Date(row.endsAt).toLocaleTimeString('en-GB', { timeZone:row.timeZone, hour:'2-digit', minute:'2-digit' });
 const monthMove = (month, offset) => new Date(Date.UTC(Number(month.slice(0,4)), Number(month.slice(5,7))-1+offset, 1)).toISOString().slice(0,7);
 export function StudentAppointments({ ctx }) {
-  const [tab,setTab] = useState('available'), [view,setView] = useState('upcoming');
+  const [tab,setTab] = useState(['history', 'past'].includes(ctx.appointmentView) ? 'appointments' : 'available');
+  const [view,setView] = useState(ctx.appointmentView === 'past' ? 'previous' : 'upcoming');
   const [revision,setRevision] = useState(0), [date,setDate] = useState(''), [month,setMonth] = useState('');
   const [selected,setSelected] = useState(null), [step,setStep] = useState(1), [category,setCategory] = useState(categories[0]);
   const [description,setDescription] = useState(''), [busy,setBusy] = useState(false), [error,setError] = useState(null);
   const [confirmed,setConfirmed] = useState(null), [reschedule,setReschedule] = useState(null), [cancelling,setCancelling] = useState(null), [cancelReason,setCancelReason] = useState('');
   const refresh = () => setRevision(v=>v+1);
   useEffect(()=>{const timer=setInterval(refresh,30000);return ()=>clearInterval(timer);},[]);
-  const availability = useResource(signal=>ctx.api(`${base}/availability?days=366`,{signal}),[ctx.api,revision]);
+  const forSupport = reschedule ? Boolean(reschedule.supportCase) : ctx.appointmentView === 'back-on-track';
+  const availability = useResource(signal=>ctx.api(`${base}/availability?days=366${forSupport ? '&purpose=back-on-track' : ''}`,{signal}),[ctx.api,revision,forSupport]);
   const history = useResource(signal=>ctx.api(`${base}?view=${view}`,{signal}),[ctx.api,view,revision]);
   const zone = availability.data?.timeZone || history.data?.timeZone || 'Africa/Cairo';
   const today = dayKey(new Date(),zone);
@@ -37,12 +39,12 @@ export function StudentAppointments({ ctx }) {
   const advisor=availability.data?.advisor;
   async function submit(event) {
     event.preventDefault(); if(busy || !selected) return;setBusy(true);setError(null);
-    try {const result=await ctx.api(reschedule ? `${base}/${reschedule._id}/reschedule` : base,{method:'POST',body:{slotId:selected._id,reason:category+(description.trim() ? ': '+description.trim() : '')}});setConfirmed(result.appointment);setReschedule(null);setSelected(null);setStep(1);refresh();ctx.notify(result.message);}
+    try {const result=await ctx.api(reschedule ? `${base}/${reschedule._id}/reschedule` : base,{method:'POST',body:{slotId:selected._id,reason:category+(description.trim() ? ': '+description.trim() : ''),purpose:forSupport ? 'back-on-track' : undefined}});setConfirmed(result.appointment);setReschedule(null);setSelected(null);setStep(1);refresh();ctx.notify(result.message);}
     catch(e){setError(e);refresh();setStep(1);setSelected(null);}finally{setBusy(false);}
   }
   const details = row => <><b>{row.advisorName || advisor?.fullName}</b><p>{dateLabel(dayKey(row.startsAt,zone))} · {time(row)}</p><p>{row.duration} minutes · {row.location || 'Location to be arranged'}</p></>;
   return <div className="student-appointments">
-    <PageTitle title="Advising appointments" description="Make time for your next step. Connect with your academic advisor." />
+    <PageTitle title="Advising appointments" description={forSupport ? "Book time with your Back on Track advisor." : "Make time for your next step. Connect with your academic advisor."} />
     <Tabs label="Advising appointments sections" value={tab} onChange={value=>{setTab(value);setConfirmed(null);setError(null);}} tabs={[["available","Book an appointment"],["appointments","My appointments"]]} />
     <ErrorBox error={error} />
     {tab==='appointments' ? <>

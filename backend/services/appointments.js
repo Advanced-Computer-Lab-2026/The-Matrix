@@ -36,13 +36,15 @@ async function liveAdvisor(id, session) {
     if (!advisor) fail(409, 'You do not have an active assigned academic advisor.');
     return advisor;
 }
-// Back on Track: a student with no live assigned advisor (for example a normal
-// student) meets the advisor of their open Back on Track case instead.
-async function bookingAdvisor(student, session) {
+// Back on Track links select the case advisor explicitly. Ordinary availability
+// still prefers the student's academic advisor, with the case advisor as fallback.
+async function bookingAdvisor(student, session, forSupport = false) {
     const assigned = student.assignedAdvisor && await User.exists({ _id: student.assignedAdvisor, role: 'advisor', enrollmentStatus: 'active', isInAdvisingSystem: true }).session(session || null);
-    if (assigned) return { id: student.assignedAdvisor, viaSupport: false };
+    if (assigned && !forSupport) return { id: student.assignedAdvisor };
     const supportCase = await SupportCase.findOne({ student: student._id, status: 'open', advisor: { $ne: null } }).select('advisor').session(session || null).lean();
-    return supportCase ? { id: supportCase.advisor, viaSupport: true } : { id: student.assignedAdvisor, viaSupport: false };
+    if (supportCase) return { id: supportCase.advisor, supportCase: supportCase._id };
+    if (forSupport) fail(409, 'Your Back on Track case needs an active advisor before you can book.');
+    return { id: student.assignedAdvisor };
 }
 const futureConfirmed = (advisor, now, session) => Appointment.find({ advisor, status: 'Confirmed', endsAt: { $gt: now } }).session(session).lean();
 
@@ -74,7 +76,7 @@ async function studentConflicts(student, userId, session) {
 async function availability(user, query = {}, now = new Date()) {
     const advisorRole = user.role === 'advisor';
     const student = advisorRole ? null : await assignedStudent(user._id);
-    const advisor = await liveAdvisor(advisorRole ? user._id : (await bookingAdvisor(student)).id);
+    const advisor = await liveAdvisor(advisorRole ? user._id : (await bookingAdvisor(student, null, query.purpose === 'back-on-track')).id);
     const timeZone = universityTimeZone();
     const from = query.from ? dateOnly(query.from) : localDate(now, timeZone);
     const to = query.to ? dateOnly(query.to) : addDays(from, query.days === '366' ? 366 : 30);
@@ -165,18 +167,23 @@ async function book(user, body, now = new Date()) {
     validId(body.slotId);
     const reason = text(body.reason, 'meeting reason');
     const student = await assignedStudent(user._id);
-    const target = await bookingAdvisor(student);
+    if (body.rescheduleId) validId(body.rescheduleId);
+    const previousBooking = body.rescheduleId && await Appointment.findOne({ _id: body.rescheduleId, studentUser: user._id }).select('supportCase').lean();
+    const target = await bookingAdvisor(student, null, Boolean(previousBooking?.supportCase) || body.purpose === 'back-on-track');
     if (!target.id) fail(409, 'You do not have an assigned academic advisor.');
     return locked(target.id, async (calendar, session) => {
         const currentNow = new Date(Math.max(+now, Date.now()));
         // A write to the student also detects concurrent advisor reassignment.
-        const current = await Student.findOneAndUpdate(target.viaSupport ? { _id: student._id } : { _id: student._id, assignedAdvisor: calendar._id },
+        const current = await Student.findOneAndUpdate(target.supportCase ? { _id: student._id } : { _id: student._id, assignedAdvisor: calendar._id },
             { $inc: { appointmentRevision: 1 } }, { returnDocument: 'after', session });
         if (!current) fail(409, 'Your assigned advisor changed. Reload availability.');
-        if (target.viaSupport && idOf((await bookingAdvisor(current, session)).id) !== idOf(calendar._id)) fail(409, 'Your advisor changed. Reload availability.');
+        if (target.supportCase) {
+            const currentCase = await SupportCase.updateOne({ _id: target.supportCase, status: 'open', advisor: calendar._id },
+                { $inc: { appointmentRevision: 1 } }, { session });
+            if (!currentCase.matchedCount) fail(409, 'Your Back on Track advisor changed. Reload availability.');
+        }
         const advisor = await liveAdvisor(calendar._id, session);
         if (body.rescheduleId) {
-            validId(body.rescheduleId);
             const previous = await Appointment.findOneAndUpdate({ _id: body.rescheduleId, studentUser: user._id, advisor: calendar._id, status: 'Confirmed', startsAt: { $gt: currentNow } },
                 { $set: { status: 'Cancelled', cancellationReason: 'Rescheduled', cancelledAt: currentNow } }, { returnDocument: 'after', session });
             if (!previous) fail(409, 'Only your upcoming confirmed appointments can be rescheduled.');
@@ -192,7 +199,7 @@ async function book(user, body, now = new Date()) {
             startsAt: { $lt: slot.endsAt }, endsAt: { $gt: slot.startsAt } }).session(session);
         if (conflicts) fail(409, 'This slot or your meeting time has already been booked. Please choose another.');
         const [appointment] = await Appointment.create([{
-            advisor: advisor._id, student: current._id, studentUser: user._id,
+            advisor: advisor._id, student: current._id, studentUser: user._id, supportCase: target.supportCase,
             slotId: slot._id, officeHourId: slot.officeHourId, advisorName: advisor.fullName,
             studentName: user.fullName, studentId: current.studentId, startsAt: slot.startsAt, endsAt: slot.endsAt,
             completeAt: completionTime(slot.endsAt), duration: slot.duration, timeZone: slot.timeZone,

@@ -5,6 +5,8 @@ const User = require("../models/User");
 const AcademicRecord = require("../models/AcademicRecord");
 const SupportCase = require("../models/SupportCase");
 const SupportOffer = require("../models/SupportOffer");
+const SupportMonitoringRun = require("../models/SupportMonitoringRun");
+const Notification = require("../models/Notification");
 const AdvisingReasonClearance = require("../models/AdvisingReasonClearance");
 const sendEmail = require("../utils/sendEmail");
 const { TYPES, notifyUsers, notifyStudents, notifyRoles } = require("./notify");
@@ -51,11 +53,12 @@ async function advisorForStudent(student) {
 }
 
 /**
- * Open a case for a student (UC-6 accept, UC-2 staff assignment). If no advisor
+ * Open a case for a student or staff assignment. If no advisor
  * is available, the case waits and Administrators are notified.
  */
 async function openCase({ student, source, offer = null, advisorId = null }) {
     const advisor = advisorId ? { _id: advisorId } : await advisorForStudent(student);
+    const entry = source === "student_request" ? "requested" : "accepted";
     const supportCase = await SupportCase.create({
         student: student._id,
         advisor: advisor?._id || null,
@@ -68,7 +71,7 @@ async function openCase({ student, source, offer = null, advisorId = null }) {
         await notifyRoles(["administrator"], {
             type: TYPES.SUPPORT_ADVISOR_ASSIGNED,
             title: "A student is waiting for a Back on Track advisor",
-            message: `Student ${student.studentId} accepted Back on Track support, but no active advisor is available. Please assign one.`,
+            message: `Student ${student.studentId} ${entry} Back on Track support, but no active advisor is available. Please assign one.`,
             relatedEntityType: "SupportCase",
             relatedEntityId: supportCase._id
         });
@@ -88,7 +91,7 @@ async function notifyAdvisorAssigned(supportCase, student) {
     await notifyUsers([supportCase.advisor], {
         type: TYPES.SUPPORT_ADVISOR_ASSIGNED,
         title: "New Back on Track student",
-        message: `Student ${student.studentId} accepted Back on Track support and is now in your cases.`,
+        message: `Student ${student.studentId} ${supportCase.source === "student_request" ? "requested Back on Track support and is now in your cases." : "is now in your Back on Track cases."}`,
         relatedEntityType: "SupportCase",
         relatedEntityId: supportCase._id
     });
@@ -101,47 +104,87 @@ async function supportAdvisorId(studentId, session = null) {
     return supportCase ? supportCase.advisor : null;
 }
 
+async function sendOfferReminders(now = new Date()) {
+    const offers = SupportOffer.find({ status: "pending", reminderSentAt: null, remindAt: { $type: "date", $lte: now } })
+        .select("student remindAt").populate({ path: "student", select: "user", populate: { path: "user", select: "enrollmentStatus" } }).lean().cursor();
+    let sent = 0;
+    for await (const offer of offers) {
+        const user = offer.student?.user;
+        if (user?.enrollmentStatus !== "active") continue;
+        const dedupeKey = `bot-offer-reminder:${offer._id}:${+offer.remindAt}`;
+        const filter = { _id: offer._id, status: "pending", remindAt: offer.remindAt, reminderSentAt: null };
+        if (!await SupportOffer.exists(filter)) continue;
+        const delivered = await notifyUsers([user._id], {
+            type: TYPES.SUPPORT_OFFERED, title: "Your Back on Track offer is still available",
+            message: "Open Back on Track when you're ready to respond to your support offer.",
+            relatedEntityType: "SupportOffer", relatedEntityId: offer._id, dedupeKey
+        });
+        if (delivered || await Notification.exists({ dedupeKey: `${dedupeKey}:${user._id}` })) {
+            await SupportOffer.updateOne(filter, { $set: { reminderSentAt: now } });
+        }
+        sent += delivered;
+    }
+    return { sent };
+}
+
 /**
  * UC-4: the AI monitor. Checks every active student and warns those who match
  * any of the three signals. Safe to run repeatedly: one offer per student per term.
  */
-async function runMonitoring({ now = new Date(), mailer = sendEmail, writer = writeWarningBody, delayMs = Number(process.env.BACK_ON_TRACK_EMAIL_DELAY_MS ?? 1500), onProgress = () => {} } = {}) {
+async function runMonitoring({ now, mailer = sendEmail, writer = writeWarningBody,
+    delayMs = Number(process.env.BACK_ON_TRACK_EMAIL_DELAY_MS ?? 1500), onProgress = () => {}, previewCandidates, confirmedCandidates } = {}) {
     const summary = { total: 0, checked: 0, flagged: 0, offersCreated: 0, advisorsAlerted: 0, emailsSent: 0, emailsFailed: 0, writtenByGemini: 0, skipped: 0 };
-    const students = (await Student.find({}).populate("user", "email fullName enrollmentStatus").lean())
+    const approved = confirmedCandidates && new Map(confirmedCandidates.map(candidate => [idOf(candidate.student), candidate]));
+    const students = (await Student.find(approved ? { _id: { $in: [...approved.keys()] } } : {}).populate("user", "email fullName enrollmentStatus").lean())
         .filter(student => student.user && student.user.enrollmentStatus === "active");
     summary.total = students.length;
-    onProgress({ ...summary, step: "checking" });
+    await onProgress({ ...summary, step: "checking" });
     let first = true;
 
     for (const student of students) {
         summary.checked += 1;
-        onProgress({ ...summary, step: "checking", current: student.studentId });
+        await onProgress({ ...summary, step: "checking" });
         try {
             const result = evaluateStudent({ student, records: await loadRecords(student._id) });
             if (!result.signals.length) continue;
             summary.flagged += 1;
+            const candidate = approved?.get(idOf(student._id));
+            if (candidate && candidate.termKey !== result.termKey) { summary.skipped += 1; continue; }
 
             // Already supported: tell the case advisor instead of sending a new offer.
             const openCaseDoc = await SupportCase.findOne({ student: student._id, status: "open" }).lean();
             if (openCaseDoc) {
                 if (openCaseDoc.advisor) {
-                    summary.advisorsAlerted += await notifyUsers([openCaseDoc.advisor], {
-                        type: TYPES.STUDENT_GRADES_DROPPED,
-                        title: "One of your students may need you",
-                        message: `The AI monitor flagged ${student.studentId}: ${result.signals.map(s => s.detail).join(" ")}`,
-                        relatedEntityType: "SupportCase",
-                        relatedEntityId: openCaseDoc._id,
-                        dedupeKey: `bot-grades:${openCaseDoc._id}:${result.termKey}`
-                    });
+                    if (previewCandidates) {
+                        previewCandidates.push({ student: student._id, termKey: result.termKey, action: "advisor" });
+                        summary.advisorsAlerted += 1;
+                        continue;
+                    }
+                    if (!candidate || candidate.action === "advisor") {
+                        summary.advisorsAlerted += await notifyUsers([openCaseDoc.advisor], {
+                            type: TYPES.STUDENT_GRADES_DROPPED,
+                            title: "One of your students may need you",
+                            message: `The AI monitor flagged ${student.studentId}: ${result.signals.map(s => s.detail).join(" ")}`,
+                            relatedEntityType: "SupportCase",
+                            relatedEntityId: openCaseDoc._id,
+                            dedupeKey: `bot-grades:${openCaseDoc._id}:${result.termKey}`
+                        });
+                    }
                 }
                 continue;
             }
+            if (candidate?.action === "advisor") { summary.skipped += 1; continue; }
 
             // One AI offer per student per term; a dismissed one blocks new emails until next term.
             const exists = await SupportOffer.exists({ student: student._id, source: "ai_warning", termKey: result.termKey });
             const pending = await SupportOffer.exists({ student: student._id, status: "pending" });
             if (exists || pending) { summary.skipped += 1; continue; }
 
+            if (previewCandidates) {
+                previewCandidates.push({ student: student._id, termKey: result.termKey, action: student.user.email ? "email" : "offer" });
+                summary.offersCreated += 1;
+                continue;
+            }
             let offer;
             try {
                 offer = await SupportOffer.create({
@@ -161,18 +204,18 @@ async function runMonitoring({ now = new Date(), mailer = sendEmail, writer = wr
                 relatedEntityId: offer._id
             });
 
-            if (!student.user.email) {
+            if (!student.user.email || candidate?.action === "offer") {
                 await SupportOffer.updateOne({ _id: offer._id }, { $set: { "email.status": "skipped" } });
                 continue;
             }
             if (!first && delayMs > 0) await sleep(delayMs); // stay under the free-tier rate limit
             first = false;
 
-            onProgress({ ...summary, step: "writing", current: student.studentId });
+            await onProgress({ ...summary, step: "writing" });
             const { body, writtenBy } = await writer(result);
             if (writtenBy === "gemini") summary.writtenByGemini += 1;
             const name = student.user.fullName || "Student";
-            onProgress({ ...summary, step: "sending", current: student.studentId });
+            await onProgress({ ...summary, step: "sending" });
             try {
                 await mailer({
                     to: student.user.email,
@@ -180,7 +223,7 @@ async function runMonitoring({ now = new Date(), mailer = sendEmail, writer = wr
                     text: `Dear ${name},\n\n${body}\n\nBack on Track, GUC Student Success`,
                     html: `<p>Dear ${escapeHtml(name)},</p>${body.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("")}<p>Back on Track, GUC Student Success</p>`
                 });
-                await SupportOffer.updateOne({ _id: offer._id }, { $set: { "email.status": "sent", "email.writtenBy": writtenBy, "email.sentAt": now } });
+                await SupportOffer.updateOne({ _id: offer._id }, { $set: { "email.status": "sent", "email.writtenBy": writtenBy, "email.sentAt": now || new Date() } });
                 summary.emailsSent += 1;
             } catch (error) {
                 // The in-app offer still stands.
@@ -192,35 +235,81 @@ async function runMonitoring({ now = new Date(), mailer = sendEmail, writer = wr
             console.error("[back-on-track] monitoring failed for a student:", error.message);
         }
     }
-    onProgress({ ...summary, step: "done" });
+    await onProgress({ ...summary, step: "done" });
     return summary;
 }
 
 // The monitor can take minutes (Gemini + email per flagged student), so staff
 // start it in the background and poll its progress.
-let monitorState = { running: false, startedAt: null, finishedAt: null, startedBy: null, progress: null, summary: null, error: null };
+const runView = run => ({
+    id: idOf(run._id), running: run.status === "running", status: run.status, startedAt: run.startedAt,
+    finishedAt: run.finishedAt, startedBy: run.startedBy, progress: run.progress, summary: run.summary, error: run.error
+});
+const leaseUntil = () => new Date(Date.now() + 5 * 60 * 1000);
 
-function monitoringStatus() {
-    return { ...monitorState };
+async function previewMonitoring(user) {
+    const candidates = [];
+    const summary = await runMonitoring({ previewCandidates: candidates });
+    const preview = {
+        checked: summary.checked, flagged: summary.flagged, offers: summary.offersCreated,
+        advisorAlerts: summary.advisorsAlerted, emails: candidates.filter(candidate => candidate.action === "email").length
+    };
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    const run = await SupportMonitoringRun.create({ status: "preview", owner: user._id, candidates, preview, expiresAt });
+    return { ...preview, id: idOf(run._id), expiresAt };
 }
 
-function startMonitoring({ startedBy = null, run = runMonitoring } = {}) {
-    if (monitorState.running) return { started: false, status: monitoringStatus() };
-    monitorState = { running: true, startedAt: new Date(), finishedAt: null, startedBy, progress: { step: "starting", checked: 0, total: 0 }, summary: null, error: null };
-    Promise.resolve()
-        .then(() => run({ onProgress: progress => { monitorState.progress = progress; } }))
-        .then(summary => { monitorState = { ...monitorState, running: false, finishedAt: new Date(), summary }; })
-        .catch(error => {
-            console.error("[back-on-track] monitoring run failed:", error);
-            monitorState = { ...monitorState, running: false, finishedAt: new Date(), error: error.message || "Monitoring failed" };
+async function monitoringStatus() {
+    await SupportMonitoringRun.updateMany({ status: "running", leaseUntil: { $lte: new Date() } },
+        { $set: { status: "failed", finishedAt: new Date(), error: "The monitoring run was interrupted." }, $unset: { candidates: 1 } });
+    const history = (await SupportMonitoringRun.find({ startedAt: { $ne: null } }).sort({ startedAt: -1 }).limit(20).lean()).map(runView);
+    return { status: history[0] || { running: false }, history };
+}
+
+async function startMonitoring({ user, previewId }) {
+    await SupportMonitoringRun.init();
+    const { status } = await monitoringStatus();
+    if (status.running) return { started: false, status };
+    let run;
+    try {
+        run = await SupportMonitoringRun.findOneAndUpdate({
+            _id: previewId, owner: user._id, status: "preview", expiresAt: { $gt: new Date() }
+        }, {
+            $set: { status: "running", startedAt: new Date(), startedBy: user.fullName || user.email,
+                leaseUntil: leaseUntil(), progress: { step: "starting", checked: 0, total: 0 } },
+            $unset: { expiresAt: 1 }
+        }, { returnDocument: "after" }).select("+candidates");
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        return { started: false, status: (await monitoringStatus()).status };
+    }
+    if (!run) return null;
+    void executeMonitoring(run);
+    return { started: true, status: runView(run) };
+}
+
+async function executeMonitoring(run) {
+    const filter = { _id: run._id, status: "running" };
+    try {
+        const summary = await runMonitoring({
+            confirmedCandidates: run.candidates,
+            onProgress: async progress => {
+                const updated = await SupportMonitoringRun.updateOne(filter, { $set: { progress, leaseUntil: leaseUntil() } });
+                if (!updated.matchedCount) throw new Error("Monitoring run interrupted");
+            }
         });
-    return { started: true, status: monitoringStatus() };
+        await SupportMonitoringRun.updateOne(filter, { $set: { status: "completed", finishedAt: new Date(), summary }, $unset: { candidates: 1 } });
+    } catch (error) {
+        console.error("[back-on-track] monitoring run failed:", error.message);
+        await SupportMonitoringRun.updateOne(filter, { $set: { status: "failed", finishedAt: new Date(), error: "The monitoring run could not finish." },
+            $unset: { candidates: 1 } }).catch(writeError => console.error("[back-on-track] saving run failed:", writeError.message));
+    }
 }
 
 /** UC-14 for one student. */
-async function pathFor(student) {
+async function pathFor(student, loadedRecords) {
     const [records, clearances] = await Promise.all([
-        loadRecords(student._id),
+        loadedRecords ?? loadRecords(student._id),
         AdvisingReasonClearance.find({ student: student._id }).lean()
     ]);
     return buildPath({ student, records, clearances });
@@ -260,7 +349,9 @@ module.exports = {
     openCase,
     notifyAdvisorAssigned,
     supportAdvisorId,
+    sendOfferReminders,
     runMonitoring,
+    previewMonitoring,
     startMonitoring,
     monitoringStatus,
     pathFor,

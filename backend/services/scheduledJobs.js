@@ -111,6 +111,7 @@ async function runAll() {
         summerRequests: () => process.env.SUMMER_REQUESTS_ENABLED === 'true'
             ? require('./summerNotifications').runSummerNotifications() : { disabled: true },
         reminders: runAdvisingDeadlineReminders,
+        backOnTrackReminders: () => require("./backOnTrack").sendOfferReminders(),
         savedJobReminders: () => require("./jobReminders").runSavedJobReminders(),
         expiredSwaps: expireSwapsForActiveTerms,
         financialReversals: () => require('./coordinatorNotifications').runFinancialReversalAlerts(),

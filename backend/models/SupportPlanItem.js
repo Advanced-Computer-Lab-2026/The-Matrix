@@ -13,7 +13,9 @@ const supportPlanItemSchema = new mongoose.Schema(
         schedule: { type: String, default: "", trim: true, maxlength: 120 },
         location: { type: String, default: "", trim: true, maxlength: 120 },
         goal: { type: String, default: "", trim: true, maxlength: 300 },
+        deadline: { type: String, default: null },
         status: { type: String, enum: ["not_started", "in_progress", "done"], default: "not_started" },
+        progressUpdatedAt: { type: Date, default: null },
         addedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }
     },
     { timestamps: true }

@@ -22,6 +22,7 @@ const AdvisingReasonClearance = require("../models/AdvisingReasonClearance");
 const { TYPES, notifyUsers, notifyStudents } = require("../services/notify");
 const bot = require("../services/backOnTrack");
 const { termGpas } = require("../services/backOnTrackRules");
+const { addDays, zonedTimeToUtc, universityTimeZone } = require("../services/calendarEvents");
 
 const idOf = value => (value ? String(value._id || value) : null);
 const isId = value => mongoose.isValidObjectId(value);
@@ -60,7 +61,7 @@ async function advisorCase(req, caseId) {
 
 const meetingView = (appointment, note = null) => ({
     id: idOf(appointment._id), start: appointment.startsAt, end: appointment.endsAt, location: appointment.location,
-    reason: appointment.reason, status: appointment.status, past: appointment.startsAt <= new Date(),
+    reason: appointment.reason, status: appointment.status, past: appointment.endsAt <= new Date(),
     attendance: note?.attendance || null, note: note?.text || ""
 });
 
@@ -68,23 +69,35 @@ function planView(item, resourcesById = new Map()) {
     const resource = item.resource ? resourcesById.get(idOf(item.resource)) : null;
     return {
         id: idOf(item._id), title: item.title, schedule: item.schedule, location: item.location, goal: item.goal,
-        status: item.status, fromCatalog: Boolean(item.resource), noLongerOffered: Boolean(item.resource) && resource?.isActive === false
+        status: item.status, deadline: item.deadline || null, fromCatalog: Boolean(item.resource), noLongerOffered: Boolean(item.resource) && resource?.isActive === false
     };
 }
 
-async function planFor(supportCaseId) {
-    const items = await SupportPlanItem.find({ supportCase: supportCaseId }).sort({ createdAt: 1 }).lean();
+async function orderedPlanItems(supportCase) {
+    const items = await SupportPlanItem.find({ supportCase: supportCase._id }).sort({ createdAt: 1, _id: 1 }).lean();
+    const ranks = new Map((supportCase.planOrder || []).map((id, rank) => [idOf(id), rank]));
+    return items.sort((a, b) => (ranks.get(idOf(a._id)) ?? Infinity) - (ranks.get(idOf(b._id)) ?? Infinity));
+}
+
+async function renderPlan(items) {
     const resources = await SupportResource.find({ _id: { $in: items.map(item => item.resource).filter(Boolean) } }).lean();
     const byId = new Map(resources.map(resource => [idOf(resource._id), resource]));
     return items.map(item => planView(item, byId));
 }
 
+async function planFor(supportCase) {
+    return renderPlan(await orderedPlanItems(supportCase));
+}
+
 // Appointments with the case advisor from the day the case opened (until it closed).
-function caseMeetingsFilter(supportCase) {
+function caseMeetingsFilter(supportCase, legacyOnly = false) {
     const startsAt = { $gte: supportCase.createdAt };
     if (supportCase.closedAt) startsAt.$lte = supportCase.closedAt;
-    return { advisor: supportCase.advisor, student: supportCase.student, startsAt };
+    return { advisor: supportCase.advisor, student: supportCase.student, startsAt,
+        ...(legacyOnly ? { supportCase: null } : { $or: [{ supportCase: supportCase._id }, { supportCase: null }] }) };
 }
+
+const attendedCount = notes => notes.filter(note => note.attendance === "attended").length;
 
 // ---------------------------------------------------------------- Staff: advisors and assignment (UC-2)
 
@@ -97,6 +110,14 @@ const listAdvisors = handler(async (req, res) => {
         advisors: advisors.map(a => ({ id: idOf(a._id), fullName: a.fullName, email: a.email, openCases: byId.get(idOf(a._id)) || 0 })),
         waitingForAdvisor: byId.get(null) || 0
     });
+});
+
+const listAssignments = handler(async (req, res) => {
+    const cases = await SupportCase.find({ status: "open" }).select("student advisor").populate("advisor", "fullName").lean();
+    res.json({ assignments: cases.map(row => ({
+        student: idOf(row.student),
+        advisor: row.advisor ? { id: idOf(row.advisor), fullName: row.advisor.fullName } : null
+    })) });
 });
 
 // Administrator: assign or change a student's Back on Track advisor. Opens a case if needed.
@@ -151,14 +172,21 @@ const removeResource = handler(async (req, res) => {
 
 // ---------------------------------------------------------------- AI monitoring (UC-4)
 
-// Starts the run in the background (it can take minutes) and returns at once.
+const previewMonitoring = handler(async (req, res) => {
+    res.json({ success: true, preview: await bot.previewMonitoring(req.user) });
+});
+
 const runMonitoringNow = handler(async (req, res) => {
-    const { started, status } = bot.startMonitoring({ startedBy: req.user.fullName || req.user.email });
+    const { previewId, confirmed } = req.body || {};
+    if (!isId(previewId) || confirmed !== true) fail(400, "Preview the monitoring run and confirm before sending");
+    const result = await bot.startMonitoring({ user: req.user, previewId });
+    if (!result) fail(409, "This preview expired or was already used. Create a new preview.");
+    const { started, status } = result;
     res.status(started ? 202 : 200).json({ success: true, started, status });
 });
 
 const monitoringStatusNow = handler(async (req, res) => {
-    res.json({ success: true, status: bot.monitoringStatus() });
+    res.json({ success: true, ...await bot.monitoringStatus() });
 });
 
 // ---------------------------------------------------------------- Staff view of one student (UC-5, UC-14, UC-16)
@@ -229,40 +257,107 @@ const clearTransfer = handler(async (req, res) => {
 
 // ---------------------------------------------------------------- Student (UC-6, 7, 9, 13, 14)
 
+const requestSupport = handler(async (req, res) => {
+    const student = await myStudent(req);
+    let supportCase = await openCaseOf(student._id);
+    if (supportCase) return res.json({ success: true, caseId: idOf(supportCase._id) });
+    if (await SupportOffer.exists({ student: student._id, status: "pending" })) {
+        fail(409, "You already have a support offer. Respond to it from Back on Track.");
+    }
+    try {
+        supportCase = await bot.openCase({ student, source: "student_request" });
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        supportCase = await openCaseOf(student._id);
+        if (!supportCase) throw error;
+        return res.json({ success: true, caseId: idOf(supportCase._id) });
+    }
+    res.status(201).json({ success: true, caseId: idOf(supportCase._id), waitingForAdvisor: !supportCase.advisor });
+});
+
+function recoveryActivity(supportCase, meetings, notes, items) {
+    if (!supportCase) return [];
+    const activity = [];
+    function add(id, at, label, detail) {
+        if (at) activity.push({ id, at, label, detail });
+    }
+    add("case-opened", supportCase.createdAt, supportCase.source === "student_request" ? "Support requested" : "Support case opened");
+    add("check-in", supportCase.checkIn?.updatedAt, "Private check-in updated");
+    for (const meeting of meetings) {
+        const id = idOf(meeting._id);
+        if (meeting.createdAt >= supportCase.createdAt && (!supportCase.closedAt || meeting.createdAt <= supportCase.closedAt)) {
+            add(`${id}-booked`, meeting.createdAt, "Advising meeting booked");
+        }
+        add(`${id}-cancelled`, meeting.cancelledAt, "Advising meeting cancelled");
+    }
+    for (const note of notes) {
+        add(`${note.appointment}-attendance`, note.updatedAt || note.createdAt,
+            note.attendance === "attended" ? "Advising meeting attended" : "Advising meeting missed");
+    }
+    for (const item of items) {
+        const id = idOf(item._id);
+        add(`${id}-added`, item.createdAt, "Plan step added", item.title);
+        const progressLabels = { done: "Plan step completed", in_progress: "Plan step started", not_started: "Plan step reset" };
+        add(`${id}-progress`, item.progressUpdatedAt, progressLabels[item.status], item.title);
+    }
+    add("reasons-cleared", supportCase.clearedAllReasonsAt, "All advising reasons cleared");
+    add("case-closed", supportCase.closedAt, "Support case closed");
+    return activity.sort((a, b) => b.at - a.at).slice(0, 30);
+}
+
 const studentOverview = handler(async (req, res) => {
     const student = await myStudent(req);
-    const [offer, supportCase] = await Promise.all([
+    const [offer, supportCase, records] = await Promise.all([
         SupportOffer.findOne({ student: student._id, status: "pending" }).populate("referredBy", "fullName").lean(),
-        SupportCase.findOne({ student: student._id, status: "open" }).populate("advisor", "fullName email").lean()
+        SupportCase.findOne({ student: student._id, status: "open" }).populate("advisor", "fullName email").lean(),
+        bot.loadRecords(student._id)
     ]);
     const lastClosed = supportCase ? null : await SupportCase.findOne({ student: student._id, status: "closed" }).sort({ closedAt: -1 }).lean();
     const visibleCase = supportCase || lastClosed;
-    const [meetings, plan, path] = await Promise.all([
-        supportCase?.advisor
-            ? AdvisingAppointment.find({ ...caseMeetingsFilter({ ...supportCase, advisor: supportCase.advisor._id }), status: { $ne: "Cancelled" } }).sort({ startsAt: 1 }).lean()
+    const [caseAppointments, items, path, notes] = await Promise.all([
+        visibleCase
+            ? AdvisingAppointment.find({ studentUser: req.user._id, student: student._id, $or: [
+                { supportCase: visibleCase._id },
+                ...(visibleCase.advisor ? [caseMeetingsFilter({ ...visibleCase, advisor: visibleCase.advisor._id || visibleCase.advisor }, true)] : [])
+            ] }).sort({ startsAt: 1 }).lean()
             : [],
-        visibleCase ? planFor(visibleCase._id) : [],
-        student.studentType === "advising" ? bot.pathFor(student) : null
+        visibleCase ? orderedPlanItems(visibleCase) : [],
+        student.studentType === "advising" ? bot.pathFor(student, records) : null,
+        visibleCase ? SupportMeetingNote.find({ supportCase: visibleCase._id }).select("attendance appointment createdAt updatedAt").lean() : []
     ]);
-    if (path?.allCleared && supportCase) await bot.checkAllCleared(student);
+    if (path?.allCleared && supportCase && !supportCase.clearedAllReasonsAt && await bot.checkAllCleared(student)) {
+        supportCase.clearedAllReasonsAt = new Date();
+    }
     const now = new Date();
+    const meetings = supportCase?.advisor ? caseAppointments.filter(m => idOf(m.advisor) === idOf(supportCase.advisor) && m.status !== "Cancelled") : [];
     const upcoming = meetings.filter(m => m.status === "Confirmed" && m.endsAt > now);
+    const latestTerm = termGpas(records).at(-1);
     res.json({
         success: true,
         studentType: student.studentType,
-        offer: offer ? {
+        canRequestSupport: !supportCase && !offer,
+        academic: {
+            cumulativeGpa: student.gpa ?? null,
+            standing: student.academicStanding || null,
+            latestTerm: latestTerm ? { label: latestTerm.label, gpa: latestTerm.gpa } : null
+        },
+        activity: recoveryActivity(visibleCase, caseAppointments, notes, items),
+        offerReminderAt: offer?.remindAt > now ? offer.remindAt : null,
+        offer: offer && !(offer.remindAt > now) ? {
             id: idOf(offer._id), source: offer.source, reason: offer.source === "advisor_referral" ? offer.reason : "",
             referredBy: offer.referredBy?.fullName || null, signals: offer.signals, createdAt: offer.createdAt
         } : null,
         supportCase: visibleCase ? {
             id: idOf(visibleCase._id), status: visibleCase.status, openedAt: visibleCase.createdAt,
             advisor: supportCase?.advisor ? { name: supportCase.advisor.fullName, email: supportCase.advisor.email } : null,
+            source: visibleCase.source,
             checkIn: visibleCase.status === "open" ? visibleCase.checkIn : null,
             closeReason: visibleCase.closeReason
         } : null,
         nextMeeting: upcoming[0] ? meetingView(upcoming[0]) : null,
-        meetingsHeld: meetings.filter(m => m.endsAt <= now).length,
-        plan,
+        meetingsHeld: supportCase ? attendedCount(notes) : 0,
+        awaitingAttendance: meetings.some(m => m.endsAt <= now && !notes.some(note => idOf(note.appointment) === idOf(m._id))),
+        plan: await renderPlan(items),
         path,
         checkInCategories: SupportCase.CHECK_IN_CATEGORIES
     });
@@ -271,12 +366,19 @@ const studentOverview = handler(async (req, res) => {
 const respondToOffer = handler(async (req, res) => {
     const student = await myStudent(req);
     const decision = req.body?.decision;
-    if (!["accept", "decline", "dismiss"].includes(decision)) fail(400, "Decision must be accept, decline or dismiss");
+    if (!["accept", "decline", "dismiss", "remind"].includes(decision)) fail(400, "Choose a valid response");
     if (!isId(req.params.id)) fail(400, "Invalid offer");
     const status = { accept: "accepted", decline: "declined", dismiss: "dismissed" }[decision];
+    const filter = { _id: req.params.id, student: student._id, status: "pending" };
+    if (decision === "remind") {
+        const remindAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        const offer = await SupportOffer.findOneAndUpdate(filter, { $set: { remindAt, reminderSentAt: null } }, { returnDocument: "after" });
+        if (!offer) fail(404, "Offer not found or already answered");
+        return res.json({ success: true, status: "pending", remindAt });
+    }
     const offer = await SupportOffer.findOneAndUpdate(
-        { _id: req.params.id, student: student._id, status: "pending" },
-        { $set: { status, respondedAt: new Date() } },
+        filter,
+        { $set: { status, respondedAt: new Date(), remindAt: null } },
         { returnDocument: "after" }
     );
     if (!offer) fail(404, "Offer not found or already answered");
@@ -316,7 +418,11 @@ const updateMyPlanItem = handler(async (req, res) => {
     if (!isId(req.params.id)) fail(400, "Invalid plan item");
     const status = req.body?.status;
     if (!["not_started", "in_progress", "done"].includes(status)) fail(400, "Invalid status");
-    const item = await SupportPlanItem.findOneAndUpdate({ _id: req.params.id, student: student._id }, { $set: { status } }, { returnDocument: "after" });
+    const supportCase = await openCaseOf(student._id);
+    if (!supportCase) fail(404, "Plan item not found");
+    const filter = { _id: req.params.id, supportCase: supportCase._id, student: student._id };
+    const item = await SupportPlanItem.findOneAndUpdate({ ...filter, status: { $ne: status } },
+        { $set: { status, progressUpdatedAt: new Date() } }, { returnDocument: "after" }) || await SupportPlanItem.findOne(filter);
     if (!item) fail(404, "Plan item not found");
     res.json({ success: true, item: planView(item) });
 });
@@ -327,29 +433,34 @@ const myCases = handler(async (req, res) => {
     const cases = await SupportCase.find({ advisor: req.user._id }).sort({ status: -1, updatedAt: -1 })
         .populate({ path: "student", select: "studentId studentType major currentSemester gpa academicStanding user", populate: { path: "user", select: "fullName" } }).lean();
     const openCases = cases.filter(c => c.status === "open");
-    const upcoming = await AdvisingAppointment.find({
-        advisor: req.user._id, status: "Confirmed", endsAt: { $gt: new Date() },
+    const now = new Date();
+    const earliest = openCases.reduce((min, c) => c.createdAt < min ? c.createdAt : min, now);
+    const appointments = await AdvisingAppointment.find({
+        advisor: req.user._id, status: { $ne: "Cancelled" }, startsAt: { $gte: earliest },
         student: { $in: openCases.map(c => c.student?._id).filter(Boolean) }
     }).sort({ startsAt: 1 }).lean();
     const caseIds = cases.map(c => c._id);
     const [held, planned] = await Promise.all([
-        SupportMeetingNote.aggregate([{ $match: { supportCase: { $in: caseIds }, author: req.user._id, attendance: "attended" } }, { $group: { _id: "$supportCase", count: { $sum: 1 } } }]),
+        SupportMeetingNote.find({ supportCase: { $in: caseIds } }).select("supportCase appointment attendance").lean(),
         SupportPlanItem.aggregate([{ $match: { supportCase: { $in: caseIds } } }, { $group: { _id: "$supportCase", count: { $sum: 1 } } }])
     ]);
-    const heldByCase = new Map(held.map(entry => [idOf(entry._id), entry.count]));
+    const notesByCase = Map.groupBy(held, note => idOf(note.supportCase));
     const planByCase = new Map(planned.map(entry => [idOf(entry._id), entry.count]));
-    const nextByStudent = new Map();
-    for (const appointment of upcoming) if (!nextByStudent.has(idOf(appointment.student))) nextByStudent.set(idOf(appointment.student), appointment);
+    const appointmentsByStudent = Map.groupBy(appointments, meeting => idOf(meeting.student));
     res.json({
         success: true,
         cases: cases.map(c => {
-            const next = c.status === "open" ? nextByStudent.get(idOf(c.student?._id)) : null;
+            const notes = notesByCase.get(idOf(c._id)) || [];
+            const meetings = c.status === "open" ? (appointmentsByStudent.get(idOf(c.student?._id)) || [])
+                .filter(m => m.startsAt >= c.createdAt && (!m.supportCase || idOf(m.supportCase) === idOf(c._id))) : [];
+            const next = meetings.find(m => m.status === "Confirmed" && m.endsAt > now);
             return {
                 id: idOf(c._id), status: c.status, source: c.source, openedAt: c.createdAt, closedAt: c.closedAt, closeReason: c.closeReason,
                 student: { studentId: c.student?.studentId, name: c.student?.user?.fullName, type: c.student?.studentType, gpa: c.student?.gpa, standing: c.student?.academicStanding },
                 hasCheckIn: Boolean(c.checkIn?.updatedAt),
                 hasRootCause: Boolean(c.rootCauses?.length),
-                meetingsHeld: heldByCase.get(idOf(c._id)) || 0,
+                meetingsHeld: attendedCount(notes),
+                awaitingAttendance: meetings.some(m => m.endsAt <= now && !notes.some(note => idOf(note.appointment) === idOf(m._id))),
                 planItems: planByCase.get(idOf(c._id)) || 0,
                 nextMeeting: next ? meetingView(next) : null
             };
@@ -364,7 +475,7 @@ const caseDetail = handler(async (req, res) => {
         bot.loadRecords(student._id),
         AdvisingAppointment.find(caseMeetingsFilter(supportCase)).sort({ startsAt: -1 }).lean(),
         SupportMeetingNote.find({ supportCase: supportCase._id, author: req.user._id }).lean(),
-        planFor(supportCase._id),
+        planFor(supportCase),
         student.studentType === "advising" ? bot.pathFor(student) : null
     ]);
     const notesByMeeting = new Map(notes.map(note => [idOf(note.appointment), note]));
@@ -386,6 +497,7 @@ const caseDetail = handler(async (req, res) => {
         path,
         meetings: meetings.map(m => meetingView(m, notesByMeeting.get(idOf(m._id)))),
         plan,
+        planOrderRevision: supportCase.planOrderRevision || 0,
         options: { rootCauses: SupportCase.ROOT_CAUSES }
     });
 });
@@ -395,9 +507,11 @@ const saveMeetingNote = handler(async (req, res) => {
     if (!isId(req.params.id)) fail(400, "Invalid meeting");
     const appointment = await AdvisingAppointment.findOne({ _id: req.params.id, advisor: req.user._id }).lean();
     if (!appointment || appointment.status === "Cancelled") fail(404, "Meeting not found");
-    if (appointment.startsAt > new Date()) fail(409, "Notes can be written once the meeting has started");
+    if (appointment.endsAt > new Date()) fail(409, "Record attendance after the meeting ends");
     const supportCase = await SupportCase.findOne({ student: appointment.student, advisor: req.user._id, status: "open" }).lean();
-    if (!supportCase || appointment.startsAt < supportCase.createdAt) fail(404, "This meeting is not part of an open Back on Track case");
+    if (!supportCase || appointment.startsAt < supportCase.createdAt || (appointment.supportCase && idOf(appointment.supportCase) !== idOf(supportCase._id))) {
+        fail(404, "This meeting is not part of an open Back on Track case");
+    }
     const attendance = req.body?.attendance;
     if (!["attended", "missed"].includes(attendance)) fail(400, "Choose whether the student attended");
     const text = String(req.body?.text || "").trim();
@@ -422,6 +536,14 @@ const saveRootCause = handler(async (req, res) => {
     res.json({ success: true, rootCauses: supportCase.rootCauses });
 });
 
+function planDeadline(value) {
+    if (value == null || value === "") return null;
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) fail(400, "Choose a valid deadline");
+    const date = new Date(value);
+    if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== value) fail(400, "Choose a valid deadline");
+    return value;
+}
+
 const addPlanItem = handler(async (req, res) => {
     const supportCase = await advisorCase(req, req.params.id);
     if (supportCase.status !== "open") fail(409, "This case is closed");
@@ -437,13 +559,51 @@ const addPlanItem = handler(async (req, res) => {
         if (!title) fail(400, "Pick a catalog resource or write a custom step");
         fields = { title: title.slice(0, 160) };
     }
-    const item = await SupportPlanItem.create({ ...fields, goal, supportCase: supportCase._id, student: supportCase.student, addedBy: req.user._id });
+    const deadline = planDeadline(req.body?.deadline);
+    const item = await SupportPlanItem.create({ ...fields, goal, deadline, supportCase: supportCase._id, student: supportCase.student, addedBy: req.user._id });
     await notifyStudents([supportCase.student], { type: TYPES.SUPPORT_PLAN_UPDATED, title: "Your Back on Track plan was updated", message: `Added: ${item.title}.`, relatedEntityType: "SupportCase", relatedEntityId: supportCase._id });
     res.status(201).json({ success: true, item: planView(item) });
 });
 
+const editPlanItem = handler(async (req, res) => {
+    const supportCase = await advisorCase(req, req.params.id);
+    if (supportCase.status !== "open") fail(409, "This case is closed");
+    if (!isId(req.params.itemId)) fail(400, "Invalid plan item");
+    const item = await SupportPlanItem.findOne({ _id: req.params.itemId, supportCase: supportCase._id });
+    if (!item) fail(404, "Plan item not found");
+    const { title, goal, deadline } = req.body || {};
+    if (!item.resource && title !== undefined) {
+        if (typeof title !== "string" || !title.trim()) fail(400, "Enter a step title");
+        item.title = title;
+    }
+    if (goal !== undefined) item.goal = String(goal ?? "");
+    if (deadline !== undefined) item.deadline = planDeadline(deadline);
+    await item.save();
+    res.json({ success: true });
+});
+
+const reorderPlan = handler(async (req, res) => {
+    const supportCase = await advisorCase(req, req.params.id);
+    if (supportCase.status !== "open") fail(409, "This case is closed");
+    const { ids, revision } = req.body || {};
+    if (!Array.isArray(ids) || ids.some(id => typeof id !== "string" || !isId(id)) || !Number.isSafeInteger(revision) || revision < 0) {
+        fail(400, "Invalid plan order");
+    }
+    const items = await orderedPlanItems(supportCase);
+    const requested = new Set(ids);
+    if (requested.size !== ids.length || items.length !== ids.length || items.some(item => !requested.has(idOf(item._id)))) {
+        fail(409, "The plan changed. Reload it before reordering.");
+    }
+    const version = revision === 0 ? { $in: [null, 0] } : revision;
+    const saved = await SupportCase.updateOne({ _id: supportCase._id, advisor: req.user._id, status: "open", planOrderRevision: version },
+        { $set: { planOrder: ids }, $inc: { planOrderRevision: 1 } });
+    if (!saved.matchedCount) fail(409, "The plan changed. Reload it before reordering.");
+    res.json({ success: true });
+});
+
 const removePlanItem = handler(async (req, res) => {
     const supportCase = await advisorCase(req, req.params.id);
+    if (supportCase.status !== "open") fail(409, "This case is closed");
     if (!isId(req.params.itemId)) fail(400, "Invalid plan item");
     const removed = await SupportPlanItem.findOneAndDelete({ _id: req.params.itemId, supportCase: supportCase._id });
     if (!removed) fail(404, "Plan item not found");
@@ -466,40 +626,51 @@ const closeCase = handler(async (req, res) => {
 // ---------------------------------------------------------------- Statistics (UC-15)
 
 const statistics = handler(async (req, res) => {
-    const from = req.query.from ? new Date(req.query.from) : new Date(0);
-    const to = req.query.to ? new Date(req.query.to) : new Date();
-    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) fail(400, "Invalid date range");
-    const range = { $gte: from, $lte: to };
+    const zone = universityTimeZone();
+    const isDateOnly = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+    const inclusiveDay = isDateOnly(req.query.to);
+    const from = isDateOnly(req.query.from) ? zonedTimeToUtc(planDeadline(req.query.from), "00:00", zone) : new Date(req.query.from ?? 0);
+    const to = inclusiveDay ? zonedTimeToUtc(addDays(planDeadline(req.query.to), 1), "00:00", zone) : new Date(req.query.to ?? Date.now());
+    if (!Number.isFinite(+from) || !Number.isFinite(+to) || from > to || (inclusiveDay && +from === +to)) fail(400, "Invalid date range");
+    const range = { $gte: from, [inclusiveDay ? "$lt" : "$lte"]: to };
     const mask = count => (count > 0 && count < 3 ? "fewer than 3" : count);
 
-    const [aiOffers, referrals, accepted, meetingsHeld, openCases, checkIns, cleared] = await Promise.all([
+    const [aiOffers, emailsSent, referrals, accepted, meetings, openCases, checkIns, cleared] = await Promise.all([
         SupportOffer.countDocuments({ source: "ai_warning", createdAt: range }),
+        SupportOffer.countDocuments({ source: "ai_warning", "email.status": "sent", "email.sentAt": range }),
         SupportOffer.countDocuments({ source: "advisor_referral", createdAt: range }),
         SupportOffer.countDocuments({ status: "accepted", respondedAt: range }),
-        SupportMeetingNote.countDocuments({ attendance: "attended", createdAt: range }),
+        SupportMeetingNote.aggregate([
+            { $match: { attendance: "attended" } },
+            { $group: { _id: "$appointment" } },
+            { $lookup: { from: AdvisingAppointment.collection.name, localField: "_id", foreignField: "_id", as: "meeting" } },
+            { $match: { meeting: { $elemMatch: { startsAt: range, status: { $ne: "Cancelled" } } } } },
+            { $count: "total" }
+        ]),
         SupportCase.countDocuments({ status: "open" }),
         SupportCase.aggregate([{ $match: { "checkIn.updatedAt": range } }, { $unwind: "$checkIn.categories" }, { $group: { _id: "$checkIn.categories", count: { $sum: 1 } } }]),
-        SupportCase.countDocuments({ $or: [{ clearedAllReasonsAt: range }, { closeReason: "left_advising_status", closedAt: range }] })
+        SupportCase.countDocuments({ clearedAllReasonsAt: range })
     ]);
     res.json({
         success: true,
         statistics: {
-            aiWarningsSent: mask(aiOffers),
+            monitoredOffersCreated: mask(aiOffers),
+            warningEmailsSent: mask(emailsSent),
             advisorReferrals: mask(referrals),
             offersAccepted: mask(accepted),
-            meetingsHeld: mask(meetingsHeld),
+            meetingsHeld: mask(meetings[0]?.total || 0),
             openCases: mask(openCases),
-            leftAdvisingStatus: mask(cleared),
+            advisingReasonsCleared: mask(cleared),
             checkInCategories: Object.fromEntries(SupportCase.CHECK_IN_CATEGORIES.map(category => [category, mask(checkIns.find(entry => entry._id === category)?.count || 0)]))
         }
     });
 });
 
 module.exports = {
-    listAdvisors, assignAdvisor,
-    listResources, createResource, removeResource, runMonitoringNow, monitoringStatusNow,
+    listAdvisors, listAssignments, assignAdvisor,
+    listResources, createResource, removeResource, previewMonitoring, runMonitoringNow, monitoringStatusNow,
     refer, staffStudentStatus, clearTransfer,
-    studentOverview, respondToOffer, saveCheckIn, updateMyPlanItem,
-    myCases, caseDetail, saveMeetingNote, saveRootCause, addPlanItem, removePlanItem, closeCase,
+    studentOverview, requestSupport, respondToOffer, saveCheckIn, updateMyPlanItem,
+    myCases, caseDetail, saveMeetingNote, saveRootCause, addPlanItem, editPlanItem, reorderPlan, removePlanItem, closeCase,
     statistics
 };

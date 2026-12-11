@@ -23,6 +23,8 @@ const supportOfferSchema = new mongoose.Schema(
         signals: { type: [signalSchema], default: [] },
         status: { type: String, enum: ["pending", "accepted", "declined", "dismissed"], default: "pending" },
         respondedAt: { type: Date, default: null },
+        remindAt: { type: Date, default: null },
+        reminderSentAt: { type: Date, default: null },
         email: {
             status: { type: String, enum: ["sent", "failed", "skipped", null], default: null },
             writtenBy: { type: String, enum: ["gemini", "template", null], default: null },
@@ -34,6 +36,7 @@ const supportOfferSchema = new mongoose.Schema(
 
 // At most one pending offer per student.
 supportOfferSchema.index({ student: 1 }, { unique: true, partialFilterExpression: { status: "pending" } });
+supportOfferSchema.index({ status: 1, reminderSentAt: 1, remindAt: 1 });
 // The AI monitor offers support at most once per student per term.
 supportOfferSchema.index(
     { student: 1, termKey: 1 },

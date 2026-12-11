@@ -3,6 +3,7 @@ const schema = new mongoose.Schema({
     advisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     student: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true },
     studentUser: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    supportCase: { type: mongoose.Schema.Types.ObjectId, ref: 'SupportCase', default: null },
     slotId: { type: mongoose.Schema.Types.ObjectId, required: true },
     officeHourId: { type: mongoose.Schema.Types.ObjectId, required: true },
     advisorName: { type: String, required: true },

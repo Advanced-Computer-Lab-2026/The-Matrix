@@ -669,10 +669,12 @@ export default function App() {
   );
   const [scheduleView, setScheduleView] = useState("timetable");
   const [historyView, setHistoryView] = useState("completed-courses");
+  const [appointmentView, setAppointmentView] = useState("");
   const go = (p, section) => {
     setNotificationTarget(null);
     setJobTarget(p === "jobs" ? section || "" : "");
     setEventTarget(p === "events" ? section || "" : "");
+    setAppointmentView(p === "appointments" ? section || "" : "");
     if (p === "schedule") {
       setScheduleView(section === "registered-courses" ? "courses" : "timetable");
     }
@@ -691,6 +693,7 @@ export default function App() {
     return true;
   };
   const ctx = {
+    appointmentView,
     openNotification,
     notificationTarget,
     notificationSound,
@@ -747,7 +750,7 @@ export default function App() {
   else if (page === "home")
     content = <Overview ctx={ctx} go={go} resource={studentsResource} />;
   else if (page === "back-on-track") content = <BackOnTrackStudent ctx={ctx} />;
-  else if (page === "back-on-track-admin") content = <BackOnTrackManagement ctx={ctx} />;
+  else if (page === "back-on-track-admin") content = <BackOnTrackManagement ctx={ctx} studentsResource={studentsResource} />;
   else if (page === "back-on-track-cases") content = <BackOnTrackCases ctx={ctx} />;
   else if (page === "students")
     content = (

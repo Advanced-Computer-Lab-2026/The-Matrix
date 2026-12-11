@@ -59,8 +59,14 @@ export function SummerRequests({ ctx }) {
     catch (e) { setError(e); } finally { setBusy(false); }
   }
   const termRows = Array.isArray(terms.data) ? terms.data : terms.data?.terms || [];
+  const academicYear = periods.data?.periods?.find(p => p._id === id)?.term?.academicYear;
   return <>
-    {(coordinator || !id) && <div className="page-title"><h1>{coordinator ? 'Summer courses' : 'Summer course requests'}</h1><p>{coordinator ? 'Choose which courses students can request this summer.' : 'Choose eligible courses and manage your summer enrollment interest.'}</p></div>}
+    <header className="page-heading">
+      <div>
+        <h1>{coordinator ? 'Summer courses' : 'Summer course requests'}</h1>
+        <p>{coordinator ? 'Choose which courses students can request this summer.' : id ? summerLabel(academicYear || ctx.own?.term?.academicYear) : 'Choose eligible courses and manage your summer enrollment interest.'}</p>
+      </div>
+    </header>
     <ErrorBox error={periods.error || error} />
     {periods.loading ? <Loading /> : (periods.data?.periods?.length > 1) && <Select label="Summer period" value={id || ''} onChange={setSelected} options={(periods.data?.periods || []).map(p => ({ value: p._id, label: `${p.term?.academicYear || 'Summer'} · ${title(p.status)}` }))} />}
     {coordinator && <details className="summer-new-period" open={!id}><summary>{id ? 'Set up another summer' : 'Set up summer courses'}</summary><Panel title="Set up summer courses"><div className="form-grid">
@@ -76,7 +82,7 @@ function Deadlines({ period }) {
 function StudentPeriod({ id, ctx }) {
   const loaded = useResource(signal => ctx.api(`${root}/${id}/me`, { signal }), [id]);
   const [data, setData] = useState(null), [order, setOrder] = useState([]);
-  const [search, setSearch] = useState(''), [filter, setFilter] = useState('eligible'), [page, setPage] = useState(1);
+  const [search, setSearch] = useState(''), [filter, setFilter] = useState(''), [page, setPage] = useState(1);
   const [viewStage, setViewStage] = useState(null);
   const [review, setReview] = useState(false), [intent, setIntent] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [result, setResult] = useState(null), [confirmingCourse, setConfirmingCourse] = useState(null);
@@ -100,9 +106,9 @@ function StudentPeriod({ id, ctx }) {
   const end = stage === 1 ? period.confirmationClose : period.requestsClose;
   const deadline = end ? summerDate(new Date(new Date(end).getTime() - 1)) : 'Not set';
   const eligible = courses.filter(c => c.eligibility.eligible), retakes = eligible.filter(c => c.retake), unavailable = courses.filter(c => !c.eligibility.eligible);
-  const tabs = [['eligible', 'Eligible Courses', eligible], ['retakes', 'Retakes', retakes], ['unavailable', 'Unavailable', unavailable]];
+  const categories = [['retakes', 'Retakes', retakes], ['unavailable', 'Unavailable', unavailable]];
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(savedOrder(snapshot));
-  const category = tabs.find(([key]) => key === filter)?.[2] || eligible;
+  const category = categories.find(([key]) => key === filter)?.[2] || eligible;
   const catalog = (selectionStage ? category : courses.filter(c => c.request)).filter(c => (c.course?.code + ' ' + c.course?.name).toLowerCase().includes(search.toLowerCase()));
   const currentPage = Math.min(page, Math.max(1, Math.ceil(catalog.length / 10))), visible = catalog.slice((currentPage - 1) * 10, currentPage * 10);
   const statusLabel = { REQUESTS_OPEN: selecting ? 'Course selection is open' : 'Course selection has not opened yet', REQUESTS_CLOSED: 'Petition closed', CONFIRMATION_OPEN: confirming ? 'Enrollment confirmation is open' : 'Enrollment confirmation is closed', UNDER_REVIEW: 'Confirmed requests are under review', FINALIZED: 'Final decisions available' }[period.status] || title(period.status);
@@ -136,7 +142,6 @@ function StudentPeriod({ id, ctx }) {
   </div>;
   const petitionClosed = period.status === 'REQUESTS_CLOSED' || (period.status === 'REQUESTS_OPEN' && period.requestsClose && new Date(period.qaClock ? period.qaServerTime : Date.now()) >= new Date(period.requestsClose));
   if (petitionClosed) return <div className="summer-student summer-planning">
-    <header className="summer-page-heading"><h1>Summer course requests</h1><p>{summerLabel(period.term?.academicYear || ctx.own?.term?.academicYear)}</p></header>
     <section className="summer-petition-closed" role="status" aria-labelledby="summer-closed-title">
       <span className="summer-closed-icon" aria-hidden="true"><PlanIcon name="check" /></span>
       <h2 id="summer-closed-title">Deadline passed</h2>
@@ -145,7 +150,6 @@ function StudentPeriod({ id, ctx }) {
     </section><ErrorBox error={loaded.error} />
   </div>;
   return <div className="summer-student summer-planning">
-    <header className="summer-page-heading"><nav aria-label="Breadcrumb">  </nav><h1>Summer course requests</h1><p>Academic year {period.term?.academicYear || ctx.own?.term?.academicYear || 'Unavailable'} <span aria-hidden="true">&bull;</span> </p></header>
     {stage > 0 && selecting && <Button className="summer-edit-selection" variant="contained" onClick={() => { setViewStage(0); setSearch(''); setPage(1); }}>Edit selection</Button>}
     <dl className="summer-student-facts"><div><dt>Academic standing</dt><dd>{student?.academicStanding || ctx.own?.academicStanding || 'Unavailable'}</dd></div><div><dt>Major</dt><dd>{student?.major || ctx.own?.major || 'Unavailable'}</dd></div><div><dt>Request period</dt><dd>{statusLabel}</dd></div>{stage < 2 && <div><dt>{selectionStage ? 'Submission deadline' : ' Deadline'}</dt><dd>{deadline}</dd></div>}</dl>
     {stage === 1 && lifecycleStage === 0 }
@@ -154,9 +158,15 @@ function StudentPeriod({ id, ctx }) {
     {result && <Notice kind={result.complete ? 'success' : 'warning'}>{result.complete ? 'Your summer plan has been saved.' : 'Some changes could not be saved. Check the saved status on each course before retrying.'}{result.errors.map((e, i) => <p key={i}>{courses.find(c => c._id === e.id)?.course?.code || 'Request update'}: {e.message}</p>)}</Notice>}
     <div className="summer-student-layout">
       <section className="summer-student-catalog summer-catalog-card" aria-labelledby="summer-catalog-title">
-        <div className="summer-catalog-heading"><h2 id="summer-catalog-title">{selectionStage ? 'Course catalog' : stage === 1 ? 'Confirm your enrollment intentions' : 'Your course outcomes'}</h2><span>{selectionStage ? 'Personalized for you' : 'Your submitted requests'}</span></div>
-        <input className="summer-catalog-search" aria-label="Search summer courses" type="search" placeholder="Search course code or name..." value={search} onChange={e => setSearch(e.target.value)} />
-        {selectionStage && <div className="summer-catalog-tabs" role="tablist" aria-label="Course categories">{tabs.map(([key, label, list]) => <Button key={key} role="tab" aria-selected={(tabs.some(([key]) => key === filter) ? filter : 'eligible') === key} onClick={() => setFilter(key)}>{label} ({list.length})</Button>)}</div>}
+        <div className="panel-heading"><h2 id="summer-catalog-title">{selectionStage ? 'Course catalog' : stage === 1 ? 'Confirm your enrollment intentions' : 'Your course outcomes'}</h2></div>
+        <div className="filter-bar summer-course-filters" role="group" aria-label="Summer course filters">
+          <div className="filter-bar-fields">
+            <Field label="Search summer courses"><input type="search" placeholder="Course code or name" value={search} onChange={e => setSearch(e.target.value)} /></Field>
+            {selectionStage && <Select label="Course category" value={filter} onChange={setFilter}
+              empty={`Eligible courses (${eligible.length})`}
+              options={categories.map(([value, label, list]) => ({ value, label: `${label} (${list.length})` }))} />}
+          </div>
+        </div>
         <ul className="summer-course-list">{visible.map(c => {
           const chosen = draft.includes(c._id), insufficient = !chosen && c.course?.creditHours > remaining;
           return <li key={c._id} className={chosen ? 'is-selected' : selectionStage && insufficient && c.eligibility.eligible ? 'is-credit-blocked' : ''}>
@@ -175,7 +185,7 @@ function StudentPeriod({ id, ctx }) {
         <Pagination page={currentPage} total={catalog.length} pageSize={10} onPageChange={setPage} noun="courses" />
       </section>
       <aside className="summer-credit-meter summer-plan-card" aria-label="Your Summer Plan">
-        <h2>Your Summer Plan</h2>
+        <div className="panel-heading"><h2>Your Summer Plan</h2></div>
         <div className="summer-plan-total" aria-live="polite"><strong>{used} / {creditHours.limit}</strong><span>CH</span><span className="summer-sr-only">{used} / {creditHours.limit} hours selected</span></div>
         <div className="summer-credit-track" role="progressbar" aria-label="Requested credit hours" aria-valuemin={0} aria-valuemax={creditHours.limit} aria-valuenow={used} aria-valuetext={`${used} of ${creditHours.limit} credit hours requested`}><div className="summer-credit-fill" style={{ width: percentage + '%' }} /></div><small>{remaining} CH remaining</small>
         <ol className="summer-plan-courses">{selected.map((c, index) => <li key={c._id}><span className="summer-plan-number">{String(index + 1).padStart(2, '0')}</span><div className="summer-plan-course"><b>{c.course?.code}</b><small>{c.course?.creditHours} CH{activeRequest(c.request) ? '' : ''}</small></div>{selectionStage ? controls(c, index) : <Badge>{c.request?.status || 'Not submitted'}</Badge>}</li>)}</ol>
@@ -245,7 +255,7 @@ function CoordinatorPeriod({ id, ctx, refresh, academicYear, periods, onOpenPeri
   const actionLabel = { DRAFT: 'Publish courses', REQUESTS_CLOSED: 'Open enrollment confirmation', CONFIRMATION_OPEN: 'Start coordinator review', UNDER_REVIEW: 'Finalize decisions' }[period.status];
   const rows = listings.filter(l => (!selectedOnly || l.included) && (!filter || l.decision === filter) && `${l.course?.code} ${l.course?.name}`.toLowerCase().includes(search.toLowerCase()));
   return <div className="summer-coordinator">
-    <header className="summer-simple-heading"><div><h2>{summerLabel(period.term?.academicYear || academicYear)}</h2><p>{period.status === 'DRAFT' ? 'Your list is a draft. Students cannot see it yet.' : 'View summer petition submissions.'}</p></div><Badge>{title(period.status)}</Badge></header>
+    <header className="summer-simple-heading"><div><div className="panel-heading"><h2>{summerLabel(period.term?.academicYear || academicYear)}</h2></div><p>{period.status === 'DRAFT' ? 'Your list is a draft. Students cannot see it yet.' : 'View summer petition submissions.'}</p></div><Badge>{title(period.status)}</Badge></header>
     {period.status === 'DRAFT' && <nav className="summer-setup-steps" aria-label="Set up summer courses"><Button aria-current={setupStep === 'courses' ? 'step' : undefined} onClick={() => setSetupStep('courses')}>1. Choose courses</Button><Button aria-current={setupStep === 'dates' ? 'step' : undefined} onClick={() => setSetupStep('dates')}>2. Dates &amp; publish</Button></nav>}
     {period.status !== 'DRAFT' && <div className="summer-metrics">{[
       ['Authorized courses', included.length], ['Course submissions', (demand.courses || []).reduce((n,c) => n + participatingStudents(c).length, 0)],
@@ -261,7 +271,14 @@ function CoordinatorPeriod({ id, ctx, refresh, academicYear, periods, onOpenPeri
       <div className="inline-actions">{[['requestsOpen','Move to submission opening'],['requestsClose','Move past submission deadline']].map(([target,label]) => <Button key={target} disabled={busy} onClick={() => mutate('/qa/clock', 'POST', { target })}>{label}</Button>)}
       <Button disabled={busy} onClick={() => mutate('/qa/notifications')}>Deliver QA notifications and reminders</Button></div></Panel>}
     <div hidden={period.status === 'DRAFT' && setupStep !== 'courses'}><Panel className="summer-course-panel" title="Choose summer courses">
-      <div className="summer-course-toolbar"><Field label="Search courses"><input placeholder="Search by code or course name" value={search} onChange={e => setSearch(e.target.value)} /></Field><FormControlLabel control={<Checkbox checked={selectedOnly} onChange={e => setSelectedOnly(e.target.checked)} />} label="Selected only" />{period.status !== 'DRAFT' && <Select label="Decision" value={filter} onChange={setFilter} options={['Pending', 'Approved', 'Rejected']} empty="All decisions" />}<span className="summer-course-count">{included.length} of {listings.length} selected</span></div>
+      <div className="filter-bar summer-course-filters" role="group" aria-label="Summer course filters">
+        <div className="filter-bar-fields">
+          <Field label="Search courses"><input type="search" placeholder="Course code or name" value={search} onChange={e => setSearch(e.target.value)} /></Field>
+          {period.status !== 'DRAFT' && <Select label="Decision" value={filter} onChange={setFilter} options={['Pending', 'Approved', 'Rejected']} empty="All decisions" />}
+          <FormControlLabel control={<Checkbox checked={selectedOnly} onChange={e => setSelectedOnly(e.target.checked)} />} label="Selected only" />
+        </div>
+        <span className="summer-course-count">{included.length} of {listings.length} selected</span>
+      </div>
       <Table label="Summer course authorizations" rowKey="catalogKey" rows={rows.map(row => ({ ...row, catalogKey: row.course?._id || row._id }))} columns={[
         { label: 'Select', render: l => <Checkbox inputProps={{ 'aria-label': `Select ${l.course?.code}` }} checked={l.included} disabled={busy || period.status !== 'DRAFT'} onChange={e => selectCourse(l, e.target.checked)} /> },
         { label: 'Course', render: l => <><b>{l.course?.code}</b><p>{l.course?.name} · {l.course?.creditHours} hours</p></> },

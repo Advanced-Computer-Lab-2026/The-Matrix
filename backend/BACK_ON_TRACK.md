@@ -9,19 +9,24 @@ study plan with them. The full scenarios (UC-1 to UC-19) are in the team's use-c
 - **Advising student:** their own assigned advisor (if active and in the advising system).
 - **Normal student**, or an advising student whose advisor is unavailable: the active advisor in
   the advising system with the fewest open Back on Track cases.
-- An **Administrator** can change a student's Back on Track advisor from the student's
-  *Back on track* tab. That also opens a case if the student has none.
+- An **Administrator** can change a student's Back on Track advisor under
+  **Back on Track → Student assignments**. That also opens a case if the student has none.
 
 No new role and no new accounts: everything runs on the existing advisors.
 
 ## Meetings
 
-Meetings use the team's **Advising appointments** feature (office hours and booking). The only
-change there is in `services/appointments.js`: a student whose assigned advisor is missing or
-inactive (for example a normal student) books with the advisor of their open Back on Track case.
-Advising students keep booking with their assigned advisor as before. Every appointment between
-the student and the case advisor after the case opened shows in the case; the advisor records
-attendance and a private note for each one.
+Meetings use **Advising appointments**. The booking link in Back on Track opens the current
+case advisor's availability. Standard appointment booking still prefers the academic advisor
+and falls back to the case advisor when necessary. Existing bookings stay with their original
+advisor after reassignment. The advisor records attendance after the meeting ends, and both
+the student and advisor see progress based on recorded attendance.
+
+Students can defer an offer for one week and receive an in-app reminder, or decline it.
+Advisors can edit plan steps, set optional deadlines and change the order of the plan.
+Students without an open case or pending offer can request support directly. Those requests
+use the existing advisor assignment rules. The student dashboard includes a recent-activity timeline for the
+current or most recent case. The timeline does not include private meeting notes.
 
 ## Setup
 
@@ -55,7 +60,9 @@ node seed/backOnTrackDemo.js --remove   # remove only what it added; booked meet
 It writes to the database in `MONGO_URI`, so on the shared Atlas database everyone sees it.
 
 Demo: log in as an Administrator or Coordinator, open **Back on Track → AI monitor** and run it.
-Flagged students see an offer on their Back on Track page.
+Preview the run in **Academic monitoring**, then confirm to send offers and emails. Previewing
+does not contact students or advisors. Confirmed runs recheck the previewed candidates and
+record their progress and results in run history.
 
 ## How the AI monitor decides (UC-4)
 

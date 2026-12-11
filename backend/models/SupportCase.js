@@ -1,5 +1,5 @@
 // Back on Track (Sprint 3): one support case per student at a time, owned by an advisor.
-// A case opens when a student accepts support (UC-6) or staff assign an advisor
+// A case opens when a student requests or accepts support (UC-6) or staff assign an advisor
 // directly (UC-2). An advising student's case goes to their assigned advisor;
 // everyone else gets the active advisor with the fewest open cases.
 // Private data (check-in answers, root causes) lives here and is returned only to
@@ -27,8 +27,11 @@ const supportCaseSchema = new mongoose.Schema(
         student: { type: mongoose.Schema.Types.ObjectId, ref: "Student", required: true },
         advisor: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
         status: { type: String, enum: ["open", "closed"], default: "open" },
-        source: { type: String, enum: ["ai_warning", "advisor_referral", "admin_assignment"], required: true },
+        source: { type: String, enum: ["ai_warning", "advisor_referral", "admin_assignment", "student_request"], required: true },
         offer: { type: mongoose.Schema.Types.ObjectId, ref: "SupportOffer", default: null },
+        appointmentRevision: { type: Number, default: 0 },
+        planOrder: [{ type: mongoose.Schema.Types.ObjectId, ref: "SupportPlanItem" }],
+        planOrderRevision: { type: Number, default: 0 },
 
         checkIn: {
             categories: [{ type: String, enum: CHECK_IN_CATEGORIES }],

@@ -6,7 +6,7 @@ Sign in as a normal or advising student and open **Academics → AI academic adv
 
 ### Test on the team database
 
-1. Open the clone in VS Code and confirm that the active branch is `codex/ai-academic-advisor`. Open `backend/.env`, or copy `backend/.env.example` if you need a fresh file. Get current shared credentials from the team through a private channel.
+1. Open the clone in VS Code and switch to `ai-academic-advisor` while the feature is under review. Open `backend/.env`, or copy `backend/.env.example` if you need a fresh file. Get current shared credentials from the team through a private channel.
 2. Set `MONGO_URI` to the team's full Atlas connection string, keeping the hosts, database path and options exactly as provided. For a connection timeout, check that your current IP is on the Atlas project's access list. Keep `PORT=5001` and use a locally generated `JWT_SECRET` for this backend. Mail settings are optional for advisor testing. If you are also testing password reset, use the team's current SMTP settings and enter the Gmail app password without display spaces. [Atlas connection instructions](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/) · [Project email setup](backend/EMAIL_SETUP.md)
 3. The shared database already has test users and course data. Start the backend and frontend using the commands below. Run the seed command only when setting up a separate demo database.
 4. Sign in as an active test user in the `advising_student` or `normal_student` role, such as the team's Fares test account. Use the current password from the team. Open **Academics → AI academic advisor**. After setting up Ollama, type the CSEN102 question below into the custom question field to test the local model.

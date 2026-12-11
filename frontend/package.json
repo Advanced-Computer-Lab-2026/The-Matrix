@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:events:browser": "node tests/events.browser.cjs",
+    "test:opportunities:browser": "node tests/opportunities.browser.cjs",
     "start": "node start-preview.cjs"
   },
   "dependencies": {

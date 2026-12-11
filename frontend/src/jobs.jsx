@@ -2,21 +2,24 @@
 //   Administrators and coordinators post, edit, close and reopen jobs, edit the application
 //   questions and review applicants. Students browse open jobs, apply and follow their applications.
 import { Button } from "@mui/material";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  ActionIconButton, Badge, Confirm, DetailScreen, ErrorBox, Field, FilterBar, Loading, Notice, Panel, Select, Table, Tabs,
+  ActionIconButton, Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, FilterBar, Loading, Modal, Notice, Panel, Select, Table, Tabs,
   date, idOf, useDetailSelection, useResource,
 } from "./components.jsx";
 import { PageTitle } from "./App.jsx";
 import { Editor } from "./management.jsx";
 import { AnswerField, JOB_TYPES, QuestionSetEditor, typeLabel } from "./jobQuestions.jsx";
 import { JobApplicants } from "./jobApplicants.jsx";
+import { AddToCalendar, SyncCalendar } from "./personalCalendar.jsx";
+import { jobLocalInput, jobTime, jobTimeRange } from "./jobTime.js";
 import "./jobDetails.css";
+import "./opportunities.css";
 
 const root = "/jobs";
 const STATUSES = ["Open", "Closed"];
 const staffRoles = new Set(["administrator", "coordinator"]);
-const ACTIVE_APPLICATION = new Set(["Pending", "Interview scheduled"]);
+const ACTIVE_APPLICATION = new Set(["Pending", "Under review", "Interview scheduled"]);
 
 // Deadlines and event dates are whole days, stored at midnight UTC.
 const day = (value) => value
@@ -33,10 +36,10 @@ function query(filters) {
   return text ? `?${text}` : "";
 }
 
-export function Jobs({ ctx, initialJobId = "" }) {
+export function Jobs({ ctx, initialJobId = "", onOpenEvent }) {
   return staffRoles.has(ctx.role)
     ? <ManageJobs ctx={ctx} initialJobId={initialJobId} />
-    : <StudentJobs ctx={ctx} initialJobId={initialJobId} />;
+    : <StudentJobs ctx={ctx} initialJobId={initialJobId} onOpenEvent={onOpenEvent} />;
 }
 
 function JobOverview({ job, onEdit }) {
@@ -52,6 +55,7 @@ function JobOverview({ job, onEdit }) {
           <div><dt>Location</dt><dd>{job.eventLocation}</dd></div>
         </>}
         <div><dt>Apply by</dt><dd>{day(job.deadline)}</dd></div>
+        {job.session?.startsAt && <div><dt>Work session (Cairo)</dt><dd>{jobTimeRange(job.session.startsAt, job.session.endsAt)}<br />{job.session.location}</dd></div>}
         {onEdit && <div><dt>Posted by</dt><dd>{job.createdBy?.fullName || "Unavailable"}</dd></div>}
       </dl>
       <div className="job-description">
@@ -96,7 +100,7 @@ function ManageJobs({ ctx, initialJobId }) {
   return <>
     <div hidden={Boolean(selected)}>
       <PageTitle
-        title="Jobs"
+        title="Campus Opportunities"
         description="Post Junior TA and event usher jobs, choose the questions students answer, and review applicants."
         action={tab === "jobs" && <Button variant="contained" onClick={() => setEditing({})}>Post job</Button>}
       />
@@ -166,7 +170,11 @@ export function JobEditor({ ctx, record, onClose, onSave, linkedEvent = false })
     eventDate: dateInput(record.eventDate),
     deadline: dateInput(record.deadline),
   });
-  const set = (key, value) => setJob({ ...job, [key]: value });
+  const [criteria, setCriteria] = useState(record.eligibility || {});
+  const [session, setSession] = useState({
+    start: jobLocalInput(record.session?.startsAt), end: jobLocalInput(record.session?.endsAt), location: record.session?.location || "",
+  });
+  const set = (key, value) => setJob(previous => ({ ...previous, [key]: value }));
   const courses = useResource(
     (signal) => linkedEvent ? Promise.resolve(null) : ctx.api("/courses", { signal }),
     [ctx.api, linkedEvent],
@@ -176,7 +184,7 @@ export function JobEditor({ ctx, record, onClose, onSave, linkedEvent = false })
     .sort((a, b) => a.code.localeCompare(b.code))
     .map((c) => ({ value: c._id, label: `${c.code} · ${c.name}` }));
   const ta = job.type === "junior_ta";
-  const today = new Date().toISOString().slice(0, 10);
+  const today = jobLocalInput(new Date()).slice(0, 10);
 
   return (
     <Editor
@@ -190,13 +198,14 @@ export function JobEditor({ ctx, record, onClose, onSave, linkedEvent = false })
           type: job.type, title: job.title, description: job.description,
           deadline: job.deadline,
           ...(ta
-            ? { course: job.course }
+            ? { course: job.course, eligibility: criteria }
             : { eventName: job.eventName, eventDate: job.eventDate, eventLocation: job.eventLocation }),
+          session: Object.values(session).some(Boolean) ? session : null,
         };
         return onSave(body);
       }}
     >
-      {linkedEvent && <Notice>Saving posts the job in Jobs. The event’s audience can see the link once the event is published.</Notice>}
+      {linkedEvent && <Notice>Saving posts the job in Campus Opportunities. The event’s audience can see the link once the event is published.</Notice>}
       <div className="form-grid">
         {!linkedEvent && <Select label="Job type" required value={job.type} onChange={(v) => set("type", v)}
           options={JOB_TYPES} empty="Select a job type" />}
@@ -224,6 +233,30 @@ export function JobEditor({ ctx, record, onClose, onSave, linkedEvent = false })
         </Field>
       </div>
       <ErrorBox error={courses.error} />
+      {ta && <fieldset className="opportunity-form-set">
+        <legend>Academic eligibility</legend>
+        <p className="muted">Configured criteria are mandatory. Lower numeric grades and GPA are better on the GUC scale.</p>
+        <label className="personal-calendar-option">
+          <input type="checkbox" checked={Boolean(criteria.completedCourse || criteria.maxCourseGrade)} disabled={Boolean(criteria.maxCourseGrade)}
+            onChange={event => setCriteria({ ...criteria, completedCourse: event.target.checked })} /> Require completion of the target course
+        </label>
+        <div className="form-grid">
+          {[["maxCourseGrade", "Maximum course grade", 0.7, 4, 0.01], ["maxGpa", "Maximum GPA", 0.7, 5, 0.01],
+            ["minSemester", "Minimum semester", 1, 30, 1]].map(([key, label, min, max, step]) => <Field key={key} label={label}>
+              <input type="number" value={criteria[key] ?? ""} min={min} max={max} step={step}
+                onChange={event => setCriteria({ ...criteria, [key]: event.target.value })} />
+            </Field>)}
+        </div>
+      </fieldset>}
+      <fieldset className="opportunity-form-set">
+        <legend>Scheduled work session (optional)</legend>
+        <p className="muted">Enter a specific campus session in Cairo time to enable timetable checks and calendar export.</p>
+        <div className="form-grid">
+          <Field label="Session starts"><input type="datetime-local" value={session.start} onChange={event => setSession({ ...session, start: event.target.value })} /></Field>
+          <Field label="Session ends"><input type="datetime-local" value={session.end} onChange={event => setSession({ ...session, end: event.target.value })} /></Field>
+          <Field label="Session location"><input maxLength={200} value={session.location} onChange={event => setSession({ ...session, location: event.target.value })} /></Field>
+        </div>
+      </fieldset>
       <Field label="Description" hint={ta ? "Duties, weekly hours and requirements, such as a minimum grade in the course." : "Duties, shift times and dress code."}>
         <textarea required rows={4} maxLength={2000} value={job.description} onChange={(e) => set("description", e.target.value)} />
       </Field>
@@ -234,61 +267,206 @@ export function JobEditor({ ctx, record, onClose, onSave, linkedEvent = false })
 
 // ---- Students -----------------------------------------------------------------------------
 
-function StudentJobs({ ctx, initialJobId }) {
+function StudentJobs({ ctx, initialJobId, onOpenEvent }) {
   const fromNotification = ctx.notificationTarget?.relatedEntityType === "JobApplication";
   const [tab, setTab] = useState(fromNotification ? "applications" : "jobs");
   const [type, setType] = useState("");
-  const [selected, setSelected] = useDetailSelection(initialJobId);
-  useEffect(() => { if (fromNotification) { setTab("applications"); setSelected(""); } }, [ctx.notificationTarget]);
-  const list = useResource(
-    (signal) => ctx.api(root + query({ type }), { signal }),
-    [ctx.api, type],
-  );
-  // The API already hides closed and expired jobs from students; the sample preview does not.
-  const today = new Date().toISOString().slice(0, 10);
-  const openJobs = list.data?.jobs || [];
-  const jobs = ctx.demo ? openJobs.filter((j) => j.status === "Open" && dateInput(j.deadline) >= today) : openJobs;
-  const job = jobs.find((j) => j._id === selected);
+  const [selected, setSelected] = useState(initialJobId);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("");
+  const [sort, setSort] = useState("deadline");
+  const [applying, setApplying] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedOverride, setSavedOverride] = useState({});
+  const [saveError, setSaveError] = useState(null);
+  const detailHeading = useRef(null);
+  const choices = useRef(null);
+  const list = useResource(signal => ctx.api(root, { signal }), [ctx.api]);
+  const saved = useResource(signal => ctx.demo ? Promise.resolve({ jobs: [] }) : ctx.api(`${root}/saved`, { signal }), [ctx.api, ctx.demo]);
+  const activeList = tab === "saved" ? saved : list;
+  useEffect(() => { if (fromNotification) setTab("applications"); }, [fromNotification, ctx.notificationTarget]);
+  useEffect(() => {
+    if (selected && window.matchMedia("(max-width: 720px)").matches) detailHeading.current?.focus();
+  }, [selected, tab, activeList.loading]);
+
+  const today = jobLocalInput(new Date()).slice(0, 10);
+  const isSaved = id => savedOverride[id] ?? Boolean(saved.data?.jobs?.some(item => item._id === id));
+  const source = (activeList.data?.jobs || []).filter(item => tab !== "saved" || isSaved(item._id));
+  const term = search.trim().toLocaleLowerCase();
+  const jobs = source.filter(item =>
+    (!ctx.demo || (item.status === "Open" && dateInput(item.deadline) >= today))
+    && (!type || item.type === type)
+    && (!filter || (item.eligibilityResult?.status || "eligible") === filter)
+    && (!term || [item.title, item.course?.code, item.course?.name, item.eventName, item.eventLocation]
+      .some(value => value?.toLocaleLowerCase().includes(term)))
+  ).sort((a, b) => {
+    if (sort === "newest") return (b.createdAt || "").localeCompare(a.createdAt || "");
+    if (sort === "matches") {
+      const difference = Number(Boolean(matchReason(b))) - Number(Boolean(matchReason(a)));
+      if (difference) return difference;
+    }
+    return String(a.deadline).localeCompare(String(b.deadline));
+  });
+  const job = jobs.find(item => item._id === selected) || jobs[0];
+  const hasSelection = Boolean(selected && selected === job?._id);
+  const unavailableLink = Boolean(selected === initialJobId && initialJobId && !activeList.loading && !source.some(item => item._id === initialJobId));
+
+  function chooseTab(value) {
+    setTab(value);
+    setSelected("");
+    setApplying(false);
+    setSaveError(null);
+  }
+
+  function backToResults() {
+    const previous = selected;
+    setSelected("");
+    requestAnimationFrame(() => {
+      [...(choices.current?.querySelectorAll(".opportunity-choice") || [])]
+        .find(button => button.dataset.opportunityId === previous)?.focus();
+    });
+  }
+
+  async function toggleSaved(item) {
+    const before = isSaved(item._id);
+    setSaveError(null);
+    setSaving(true);
+    setSavedOverride(previous => ({ ...previous, [item._id]: !before }));
+    try {
+      await ctx.api(`${root}/${item._id}/saved`, { method: before ? "DELETE" : "PUT" });
+      if (tab === "saved" && before && selected === item._id) setSelected("");
+      if (!before) saved.reload();
+    } catch (failure) {
+      setSavedOverride(previous => ({ ...previous, [item._id]: before }));
+      setSaveError(failure);
+    } finally { setSaving(false); }
+  }
 
   return <>
-    <div hidden={Boolean(selected)}>
-      <PageTitle title="Jobs" description="Apply for Junior TA positions and event usher jobs, and follow your applications." />
-      <Tabs label="Jobs sections" value={tab} onChange={setTab}
-        tabs={[["jobs", "Open jobs"], ["applications", "My applications"]]} />
-      {tab === "applications" ? <MyApplications ctx={ctx} onChanged={list.reload} /> : <Panel title="Open jobs">
-        <FilterBar label="Job filters" activeCount={Number(Boolean(type))} onClear={() => setType("")}>
-          <Select label="Job type" empty="All job types" value={type} onChange={setType} options={JOB_TYPES} />
-        </FilterBar>
-        <ErrorBox error={list.error} />
-        {list.loading ? <Loading /> : <Table label="Open jobs" rows={jobs} onOpenRow={(row) => setSelected(row._id)}
-          empty={type ? "No open jobs of this type right now." : "There are no open jobs right now. Check again later."}
-          columns={[
-            { label: "Job", render: (j) => <><b>{j.title}</b><small>{typeLabel(j.type)}</small></> },
-            { label: "Course or event", hideOnMobile: true, render: jobSummary },
-            { label: "Apply by", render: (j) => day(j.deadline) },
-            { label: "Your application", render: (j) => ACTIVE_APPLICATION.has(j.myApplicationStatus)
-              ? <Badge>{j.myApplicationStatus}</Badge>
-              : j.myApplicationStatus === "Rejected" ? <Badge>Rejected</Badge> : "Not applied" },
-          ]} />}
-      </Panel>}
-    </div>
-    {selected && <DetailScreen title={job?.title || "Job"} backLabel="Back to jobs" onBack={() => setSelected("")}>
-      {list.loading ? <Loading /> : list.error ? <ErrorBox error={list.error} /> : !job
-        ? <Notice>This job is no longer available.</Notice> : <>
-        <JobOverview job={job} />
-        <ApplyPanel ctx={ctx} job={job} onApplied={() => { list.reload(); }} onShowApplications={() => { setSelected(""); setTab("applications"); }} />
-      </>}
-    </DetailScreen>}
+    <PageTitle title="Campus Opportunities" description="Explore Junior TA positions and event usher jobs."
+      action={<SyncCalendar ctx={ctx} />} />
+    <div className="opportunity-tabs"><Tabs label="Campus Opportunities sections" value={tab} onChange={chooseTab}
+      tabs={[["jobs", "Explore opportunities"], ["saved", "Saved jobs"], ["applications", "My applications"]]} /></div>
+    {tab === "applications" ? <MyApplications ctx={ctx} onChanged={() => { list.reload(); saved.reload(); }}
+      onExplore={() => chooseTab("jobs")} /> : <div className={`opportunity-browser${hasSelection ? " has-selection" : ""}`}>
+      <div className="opportunity-filters">
+        <Field label="Search opportunities"><input type="search" value={search} placeholder="Title, course or event"
+          onChange={event => { setSearch(event.target.value); setSelected(""); }} /></Field>
+        <Select label="Job type" empty="All types" value={type} onChange={setType} options={JOB_TYPES} />
+        <Select label="Eligibility" empty="All eligibility" value={filter} onChange={setFilter} options={[
+          { value: "eligible", label: "Eligible" }, { value: "ineligible", label: "Requirements unmet" },
+          { value: "unknown", label: "Record incomplete" },
+        ]} />
+        <Select label="Sort by" empty={null} value={sort} onChange={setSort} options={[
+          { value: "deadline", label: "Soonest deadline" }, { value: "newest", label: "Newest first" },
+          { value: "matches", label: "Academic matches first" },
+        ]} />
+      </div>
+      <ErrorBox error={activeList.error || (tab === "jobs" && saved.error) || saveError} />
+      {(activeList.error || (tab === "jobs" && saved.error)) && <Button onClick={() => {
+        if (activeList.error) activeList.reload();
+        if (tab === "jobs" && saved.error) saved.reload();
+      }}>Retry loading opportunities</Button>}
+      {unavailableLink && <Notice>This opportunity is no longer open.</Notice>}
+      {activeList.loading ? <Loading /> : !activeList.error && (job
+        ? <div className="opportunity-workspace">
+          <ul ref={choices} className="opportunity-results" aria-label={tab === "saved" ? "Saved jobs" : "Open opportunities"}>
+            {jobs.map(item => <li key={item._id}>
+              <button className="opportunity-choice" type="button" data-opportunity-id={item._id} aria-pressed={job._id === item._id}
+                onClick={() => { setSelected(item._id); setApplying(false); }}>
+                <span className={`opportunity-type ${item.type}`}>{typeLabel(item.type)}</span>
+                <strong>{item.title}</strong>
+                <span>{item.course?.code || item.eventName}</span>
+                <small className={item.openForApplications !== false && dateInput(item.deadline) === today ? "opportunity-deadline-today" : undefined}>
+                  {item.openForApplications === false ? "Applications closed"
+                  : dateInput(item.deadline) === today ? "Closes today" : `Apply by ${day(item.deadline)}`}</small>
+                {item.myApplicationStatus && item.myApplicationStatus !== "Withdrawn" && <Badge>{item.myApplicationStatus}</Badge>}
+              </button>
+              {!ctx.demo && <button type="button" className="opportunity-bookmark" aria-pressed={isSaved(item._id)}
+                aria-label={`${isSaved(item._id) ? "Remove saved job" : "Save job"}: ${item.title}`}
+                disabled={saving || saved.loading || Boolean(saved.error) || (!isSaved(item._id) && item.openForApplications === false)}
+                onClick={() => toggleSaved(item)}><span aria-hidden="true" /></button>}
+            </li>)}
+          </ul>
+          <OpportunityDetails key={job._id} ctx={ctx} job={job} headingRef={detailHeading} saved={isSaved(job._id)}
+            saving={saving || saved.loading || Boolean(saved.error)} toggleSaved={() => toggleSaved(job)} onOpenEvent={onOpenEvent}
+            onBack={backToResults}
+            onApply={() => setApplying(true)} onApplications={() => chooseTab("applications")} />
+        </div>
+        : <Empty title={term || type || filter ? "No opportunities match these filters."
+          : tab === "saved" ? "No saved jobs yet." : "No open opportunities right now."} />)}
+      {applying && job && <Modal title={`Apply for ${job.title}`} onClose={() => setApplying(false)}>
+        <ApplyPanel key={job._id} ctx={ctx} job={job} onApplied={() => { list.reload(); saved.reload(); chooseTab("applications"); }} />
+      </Modal>}
+    </div>}
   </>;
 }
 
-function ApplyPanel({ ctx, job, onApplied, onShowApplications }) {
+function OpportunityDetails({ ctx, job, headingRef, saved, saving, toggleSaved, onOpenEvent, onBack, onApply, onApplications }) {
+  const link = useResource(signal => job.type === "event_usher" && !ctx.demo
+    ? ctx.api(`${root}/${job._id}/event`, { signal }) : Promise.resolve(null), [ctx.api, job._id]);
+  const result = job.eligibilityResult;
+  const applied = Boolean(job.myApplicationStatus && job.myApplicationStatus !== "Withdrawn");
+  const canApply = job.openForApplications !== false && (!result || result.status === "eligible") && !ctx.demo;
+  return <article className="opportunity-detail job-summary-panel">
+    <Button className="opportunity-mobile-back" onClick={onBack}>Back to opportunities</Button>
+    <div className="opportunity-title-row">
+      <div><span className={`opportunity-type ${job.type}`}>{typeLabel(job.type)}</span>
+        <h2 tabIndex={-1} ref={headingRef}>{job.title}</h2></div>
+      {!ctx.demo && <Button size="small" variant="outlined" aria-pressed={saved} disabled={saving || (!saved && job.openForApplications === false)}
+        onClick={toggleSaved}>{saved ? "Remove saved job" : "Save job"}</Button>}
+    </div>
+    <dl className="opportunity-facts">
+      <div><dt>Apply by</dt><dd>{day(job.deadline)}</dd></div>
+      {job.type === "junior_ta"
+        ? <div><dt>Course</dt><dd>{courseText(job.course)}</dd></div>
+        : <><div><dt>Event</dt><dd>{job.eventName} · {day(job.eventDate)}</dd></div><div><dt>Location</dt><dd>{job.eventLocation}</dd></div></>}
+      {job.session?.startsAt && <div><dt>Work session (Cairo)</dt><dd>{jobTimeRange(job.session.startsAt, job.session.endsAt)}<br />{job.session.location}</dd></div>}
+    </dl>
+    {link.data?.event && onOpenEvent && <Button onClick={() => onOpenEvent(link.data.event._id)}>View event</Button>}
+    <h3>Description</h3><p className="opportunity-description">{job.description}</p>
+    {result?.checks.length > 0 && <div className="opportunity-eligibility">
+      <h3>Academic eligibility</h3>
+      {matchReason(job) && <p>{matchReason(job)}</p>}
+      <ul>{result.checks.map(check => <li key={check.key}>
+        <span><b>{check.label}{check.required !== true ? ` ${check.required}` : ""}</b>
+          <small>Your record: {check.actual == null ? "Not on record" : typeof check.actual === "boolean" ? (check.actual ? "Completed" : "Not completed") : check.actual}</small></span>
+        <span className="opportunity-result" data-status={check.status}>
+          {{ met: "Met", unmet: "Not met", unknown: "Unavailable" }[check.status]}
+        </span>
+      </li>)}</ul>
+      {result.status !== "eligible" && <p className="muted">All required criteria must be met before you can apply.</p>}
+    </div>}
+    <ScheduleNotice check={job.scheduleCheck} />
+    <div className="opportunity-apply-actions">
+      {applied ? <><Badge>{job.myApplicationStatus}</Badge><Button onClick={onApplications}>View my applications</Button></>
+        : <Button variant="contained" disabled={!canApply} aria-haspopup="dialog" onClick={onApply}>Apply now</Button>}
+      {job.openForApplications === false && <span className="muted">Applications are closed.</span>}
+    </div>
+  </article>;
+}
+
+function matchReason(job) {
+  if (job.eligibilityResult?.status !== "eligible" || job.scheduleCheck?.status === "conflict") return "";
+  return job.scheduleCheck?.status === "clear"
+    ? "Your academic record meets the requirements, and the work session fits your processed timetable."
+    : "Your academic record meets all the configured requirements.";
+}
+
+function ScheduleNotice({ check }) {
+  if (!check || check.status === "clear") return null;
+  return <Notice kind={check.status === "conflict" ? "warning" : undefined}>
+    {check.status === "conflict" ? `This time overlaps your timetable for ${check.courses.join(", ")}.`
+      : "Timetable compatibility could not be checked for this time."}
+  </Notice>;
+}
+
+function ApplyPanel({ ctx, job, onApplied }) {
   const questionSets = useResource((signal) => ctx.api(`${root}/questions`, { signal }), [ctx.api]);
   const questions = questionSets.data?.questions?.[job.type] || [];
   const [answers, setAnswers] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [sent, setSent] = useState(false);
 
   // Fill in what the system already knows about the student; they can still change it.
   useEffect(() => {
@@ -297,27 +475,14 @@ function ApplyPanel({ ctx, job, onApplied, onShowApplications }) {
     setAnswers(Object.fromEntries(questions.filter((q) => q.prefill && known[q.prefill]).map((q) => [q.id, known[q.prefill]])));
   }, [questionSets.data, job.type]);
 
-  if (ACTIVE_APPLICATION.has(job.myApplicationStatus) || sent) {
-    return <Panel title="Your application">
-      <Notice kind="success" action={<Button color="inherit" size="small" onClick={onShowApplications}>My applications</Button>}>
-        You applied to this job. Status: <b>{sent ? "Pending" : job.myApplicationStatus}</b>. You will get a notification when it is reviewed.
-      </Notice>
-    </Panel>;
-  }
-  if (job.myApplicationStatus === "Rejected") {
-    return <Panel title="Your application">
-      <Notice>Your application for this job was not selected.</Notice>
-    </Panel>;
-  }
-
   async function submit(event) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
       const result = await ctx.api(`${root}/${job._id}/apply`, { method: "POST", body: { answers } });
       ctx.notify(result.message);
-      setSent(true);
       onApplied();
     } catch (failure) {
       setError(failure);
@@ -327,14 +492,14 @@ function ApplyPanel({ ctx, job, onApplied, onShowApplications }) {
   }
 
   return (
-    <Panel title="Apply for this job">
+    <>
       <p className="muted">
         Answer the questions below. {job.type === "junior_ta"
           ? "Staff compare your GPA and course grade with your academic record."
           : "If you are selected, you will be invited to a short interview."}
       </p>
       <ErrorBox error={questionSets.error} />
-      {!answers ? <Loading /> : <form onSubmit={submit} className="job-apply-form">
+      {questionSets.loading ? <Loading /> : answers && !questionSets.error && <form onSubmit={submit} className="job-apply-form">
         {questions.map((q) => (
           <AnswerField key={q.id} question={q} value={answers[q.id]}
             onChange={(value) => setAnswers({ ...answers, [q.id]: value })} />
@@ -344,32 +509,83 @@ function ApplyPanel({ ctx, job, onApplied, onShowApplications }) {
           <Button type="submit" variant="contained" loading={busy}>Send application</Button>
         </div>
       </form>}
-    </Panel>
+    </>
   );
 }
 
-function MyApplications({ ctx, onChanged }) {
+function MyApplications({ ctx, onChanged, onExplore }) {
   const list = useResource((signal) => ctx.api(`${root}/my-applications`, { signal }), [ctx.api]);
   const [withdrawing, setWithdrawing] = useState(null);
+  const [responding, setResponding] = useState(null);
+  const [expanded, setExpanded] = useState(ctx.notificationTarget?.relatedEntityId || "");
+  const fromNotification = ctx.notificationTarget?.relatedEntityType === "JobApplication"
+    ? ctx.notificationTarget.relatedEntityId : "";
+  useEffect(() => {
+    if (fromNotification) setExpanded(fromNotification);
+  }, [fromNotification]);
+  useEffect(() => {
+    if (fromNotification && list.data) document.getElementById(`application-${fromNotification}`)?.scrollIntoView({ block: "nearest" });
+  }, [fromNotification, list.data]);
+  const applications = list.data?.applications || [];
+  async function respond(application, response, note) {
+    const result = await ctx.api(`${root}/applications/${application._id}/interview-response`, {
+      method: "PATCH", body: { response, note, interviewAt: application.interview.at },
+    });
+    ctx.notify(result.message);
+    list.reload();
+  }
   return <>
-    <Panel title="My applications">
-      <p className="muted">When you are invited to an interview, its date, time and place appear here and in your notifications.</p>
-      <ErrorBox error={list.error} />
-      {list.loading ? <Loading /> : <Table label="My applications" rows={list.data?.applications || []}
-        empty="You have not applied to any jobs yet."
-        columns={[
-          { label: "Job", render: (a) => <><b>{a.job?.title || "Job no longer available"}</b><small>{typeLabel(a.job?.type)}</small></> },
-          { label: "Status", render: (a) => <Badge>{a.status}</Badge> },
-          { label: "Interview", render: (a) => a.interview?.at
-            ? <><b>{date(a.interview.at)}</b><small>{a.interview.location}</small></>
-            : "—" },
-          { label: "Note from staff", hideOnMobile: true, render: (a) => a.decisionNote || "—" },
-          { label: "Applied", hideOnMobile: true, render: (a) => date(a.submittedAt) },
-          { label: "Actions", render: (a) => ACTIVE_APPLICATION.has(a.status)
-            ? <Button variant="outlined" size="small" color="error" aria-haspopup="dialog" onClick={() => setWithdrawing(a)}>Withdraw</Button>
-            : "—" },
-        ]} />}
-    </Panel>
+    <ErrorBox error={list.error} />
+    {list.error && <Button onClick={list.reload}>Retry loading applications</Button>}
+    {list.loading ? <Loading /> : !list.error && (applications.length ? <div className="application-list">
+      {applications.map(application => {
+        const { _id, job, status, interview, interviewConflict } = application;
+        const futureInterview = status === "Interview scheduled" && interview?.at && new Date(interview.at) > new Date();
+        const detailsOpen = expanded === _id;
+        return <article className="application-card" id={`application-${_id}`} key={_id}>
+          <div className="opportunity-title-row">
+            <div><h2>{job?.title || "Job no longer available"}</h2>
+              <p className="muted">{job?.type ? `${typeLabel(job.type)} · ` : ""}Applied {day(application.submittedAt)}</p></div>
+            <Badge>{status}</Badge>
+          </div>
+          {status === "Interview scheduled" && interview?.at && <section className="application-interview">
+            <h3>Interview</h3>
+            <p>{jobTime(interview.at)} (Cairo) · {interview.location}</p>
+            {interview.response === "confirmed" && <p>Attendance confirmed.</p>}
+            {interview.response === "reschedule_requested" && <p>Reschedule requested. Your original interview stays scheduled until staff update it.</p>}
+            <ScheduleNotice check={interviewConflict} />
+            {futureInterview && <div className="opportunity-apply-actions">
+              {interview.response !== "confirmed" && <Button size="small" variant="contained" onClick={() => setResponding({ application, response: "confirmed" })}>Confirm interview</Button>}
+              {interview.response !== "reschedule_requested" && <Button size="small" onClick={() => setResponding({ application, response: "reschedule_requested" })}>Request reschedule</Button>}
+              <AddToCalendar ctx={ctx} kind="interview" id={_id} />
+            </div>}
+          </section>}
+          {status === "Accepted" && job?.session?.startsAt && <section className="application-interview">
+            <h3>Work session</h3><p>{jobTimeRange(job.session.startsAt, job.session.endsAt)} (Cairo) · {job.session.location}</p>
+            <ScheduleNotice check={application.sessionConflict} />
+            <AddToCalendar ctx={ctx} kind="session" id={_id} />
+          </section>}
+          {application.decisionNote && <p className="application-note"><b>Staff message</b> {application.decisionNote}</p>}
+          <div className="opportunity-apply-actions">
+            <Button size="small" aria-expanded={detailsOpen} aria-controls={`application-history-${_id}`}
+              onClick={() => setExpanded(detailsOpen ? "" : _id)}>{detailsOpen ? "Hide history" : "View history"}</Button>
+            {ACTIVE_APPLICATION.has(status) && <Button size="small" color="error" onClick={() => setWithdrawing(application)}>Withdraw</Button>}
+          </div>
+          <div id={`application-history-${_id}`} hidden={!detailsOpen}>
+            <ApplicationHistory application={application} />
+          </div>
+        </article>;
+      })}
+    </div> : <div className="application-empty">
+      <Empty title="You have not applied to any jobs yet." />
+      <Button onClick={onExplore}>Explore opportunities</Button>
+    </div>)}
+    {responding?.response === "confirmed" && <Confirm title="Confirm this interview?"
+      text={`${jobTime(responding.application.interview.at)} (Cairo) · ${responding.application.interview.location}`}
+      confirmLabel="Confirm attendance" color="primary" onClose={() => setResponding(null)}
+      onConfirm={() => respond(responding.application, responding.response)} />}
+    {responding?.response === "reschedule_requested" && <InterviewRequest
+      close={() => setResponding(null)} send={note => respond(responding.application, responding.response, note)} />}
     {withdrawing && <Confirm title="Withdraw this application?"
       text={`Your application for "${withdrawing.job?.title}" will be withdrawn${withdrawing.status === "Interview scheduled" ? " and your interview cancelled" : ""}. You can apply again before the deadline.`}
       confirmLabel="Withdraw application"
@@ -381,4 +597,39 @@ function MyApplications({ ctx, onChanged }) {
         onChanged();
       }} />}
   </>;
+}
+
+function ApplicationHistory({ application }) {
+  const history = application.history?.length ? application.history : [
+    { label: "Application submitted", at: application.submittedAt },
+    ...(application.status === "Pending" ? [] : [{
+      label: application.status, at: application.decidedAt || application.updatedAt, note: application.decisionNote,
+    }]),
+  ];
+  return <ol className="application-history" aria-label="Application history">{history.map((item, index) => <li key={index}>
+    <b>{item.label}</b>{item.at && <time dateTime={item.at}>{jobTime(item.at)} (Cairo)</time>}
+    {item.note && <p>{item.note}</p>}
+  </li>)}</ol>;
+}
+
+function InterviewRequest({ close, send }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  async function submit(event) {
+    event.preventDefault();
+    if (busy || !note.trim()) return;
+    setBusy(true);
+    setError(null);
+    try { await send(note.trim()); close(); }
+    catch (failure) { setError(failure); }
+    finally { setBusy(false); }
+  }
+  return <Modal title="Request a different interview time" onClose={close} busy={busy}>
+    <form onSubmit={submit} className="job-apply-form">
+      <Field label="Which times work for you?"><textarea required rows={3} maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></Field>
+      <ErrorBox error={error} />
+      <Button type="submit" variant="contained" loading={busy} disabled={!note.trim()}>Send request</Button>
+    </form>
+  </Modal>;
 }

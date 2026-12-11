@@ -259,6 +259,7 @@ async function postUsherJob(req, res) {
                 type: "event_usher", title, description, deadline: deadlineDate,
                 eventName: event.title, eventDate: cairoClock.format(event.startsAt).slice(0, 10),
                 eventLocation: eventLocation ?? (event.location || "Online"),
+                ...(Object.hasOwn(req.body ?? {}, "session") ? { session: req.body.session } : {}),
             });
             assertDeadlineNotPast(fields.deadline);
             const job = new JobPosting({ ...fields, status: "Open", createdBy: req.user._id });

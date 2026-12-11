@@ -51,6 +51,7 @@ app.use("/api/payments", require("./routes/paymentRoutes"));
 app.use("/api/sandbox-gateway", require("./routes/sandboxGatewayRoutes"));
 // Requirement 116: Google Calendar connection and schedule synchronization.
 app.use("/api/calendar", require("./routes/calendarRoutes"));
+app.use("/api/personal-calendar", require("./routes/personalCalendarRoutes"));
 // Student jobs: Junior TA positions and event ushers.
 app.use("/api/jobs", require("./routes/jobRoutes"));
 app.use("/api/events", require("./routes/eventRoutes"));

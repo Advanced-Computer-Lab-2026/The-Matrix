@@ -1,10 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const { protect, authorize } = require("../middleware/auth");
-const { listJobs, createJob, updateJob, setJobStatus } = require("../controllers/jobController");
+const { listJobs, listSavedJobs, setSavedJob, relatedEvent, createJob, updateJob, setJobStatus } = require("../controllers/jobController");
 const {
     getQuestionSets, updateQuestionSet, resetQuestionSet, applyToJob, getMyApplications, withdrawApplication,
-    listApplications, decideApplication
+    listApplications, decideApplication, respondToInterview
 } = require("../controllers/jobApplicationController");
 
 const STAFF = ["administrator", "coordinator"];
@@ -17,8 +17,13 @@ router.delete("/questions/:type", protect, authorize(...STAFF), resetQuestionSet
 
 // Students apply, follow their applications and may withdraw them.
 router.get("/my-applications", protect, authorize(...STUDENTS), getMyApplications);
+router.get("/saved", protect, authorize(...STUDENTS), listSavedJobs);
+router.put("/:id/saved", protect, authorize(...STUDENTS), setSavedJob);
+router.delete("/:id/saved", protect, authorize(...STUDENTS), setSavedJob);
+router.get("/:id/event", protect, authorize(...STUDENTS), relatedEvent);
 router.post("/:id/apply", protect, authorize(...STUDENTS), applyToJob);
 router.patch("/applications/:id/withdraw", protect, authorize(...STUDENTS), withdrawApplication);
+router.patch("/applications/:id/interview-response", protect, authorize(...STUDENTS), respondToInterview);
 
 // Staff review applicants and invite them to an interview or reject them.
 router.get("/:id/applications", protect, authorize(...STAFF), listApplications);

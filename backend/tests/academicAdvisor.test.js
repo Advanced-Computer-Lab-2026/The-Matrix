@@ -70,7 +70,7 @@ test("student advisor serves guide answers and grounds custom questions in catal
         assert.deepEqual(JSON.parse(body.messages[0].content.split("\n").at(-1)).courseCatalogue,
             [{ code: "CSEN202", prerequisites: ["CSEN102"] }]);
         assert.deepEqual(body.messages[1], { role: "user", content: "What does CSEN202 require?" });
-        return Response.json({ done: true, message: { role: "assistant", content: "CSEN202 requires CSEN102." } });
+        return Response.json({ done: true, message: { role: "assistant", content: "Template reasoning text.\n</think>\nCSEN202 requires CSEN102." } });
     });
     assert.equal((await (await call("normal_student")).json()).aiEnabled, true);
     const ai = await call("normal_student", "What does CSEN202 require?");
@@ -89,5 +89,12 @@ test("student advisor serves guide answers and grounds custom questions in catal
     const disconnected = await call("normal_student", "How many credits does CSEN202 have?");
     assert.equal(disconnected.status, 503);
     assert.match((await disconnected.json()).error, /Check that Ollama is running/);
+
+    provider.mock.mockImplementation(async () => Response.json({
+        done: true, done_reason: "length", message: { content: "Unfinished model reasoning" }
+    }));
+    const truncated = await call("normal_student", "How many credits does CSEN202 have?");
+    assert.equal(truncated.status, 503);
+    assert.doesNotMatch((await truncated.json()).error, /Unfinished model reasoning/);
     assert.equal((await call("normal_student", info.questions[2])).status, 200);
 });

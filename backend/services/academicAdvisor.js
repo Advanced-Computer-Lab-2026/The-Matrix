@@ -63,8 +63,12 @@ async function askOllama(question, catalogue, model) {
         throw Object.assign(new Error(`Ollama returned HTTP ${response.status}`), { ollamaStatus: response.status });
     }
     const result = await response.json();
-    const answer = typeof result.message?.content === "string" ? result.message.content.trim() : "";
-    if (!result.done || !answer) throw new Error("Ollama returned no complete answer");
+    const content = typeof result.message?.content === "string" ? result.message.content : "";
+    // Some Qwen templates leave a closing thinking tag in the visible content even with thinking disabled.
+    const answer = content.split(/<\/think>/i).at(-1).trim();
+    if (!result.done || result.done_reason === "length" || !answer || /<think>/i.test(answer)) {
+        throw new Error("Ollama returned no complete answer");
+    }
     return answer;
 }
 

@@ -39,6 +39,7 @@ import { PaymentHistory } from "./payments.jsx";
 import { Jobs } from "./jobs.jsx";
 import { Events } from "./events.jsx";
 import { AdvisingAppointments } from "./appointments.jsx";
+import { AcademicAdvisor } from "./academicAdvisor.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 import { SummerRequests } from "./summerRequests.jsx";
@@ -69,6 +70,7 @@ function studentFromProfile(profile, user) {
 const navigation = {
   normal_student: [
     ["appointments", "Advising appointments", "◷"],
+    ["academic-advisor", "AI academic advisor", "✦"],
     ["summer-requests", "Summer requests", "☀"],
     ["home", "Dashboard", "◈"],
     ["schedule", "My schedule", "▦"],
@@ -81,6 +83,7 @@ const navigation = {
   ],
   advising_student: [
     ["appointments", "Advising appointments", "◷"],
+    ["academic-advisor", "AI academic advisor", "✦"],
     ["summer-requests", "Summer requests", "☀"],
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
@@ -361,7 +364,7 @@ const portalSections = {
 const portalGroups = [
   ["scheduling", "Scheduling", ["schedule", "preferences", "templates", "schedule-activity"]],
   ["groups", "Groups & swaps", ["alternatives", "swaps"]],
-  ["academics", "Academics", ["appointments", "history", "terms", "courses", "offerings"]],
+  ["academics", "Academics", ["appointments", "academic-advisor", "history", "terms", "courses", "offerings"]],
   ["graduation", "Graduation", ["graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams"]],
   ["requests", "Requests", ["summer-requests", "extra-hours", "slot-changes", "mandatory-removals", "pending-work"]],
   ["people", "Users", ["students", "advisors"]],
@@ -733,6 +736,12 @@ export default function App() {
       <Students ctx={ctx} resource={studentsResource} onSelect={setSelected} />
     );
   else if (page === "profile") content = <Profile ctx={ctx} go={go} />;
+  else if (page === "academic-advisor" && studentRoles.has(role)) content = (
+    <>
+      <PageTitle title="AI academic advisor" description="Ask about course planning and graduation requirements." />
+      <AcademicAdvisor api={api} />
+    </>
+  );
   else if (page === "mandatory-removals") content = (
     <>
       <PageTitle title="Removal requests" description="Review requests to remove a course from a mandatory list." />

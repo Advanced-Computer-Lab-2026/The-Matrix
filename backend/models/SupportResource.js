@@ -1,5 +1,5 @@
 // Back on Track (UC-3): the support catalog — real help the university offers,
-// which counselors add to a student's plan.
+// which advisors add to a student's plan.
 
 const mongoose = require("mongoose");
 

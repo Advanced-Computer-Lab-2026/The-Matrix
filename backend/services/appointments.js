@@ -4,6 +4,7 @@ const Appointment = require('../models/AdvisingAppointment');
 const AppointmentEmail = require('../models/AppointmentEmail');
 const Student = require('../models/Student');
 const User = require('../models/User');
+const SupportCase = require('../models/SupportCase');
 const { universityTimeZone, localDate, addDays } = require('./calendarEvents');
 const { fail, dateOnly, wallTime, startOfDate, text, hourFields, hourIntervals, makeSlots, overlaps, completionTime, MINUTE } = require('./appointmentTimes');
 const { queueMessages } = require('./appointmentMessages');
@@ -35,12 +36,20 @@ async function liveAdvisor(id, session) {
     if (!advisor) fail(409, 'You do not have an active assigned academic advisor.');
     return advisor;
 }
+// Back on Track: a student with no live assigned advisor (for example a normal
+// student) meets the advisor of their open Back on Track case instead.
+async function bookingAdvisor(student, session) {
+    const assigned = student.assignedAdvisor && await User.exists({ _id: student.assignedAdvisor, role: 'advisor', enrollmentStatus: 'active', isInAdvisingSystem: true }).session(session || null);
+    if (assigned) return { id: student.assignedAdvisor, viaSupport: false };
+    const supportCase = await SupportCase.findOne({ student: student._id, status: 'open', advisor: { $ne: null } }).select('advisor').session(session || null).lean();
+    return supportCase ? { id: supportCase.advisor, viaSupport: true } : { id: student.assignedAdvisor, viaSupport: false };
+}
 const futureConfirmed = (advisor, now, session) => Appointment.find({ advisor, status: 'Confirmed', endsAt: { $gt: now } }).session(session).lean();
 
 async function availability(user, query = {}, now = new Date()) {
     const advisorRole = user.role === 'advisor';
     const student = advisorRole ? null : await assignedStudent(user._id);
-    const advisor = await liveAdvisor(advisorRole ? user._id : student.assignedAdvisor);
+    const advisor = await liveAdvisor(advisorRole ? user._id : (await bookingAdvisor(student)).id);
     const timeZone = universityTimeZone();
     const from = query.from ? dateOnly(query.from) : localDate(now, timeZone);
     const to = query.to ? dateOnly(query.to) : addDays(from, 30);
@@ -130,14 +139,16 @@ async function book(user, body, now = new Date()) {
     validId(body.slotId);
     const reason = text(body.reason, 'meeting reason');
     const student = await assignedStudent(user._id);
-    if (!student.assignedAdvisor) fail(409, 'You do not have an assigned academic advisor.');
-    return locked(student.assignedAdvisor, async (calendar, session) => {
+    const target = await bookingAdvisor(student);
+    if (!target.id) fail(409, 'You do not have an assigned academic advisor.');
+    return locked(target.id, async (calendar, session) => {
         const currentNow = new Date(Math.max(+now, Date.now()));
         // A write to the student also detects concurrent advisor reassignment.
-        const current = await Student.findOneAndUpdate({ _id: student._id, assignedAdvisor: calendar._id },
+        const current = await Student.findOneAndUpdate(target.viaSupport ? { _id: student._id } : { _id: student._id, assignedAdvisor: calendar._id },
             { $inc: { appointmentRevision: 1 } }, { returnDocument: 'after', session });
         if (!current) fail(409, 'Your assigned advisor changed. Reload availability.');
-        const advisor = await liveAdvisor(current.assignedAdvisor, session);
+        if (target.viaSupport && idOf((await bookingAdvisor(current, session)).id) !== idOf(calendar._id)) fail(409, 'Your advisor changed. Reload availability.');
+        const advisor = await liveAdvisor(calendar._id, session);
         const slot = calendar.slots.id(body.slotId);
         if (!slot || !slot.bookable || slot.blocked || calendar.blockedDates.includes(localDate(slot.startsAt, slot.timeZone)) || slot.startsAt <= currentNow) fail(409, 'This appointment slot is no longer available.');
         const conflicts = await Appointment.exists({ status: 'Confirmed', $or: [{ advisor: advisor._id }, { studentUser: user._id }],

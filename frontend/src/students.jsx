@@ -365,7 +365,7 @@ export function StudentDetail({ student, ctx, onBack, initialTab }) {
     ...(student.studentType === "advising" && (ctx.role === "coordinator" ||
       (ctx.role === "advisor" && idOf(current.assignedAdvisor) === idOf(ctx.user)))
       ? ["bachelor project"] : []),
-    // Sprint 3: Back on Track (referral status, recommendations, counselor assignment; never private data)
+    // Sprint 3: Back on Track (offer status and Back on Track advisor; never private data)
     ...(["advisor", "coordinator", "administrator"].includes(ctx.role) ? ["back on track"] : []),
   ];
   return (

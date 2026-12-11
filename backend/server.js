@@ -24,8 +24,6 @@ const schedulingPreferenceRoutes = require("./routes/schedulingPreferenceRoutes"
 connectDB().then(() => require('./services/appointmentJobs').startAppointmentJobs());
 // Hourly background jobs: advising-deadline reminders (Req 121) and swap expiry.
 require("./services/scheduledJobs").startScheduledJobs();
-// Back on Track (Sprint 3): hourly reminders for unanswered counselor recommendations.
-require("./services/backOnTrack").startBackOnTrackJobs();
 
 const app = express();
 
@@ -70,7 +68,7 @@ app.use("/api/auth", passwordResetRoutes);
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/advisors', require('./routes/advisorRoutes'));
 app.use('/api/students', require('./routes/academicRoutes')); // Area 9
-// Sprint 3 extra feature: Back on Track (counseling support for struggling students)
+// Sprint 3 extra feature: Back on Track (advisor support for struggling students)
 app.use('/api/back-on-track', require('./routes/backOnTrackRoutes'));
 
 app.get("/", function (req, res) {

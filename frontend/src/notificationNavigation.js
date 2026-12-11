@@ -17,13 +17,9 @@ export function notificationDestination(notification, role) {
   }
   if (/^job_/.test(type) || entity === "JobApplication") return student || role === "administrator" || role === "coordinator" ? "jobs" : null;
   // Back on Track (Sprint 3)
-  if (/^(support_|counselor_assigned|counseling_session_|student_grades_dropped|advising_reasons_cleared|counselor_recommendation|recommendation_answered)/.test(type)
-    || ["SupportOffer", "SupportCase", "CounselingSession", "AdvisorRecommendation"].includes(entity)) {
+  if (/^(support_|student_grades_dropped|advising_reasons_cleared)/.test(type) || ["SupportOffer", "SupportCase"].includes(entity)) {
     if (student) return "back-on-track";
-    if (role === "counselor") return type === "counseling_session_booked" || type === "counseling_session_cancelled" ? "counselor-availability" : "home";
-    if (role === "advisor" || role === "coordinator") {
-      return type === "counselor_recommendation" || entity === "AdvisorRecommendation" ? "counselor-recommendations" : "students";
-    }
+    if (role === "advisor") return type === "support_response" ? "students" : "back-on-track-cases";
     return "back-on-track-admin";
   }
   if (type === "advisor_assigned") return student ? "profile" : "students";

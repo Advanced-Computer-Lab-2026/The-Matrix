@@ -1,4 +1,4 @@
-// Back on Track: an offer of counseling support, from the AI monitor (UC-4)
+// Back on Track: an offer of advisor support, from the AI monitor (UC-4)
 // or an advisor's referral (UC-5). The student accepts, declines or dismisses it (UC-6).
 
 const mongoose = require("mongoose");

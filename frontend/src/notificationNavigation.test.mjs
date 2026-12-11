@@ -31,3 +31,14 @@ test("older related records route without trusting arbitrary notification URLs",
   assert.equal(notificationDestination({ type: "unknown", url: "https://untrusted.example" }, "advisor"), null);
   assert.equal(notificationDestination(null, "advisor"), null);
 });
+
+test("Back on Track notifications open the right page for each role", () => {
+  const offer = { type: "support_offered", relatedEntityType: "SupportOffer" };
+  const assigned = { type: "support_advisor_assigned", relatedEntityType: "SupportCase" };
+  assert.equal(notificationDestination(offer, "normal_student"), "back-on-track");
+  assert.equal(notificationDestination(assigned, "advising_student"), "back-on-track");
+  assert.equal(notificationDestination(assigned, "advisor"), "back-on-track-cases");
+  assert.equal(notificationDestination({ type: "student_grades_dropped", relatedEntityType: "SupportCase" }, "advisor"), "back-on-track-cases");
+  assert.equal(notificationDestination({ type: "support_response", relatedEntityType: "SupportOffer" }, "advisor"), "students");
+  assert.equal(notificationDestination(assigned, "administrator"), "back-on-track-admin");
+});

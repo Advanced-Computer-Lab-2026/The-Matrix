@@ -5,8 +5,7 @@ const ROLE_LABELS = {
     advising_student: "Advising Student",
     advisor: "Advisor",
     coordinator: "Coordinator",
-    administrator: "Administrator",
-    counselor: "Counselor"
+    administrator: "Administrator"
 };
 
 const isStudentRole = (role) => STUDENT_ROLES.includes(role);

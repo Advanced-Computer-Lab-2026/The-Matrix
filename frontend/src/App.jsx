@@ -39,7 +39,6 @@ import { PaymentHistory } from "./payments.jsx";
 import { Jobs } from "./jobs.jsx";
 import { Events } from "./events.jsx";
 import { AdvisingAppointments } from "./appointments.jsx";
-import { AcademicAdvisor } from "./academicAdvisor.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 import { SummerRequests } from "./summerRequests.jsx";
@@ -71,7 +70,6 @@ function studentFromProfile(profile, user) {
 const navigation = {
   normal_student: [
     ["appointments", "Advising appointments", "◷"],
-    ["academic-advisor", "AI academic advisor", "✦"],
     ["summer-requests", "Summer requests", "☀"],
     ["home", "Dashboard", "◈"],
     ["schedule", "My schedule", "▦"],
@@ -85,7 +83,6 @@ const navigation = {
   ],
   advising_student: [
     ["appointments", "Advising appointments", "◷"],
-    ["academic-advisor", "AI academic advisor", "✦"],
     ["summer-requests", "Summer requests", "☀"],
     ["extra-hours", "Extra-hours requests", "+"],
     ["slot-changes", "Slot-change requests", "⇄"],
@@ -377,7 +374,7 @@ const portalSections = {
 const portalGroups = [
   ["scheduling", "Scheduling", ["schedule", "preferences", "templates", "schedule-activity"]],
   ["groups", "Groups & swaps", ["alternatives", "swaps"]],
-  ["academics", "Academics", ["appointments", "academic-advisor", "history", "terms", "courses", "offerings"]],
+  ["academics", "Academics", ["appointments", "history", "terms", "courses", "offerings"]],
   ["graduation", "Graduation", ["graduation-plan", "graduation-plans", "graduation-builder", "exit-exam", "exit-exams"]],
   ["requests", "Requests", ["summer-requests", "extra-hours", "slot-changes", "mandatory-removals", "pending-work"]],
   ["people", "Users", ["students", "advisors"]],
@@ -385,8 +382,28 @@ const portalGroups = [
   ["jobs", "Campus Opportunities", ["jobs"]],
   ["counseling", "My students", ["counselor-students"]],
   ["support", "Back on Track", ["back-on-track", "back-on-track-admin", "back-on-track-cases", "counselor-recommendations", "counselor-availability"]],
-  ["events", "Events", ["events"]],
 ];
+
+const campusNavIcons = {
+  jobs: "M3 7h18v13H3zM8 7V4h8v3M3 12h18M10 12v2h4v-2",
+  events: "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2",
+  "back-on-track": "M3 19l6-6 4 4 8-10m-6 0h6v6",
+};
+
+function PortalNavLabel({ destination, children }) {
+  const icon = campusNavIcons[destination] ?? (
+    destination.startsWith("back-on-track-") ? campusNavIcons["back-on-track"] : null
+  );
+  if (!icon) return children;
+
+  return <span className="portal-nav-label-with-icon">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={icon} />
+    </svg>
+    {children}
+  </span>;
+}
 
 function portalMenus(currentNav) {
   const menus = [];
@@ -491,7 +508,9 @@ function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
                   {sections.map(({ page: destination, section, label: title }) => (
                     <button type="button" key={destination + (section || "")}
                       aria-current={page === destination && !selected && (!section || section === activeSection) ? "page" : undefined}
-                      onClick={() => { setOpen(null); go(destination, section); }}>{title}</button>
+                      onClick={() => { setOpen(null); go(destination, section); }}>
+                      <PortalNavLabel destination={destination}>{title}</PortalNavLabel>
+                    </button>
                   ))}
                 </div>
               ))}
@@ -505,7 +524,7 @@ function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
                 <ListItemButton component="button" type="button" selected={active}
                   aria-current={active ? "page" : undefined}
                   onClick={() => { setOpen(null); go(destination.page, destination.section); }}>
-                  {destination.label}
+                  <PortalNavLabel destination={destination.page}>{destination.label}</PortalNavLabel>
                 </ListItemButton>
               </div>;
             }
@@ -535,7 +554,8 @@ function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
                     }
                   }}
                   onClick={() => setOpen(open === key ? null : key)}>
-                  {label}<span className="portal-nav-chevron" aria-hidden="true" />
+                  {key === "support" ? <PortalNavLabel destination="back-on-track">{label}</PortalNavLabel> : label}
+                  <span className="portal-nav-chevron" aria-hidden="true" />
                 </ListItemButton>
                 {expanded && <div className="portal-subnav" id={"portal-sections-" + key}>
                   {sections.map(({page: destination, section, label: title}) => (
@@ -544,7 +564,9 @@ function PortalNavigation({ currentNav, page, activeSection, selected, go }) {
                       onClick={() => {
                       setOpen(null);
                       go(destination, section);
-                    }}>{title}</button>
+                    }}>
+                      <PortalNavLabel destination={destination}>{title}</PortalNavLabel>
+                    </button>
                   ))}
                 </div>}
               </div>
@@ -760,12 +782,6 @@ export default function App() {
       <Students ctx={ctx} resource={studentsResource} onSelect={setSelected} />
     );
   else if (page === "profile") content = <Profile ctx={ctx} go={go} />;
-  else if (page === "academic-advisor" && studentRoles.has(role)) content = (
-    <>
-      <PageTitle title="AI academic advisor" description="Ask about course planning and graduation requirements." />
-      <AcademicAdvisor api={api} />
-    </>
-  );
   else if (page === "mandatory-removals") content = (
     <>
       <PageTitle title="Removal requests" description="Review requests to remove a course from a mandatory list." />
@@ -910,6 +926,16 @@ export default function App() {
               active={page === "notifications" && !selected} onOpen={item => {
                 if (!item || !openNotification(item)) go("notifications");
               }} />
+            {currentNav.some(([destination]) => destination === "events") && (
+              <button type="button" className="account-events" aria-label="Events" title="Events"
+                aria-current={page === "events" && !selected ? "page" : undefined}
+                onClick={() => go("events")}>
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d={campusNavIcons.events} />
+                </svg>
+              </button>
+            )}
             <PortalAccountMenu user={user} page={selected ? null : page} go={go} logout={logout} />
           </div>
         </header>

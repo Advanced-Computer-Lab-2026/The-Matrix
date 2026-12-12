@@ -2474,7 +2474,7 @@ footer span {
   text-overflow: ellipsis;
 }
 .portal-header .account .avatar { display: grid; flex-shrink: 0; text-transform: uppercase; }
-.portal-header .account-notifications {
+.portal-header :is(.account-notifications, .account-events) {
   display: grid;
   place-items: center;
   flex: 0 0 36px;
@@ -2486,7 +2486,7 @@ footer span {
   background: transparent;
   color: #edf0f5;
 }
-.portal-header .account-notifications:hover { background: #304663; }
+.portal-header :is(.account-notifications, .account-events):hover { background: #304663; }
 .portal-header .account-notifications { position: relative; }
 .notification-bell-count {
   position: absolute;
@@ -2505,9 +2505,9 @@ footer span {
   font-weight: 700;
   line-height: 1;
 }
-.portal-header .account-notifications[aria-current="page"] { background: #eee8d7; color: #1c263d; }
+.portal-header :is(.account-notifications, .account-events)[aria-current="page"] { background: #eee8d7; color: #1c263d; }
 .portal-header .account-menu-trigger:focus-visible,
-.portal-header .account-notifications:focus-visible {
+.portal-header :is(.account-notifications, .account-events):focus-visible {
   outline: 2px solid #f1e7d4;
   outline-offset: 3px;
 }
@@ -2565,6 +2565,12 @@ footer span {
   font-weight: 650;
 }
 .portal-nav-item { position: relative; }
+.portal-nav-label-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.portal-nav-label-with-icon svg { flex-shrink: 0; }
 .portal-nav-chevron {
   width: 6px;
   height: 6px;

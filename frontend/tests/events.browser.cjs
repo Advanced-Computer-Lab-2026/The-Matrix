@@ -192,7 +192,7 @@ async function installFavoriteTransport() {
       await type('input[type="password"]', password);
       await click('Sign in');
       await waitFor(`document.querySelector('.top-navigation')`);
-      await click('Events');
+      await select('.account-events');
       await waitFor(`document.querySelectorAll('.event-post').length === 2`);
       await installFavoriteTransport();
     }
@@ -279,7 +279,7 @@ async function installFavoriteTransport() {
     assert.equal(await evaluate(`Boolean(document.querySelector('.event-detail-shell'))`), false);
     console.log('PASS navigation: whole-card click, Enter/Space, visible keyboard focus, focus restoration, Read more isolation and existing usher job details.');
 
-    await click('Events'); await waitFor(`document.querySelectorAll('.event-post').length === 2`);
+    await select('.account-events'); await waitFor(`document.querySelectorAll('.event-post').length === 2`);
     await type('input[type="search"]', 'Creative');
     await waitFor(`document.querySelectorAll('.event-post').length === 1`);
     assert.equal(await evaluate(`document.querySelector('.event-post h3').textContent`), second.title);

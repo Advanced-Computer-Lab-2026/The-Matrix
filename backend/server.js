@@ -39,7 +39,6 @@ app.use("/api/student-schedules", studentScheduleRoutes);
 app.use("/api/swaps", require("./routes/swapRoutes"));
 app.use("/api/slot-change-requests", require("./routes/slotChangeRoutes"));
 app.use("/api/graduation-plans", require("./routes/graduationPlanRoutes"));
-app.use("/api/academic-advisor", require("./routes/academicAdvisorRoutes"));
 app.use("/api/exit-exams", require("./routes/exitExamRoutes"));
 app.use("/api/schedule-activities", require("./routes/scheduleActivityRoutes"));
 app.use("/api/workflow-requests", require("./routes/workflowRequestRoutes"));

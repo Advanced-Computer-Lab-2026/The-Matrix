@@ -65,3 +65,12 @@ test("related record failures are reported instead of inventing details", async 
     api: async () => { throw Error("Term not found"); },
   }), /Term not found/);
 });
+
+test("a title like Mr. or Dr. does not end the summary sentence", () => {
+  assert.equal(
+    notificationSummary("Mr. Hany Fouad will support you. Book a meeting from Advising appointments."),
+    "Mr. Hany Fouad will support you.",
+  );
+  assert.equal(notificationSummary("Dr. Sara offered you support. Open Back on Track."), "Dr. Sara offered you support.");
+  assert.equal(notificationSummary("Plain first sentence. Second."), "Plain first sentence.");
+});

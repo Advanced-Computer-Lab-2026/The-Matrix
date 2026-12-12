@@ -59,6 +59,63 @@ test('Advising appointments on an isolated MongoDB replica set', {
         }
         const book = slot => api('student', 'POST', '', { slotId: slot._id, reason: 'Discuss my course choices' });
 
+        await t.test('student cancellation and atomic rescheduling enforce ownership and preserve the original on failure', async () => {
+            const { slots } = await fixture();
+            const original = (await book(slots[0])).appointment;
+            assert.equal((await api('outside', 'POST', `/${original._id}/reschedule`, { slotId: slots[1]._id, reason: 'Other time' })).status, 409);
+            assert.equal((await Appointment.findById(original._id)).status, 'Confirmed');
+            const occupied = await api('second', 'POST', '', { slotId: slots[1]._id, reason: 'Other student' });
+            assert.equal(occupied.status, 201);
+            assert.equal((await api('student', 'POST', `/${original._id}/reschedule`, { slotId: slots[1]._id, reason: 'Try occupied' })).status, 409);
+            assert.equal((await Appointment.findById(original._id)).status, 'Confirmed');
+            const moved = await api('student', 'POST', `/${original._id}/reschedule`, { slotId: slots[2]._id, reason: 'Graduation planning' });
+            assert.equal(moved.status, 200, JSON.stringify(moved));
+            assert.equal((await Appointment.findById(original._id)).status, 'Cancelled');
+            assert.equal(moved.appointment.reason, 'Graduation planning');
+            assert.equal((await api('outside', 'POST', `/${moved.appointment._id}/cancel`, { reason: 'Not mine' })).status, 409);
+            assert.equal((await api('student', 'POST', `/${moved.appointment._id}/cancel`, { reason: 'No longer needed' })).status, 200);
+        });
+
+        await t.test('lecture, tutorial and lab conflicts are explained in availability and rejected on confirmation', async () => {
+            const { slots } = await fixture();
+            const Schedule = require('../models/Schedule');
+            const Term = require('../models/AcademicTerm');
+            const Course = require('../models/Course');
+            const Offering = require('../models/CourseOffering');
+            const termId = new mongoose.Types.ObjectId(), courseId = new mongoose.Types.ObjectId(), offeringId = new mongoose.Types.ObjectId();
+            const student = await Student.findOne({ user: users.student._id });
+            await Term.collection.insertOne({ _id: termId, isActive: true, teachingStart: new Date('2090-01-01'), teachingEnd: new Date('2090-02-01') });
+            await Course.collection.insertOne({ _id: courseId, code: 'TEST101' });
+            const lessons = ['lecture','tutorial','lab'].map((type, i) => ({ _id: new mongoose.Types.ObjectId(), type, day: 'Monday', startTime: ['09:00','09:20','09:40'][i], endTime: ['09:20','09:40','10:00'][i] }));
+            await Offering.collection.insertOne({ _id: offeringId, slots: lessons });
+            await Schedule.collection.insertOne({ student: student._id, term: termId, status: 'Processed', courses: [{ course: courseId, offering: offeringId, selectedSlots: lessons.map(row => row._id) }] });
+            const available = await api('student', 'GET', '/availability?from=2090-01-02&to=2090-01-02');
+            for (let i=0;i<3;i++) {
+                assert.match(available.slots[i].conflicts.join(), new RegExp(lessons[i].type));
+                assert.equal((await book(slots[i])).status, 409);
+            }
+            assert.equal(await Appointment.countDocuments(), 0);
+        });
+
+        await t.test('date and slot exceptions restrict booking and keep confirmed meetings across regeneration', async () => {
+            const { hourId, slots } = await fixture();
+            const path = '/exceptions/' + hours.startDate;
+            assert.equal((await api('student','PUT',path)).status,403);
+            assert.equal((await api('advisor','PUT','/exceptions/2090-02-31')).status,400);
+            assert.equal((await api('advisor','PATCH','/slots/'+slots[0]._id,{blocked:true})).status,200);
+            assert.equal((await api('student','POST','',{slotId:slots[0]._id,reason:'Planning'})).status,409);
+            assert.equal((await api('advisor','PATCH','/slots/'+slots[0]._id,{blocked:false})).status,200);
+            const booking=await api('student','POST','',{slotId:slots[0]._id,reason:'Planning'});
+            assert.equal(booking.status,201);
+            assert.equal((await api('advisor','PUT',path)).status,200);
+            assert.equal((await api('student','POST','',{slotId:slots[1]._id,reason:'Planning'})).status,409);
+            assert.equal((await api('advisor','PUT','/office-hours/'+hourId,hours)).status,200);
+            const query='/availability?from='+hours.startDate+'&to='+hours.endDate;
+            assert.equal((await api('student','GET',query)).slots.length,0);
+            assert.equal((await api('advisor','GET','/'+booking.appointment._id)).appointment.status,'Confirmed');
+            assert.equal((await api('advisor','DELETE',path)).status,200);
+            assert.equal((await api('student','GET',query)).slots.length,2);
+        });
         await t.test('roles, assignment and ownership are enforced by the actual HTTP middleware', async () => {
             const { hourId, slots } = await fixture();
             assert.equal((await api(null, 'GET')).status, 401);
@@ -142,7 +199,7 @@ test('Advising appointments on an isolated MongoDB replica set', {
             const route = `/${appointment._id}/cancel`;
             assert.equal((await api('advisor', 'POST', route, { reason: ' ' })).status, 400);
             assert.equal((await api('other', 'POST', route, { reason: 'No' })).status, 409);
-            assert.equal((await api('student', 'POST', route, { reason: 'No' })).status, 403);
+            assert.equal((await api('outside', 'POST', route, { reason: 'No' })).status, 409);
             const cancelled = await api('advisor', 'POST', route, { reason: 'Department meeting' });
             assert.equal(cancelled.status, 200);
             assert.equal(cancelled.appointment.status, 'Cancelled');

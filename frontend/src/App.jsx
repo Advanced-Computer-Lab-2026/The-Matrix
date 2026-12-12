@@ -43,6 +43,7 @@ import { AcademicAdvisor } from "./academicAdvisor.jsx";
 import { FinancialRecordsManagement } from "./FinancialRecordsManagement.jsx";
 import { PendingWorkDashboard } from "./PendingWorkDashboard.jsx";
 import { SummerRequests } from "./summerRequests.jsx";
+import { BackOnTrackCases, BackOnTrackManagement, BackOnTrackStudent } from "./backOnTrack.jsx";
 import requirements from "./requirements.json";
 
 const roles = [
@@ -76,7 +77,8 @@ const navigation = {
     ["schedule", "My schedule", "▦"],
     ["alternatives", "Eligible groups", "▤"],
     ["swaps", "Schedule swaps", "⇄"],
-    ["jobs", "Jobs", "✦"],
+    ["jobs", "Campus Opportunities", "✦"],
+    ["back-on-track", "Back on Track", "↗"],
     ["profile", "My profile", "○"],
     ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
@@ -94,7 +96,8 @@ const navigation = {
     ["preferences", "Preferences", "≡"],
     ["history", "Academic history", "▤"],
     ["payments", "Payments", "▣"],
-    ["jobs", "Jobs", "✦"],
+    ["jobs", "Campus Opportunities", "✦"],
+    ["back-on-track", "Back on Track", "↗"],
     ["profile", "My profile", "○"],
     ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
@@ -108,6 +111,7 @@ const navigation = {
     ["exit-exams", "Exit exams", "✎"],
     ["home", "Dashboard", "◈"],
     ["students", "Advising students", "♙"],
+    ["back-on-track-cases", "Back on Track", "↗"],
     ["profile", "My profile", "○"],
     ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
@@ -126,7 +130,8 @@ const navigation = {
     ["schedule-activity", "Schedule activity", "↻"],
     ["advisors", "Advisors", "♧"],
     ["templates", "Schedule groups", "▦"],
-    ["jobs", "Jobs", "✦"],
+    ["jobs", "Campus Opportunities", "✦"],
+    ["back-on-track-admin", "Back on Track", "↗"],
     ["profile", "My profile", "○"],
     ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
@@ -139,7 +144,15 @@ const navigation = {
     ["terms", "Academic terms", "◷"],
     ["courses", "Course catalogue", "▤"],
     ["offerings", "Course offerings", "▦"],
-    ["jobs", "Jobs", "✦"],
+    ["jobs", "Campus Opportunities", "✦"],
+    ["back-on-track-admin", "Back on Track", "↗"],
+    ["profile", "My profile", "○"],
+    ["notifications", "Notifications", "♧"],
+  ],
+  counselor: [
+    ["home", "My students", "◈"],
+    ["counselor-students", "My students", "◈"],
+    ["counselor-availability", "My availability", "◷"],
     ["profile", "My profile", "○"],
     ["events", "Events", "◷"],
     ["notifications", "Notifications", "♧"],
@@ -369,7 +382,9 @@ const portalGroups = [
   ["requests", "Requests", ["summer-requests", "extra-hours", "slot-changes", "mandatory-removals", "pending-work"]],
   ["people", "Users", ["students", "advisors"]],
   ["finance", "Finances", ["payments", "financial-records"]],
-  ["jobs", "Jobs", ["jobs"]],
+  ["jobs", "Campus Opportunities", ["jobs"]],
+  ["counseling", "My students", ["counselor-students"]],
+  ["support", "Back on Track", ["back-on-track", "back-on-track-admin", "back-on-track-cases", "counselor-recommendations", "counselor-availability"]],
   ["events", "Events", ["events"]],
 ];
 
@@ -605,6 +620,7 @@ export default function App() {
   const [demo, setDemo] = useState(null);
   const [page, setPage] = useState("home");
   const [jobTarget, setJobTarget] = useState("");
+  const [eventTarget, setEventTarget] = useState("");
   const [selected, setSelected] = useState(null);
   const [notificationTarget, setNotificationTarget] = useState(null);
   const [toast, setToast] = useState("");
@@ -656,9 +672,12 @@ export default function App() {
   );
   const [scheduleView, setScheduleView] = useState("timetable");
   const [historyView, setHistoryView] = useState("completed-courses");
+  const [appointmentView, setAppointmentView] = useState("");
   const go = (p, section) => {
     setNotificationTarget(null);
     setJobTarget(p === "jobs" ? section || "" : "");
+    setEventTarget(p === "events" ? section || "" : "");
+    setAppointmentView(p === "appointments" ? section || "" : "");
     if (p === "schedule") {
       setScheduleView(section === "registered-courses" ? "courses" : "timetable");
     }
@@ -671,12 +690,13 @@ export default function App() {
     const destination = notificationDestination(item, role);
     if (!destination || !navigation[role]?.some(([pageId]) => pageId === destination)) return false;
     if (!item.isRead) void notifications.markRead(item._id);
-    go(destination);
+    go(destination, destination === "jobs" && item.relatedEntityType === "JobPosting" ? item.relatedEntityId : undefined);
     setNotificationTarget(item);
     window.scrollTo({ top: 0, behavior: "instant" });
     return true;
   };
   const ctx = {
+    appointmentView,
     openNotification,
     notificationTarget,
     notificationSound,
@@ -689,6 +709,7 @@ export default function App() {
     own,
     profileResource: studentRoles.has(role) ? studentsResource : staffProfile,
     notify: setToast,
+    go,
     reloadStudents: studentsResource.reload,
   };
   const login = (s) => {
@@ -731,6 +752,9 @@ export default function App() {
     );
   else if (page === "home")
     content = <Overview ctx={ctx} go={go} resource={studentsResource} />;
+  else if (page === "back-on-track") content = <BackOnTrackStudent ctx={ctx} />;
+  else if (page === "back-on-track-admin") content = <BackOnTrackManagement ctx={ctx} studentsResource={studentsResource} />;
+  else if (page === "back-on-track-cases") content = <BackOnTrackCases ctx={ctx} />;
   else if (page === "students")
     content = (
       <Students ctx={ctx} resource={studentsResource} onSelect={setSelected} />
@@ -858,13 +882,13 @@ export default function App() {
       <PaymentHistory ctx={ctx} />
     </>
   );
-  else if (page === "jobs") content = <Jobs key={jobTarget} ctx={ctx} initialJobId={jobTarget} />;
-  else if (page === "events") content = <Events ctx={ctx} onOpenJob={(id) => go("jobs", id)} />;
+  else if (page === "jobs") content = <Jobs key={jobTarget} ctx={ctx} initialJobId={jobTarget} onOpenEvent={(id) => go("events", id)} />;
+  else if (page === "events") content = <Events key={eventTarget} ctx={ctx} initialEventId={eventTarget} onOpenJob={(id) => go("jobs", id)} />;
   else if (page === "appointments") content = <AdvisingAppointments ctx={ctx} />;
   else if (page === "checklist") content = <Checklist go={go} role={role} />;
   const isProfilePage = page === "profile" && !selected;
   return (
-    <div className={`app portal-app${isProfilePage ? " portal-app-profile" : ""}`}>
+    <div className={`app portal-app${isProfilePage ? " portal-app-profile" : ""}${page === "jobs" ? " portal-app-opportunities" : ""}`}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="workspace">
         <header className="topbar portal-header">

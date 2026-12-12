@@ -46,6 +46,7 @@ function sampleQuestions() {
     ],
     event_usher: [
       ...contact(),
+      q("motivation", "Why are you interested in this opportunity?", "long_text", { required: false }),
       q("full_event", "Can you attend the whole event?", "yes_no"),
       q("tshirt_size", "T-shirt size", "choice", { options: ["S", "M", "L", "XL", "XXL"] }),
       q("experience", "Previous experience as an usher or at events", "long_text", { required: false }),
@@ -169,7 +170,7 @@ export function createDemo() {
       const method = opts.method || "GET";
       const body = opts.body || {};
       if (route === "/events" || route.startsWith("/events/")) {
-        return copy(sampleEventsRequest(db, route, params, role));
+        return copy(sampleEventsRequest(db, route, params, role, method));
       }
       if (route === "/jobs/questions" && method === "GET") return copy({ questions: db.jobQuestions });
       if (/^\/jobs\/questions\/[^/]+$/.test(route)) {

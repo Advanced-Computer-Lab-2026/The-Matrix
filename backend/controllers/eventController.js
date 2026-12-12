@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const CampusEvent = require("../models/CampusEvent");
+const EventFavorite = require("../models/EventFavorite");
 const JobPosting = require("../models/JobPosting");
 const { assertDeadlineNotPast, buildJobFields, startOfToday } = require("./jobController");
 const { zonedTimeToUtc } = require("../services/calendarEvents");
@@ -67,7 +68,13 @@ function publicFilter(role) {
     };
 }
 
-async function presentEvents(events, role) {
+async function favoriteIds(user) {
+    if (!STUDENTS.includes(user.role)) return new Set();
+    const favorites = await EventFavorite.find({ student: user._id }).select("event").lean();
+    return new Set(favorites.map(favorite => String(favorite.event)));
+}
+
+async function presentEvents(events, role, favorites = new Set()) {
     const staff = PUBLISHERS.includes(role);
     const canViewJobs = staff || STUDENTS.includes(role);
     const jobIds = canViewJobs ? events.map(event => event.usherJob).filter(Boolean) : [];
@@ -83,6 +90,7 @@ async function presentEvents(events, role) {
         const open = Boolean(job && event.status === "Published" && job.status === "Open" && job.deadline >= today);
         return {
             ...details,
+            isFavorite: favorites.has(String(event._id)),
             postLayout: details.postLayout ?? "poster_first",
             hasPoster: Boolean(poster?.contentType),
             ...(staff ? { usherJob } : {}),
@@ -110,14 +118,18 @@ function sendError(res, error) {
 async function listEvents(req, res) {
     try {
         const view = req.query.view ?? "upcoming";
-        if (!["upcoming", "past", "manage"].includes(view)) fail(400, "Choose a valid events view.");
+        if (!["upcoming", "past", "favorites", "manage"].includes(view)) fail(400, "Choose a valid events view.");
         if (view === "manage" && !PUBLISHERS.includes(req.user.role)) fail(403, "You cannot manage events.");
+        if (view === "favorites" && !STUDENTS.includes(req.user.role)) fail(403, "Only students can save favorite events.");
+        const favorites = await favoriteIds(req.user);
         const filter = view === "manage" ? {} : {
             ...publicFilter(req.user.role),
-            endsAt: view === "past" ? { $lt: new Date() } : { $gte: new Date() },
+            ...(view === "favorites"
+                ? { _id: { $in: [...favorites] } }
+                : { endsAt: view === "past" ? { $lt: new Date() } : { $gte: new Date() } }),
         };
         const events = await CampusEvent.find(filter).sort({ startsAt: view === "past" ? -1 : 1, _id: 1 }).lean();
-        res.json({ events: await presentEvents(events, req.user.role) });
+        res.json({ events: await presentEvents(events, req.user.role, favorites) });
     } catch (error) {
         return sendError(res, error);
     }
@@ -129,8 +141,33 @@ async function getEvent(req, res) {
         const filter = PUBLISHERS.includes(req.user.role) ? {} : publicFilter(req.user.role);
         const event = await CampusEvent.findOne({ _id: req.params.id, ...filter }).lean();
         if (!event) fail(404, "Event not found.");
-        const [result] = await presentEvents([event], req.user.role);
+        const [result] = await presentEvents([event], req.user.role, await favoriteIds(req.user));
         res.json({ event: result });
+    } catch (error) {
+        return sendError(res, error);
+    }
+}
+
+async function setFavorite(req, res) {
+    try {
+        const { id } = req.params;
+        if (!mongoose.isObjectIdOrHexString(id)) fail(400, "Invalid event ID.");
+        const filter = { student: req.user._id, event: id };
+        const isFavorite = req.method === "PUT";
+        if (isFavorite) {
+            const event = await CampusEvent.exists({ _id: id, ...publicFilter(req.user.role) });
+            if (!event) fail(404, "Event not found.");
+            try {
+                await EventFavorite.updateOne(filter, { $setOnInsert: filter }, { upsert: true });
+            } catch (error) {
+                // Concurrent saves of the same student/event pair are already satisfied.
+                if (error.code !== 11000) throw error;
+            }
+        } else {
+            // Also allow students to remove a saved event that has since been archived.
+            await EventFavorite.deleteOne(filter);
+        }
+        res.json({ eventId: id, isFavorite });
     } catch (error) {
         return sendError(res, error);
     }
@@ -222,6 +259,7 @@ async function postUsherJob(req, res) {
                 type: "event_usher", title, description, deadline: deadlineDate,
                 eventName: event.title, eventDate: cairoClock.format(event.startsAt).slice(0, 10),
                 eventLocation: eventLocation ?? (event.location || "Online"),
+                ...(Object.hasOwn(req.body ?? {}, "session") ? { session: req.body.session } : {}),
             });
             assertDeadlineNotPast(fields.deadline);
             const job = new JobPosting({ ...fields, status: "Open", createdBy: req.user._id });
@@ -253,4 +291,4 @@ async function setEventStatus(req, res) {
     }
 }
 
-module.exports = { PUBLISHERS, listEvents, getEvent, getPoster, saveEvent, postUsherJob, setEventStatus };
+module.exports = { PUBLISHERS, STUDENTS, listEvents, getEvent, getPoster, saveEvent, postUsherJob, setEventStatus, setFavorite };

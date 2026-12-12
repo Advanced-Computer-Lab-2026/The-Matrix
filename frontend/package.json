@@ -7,6 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:events:browser": "node tests/events.browser.cjs",
+    "test:opportunities:browser": "node tests/opportunities.browser.cjs",
+    "test:summer:browser": "node tests/summerRequests.browser.cjs",
+    "test:advising:browser": "node tests/advising.browser.cjs",
     "start": "node start-preview.cjs"
   },
   "dependencies": {

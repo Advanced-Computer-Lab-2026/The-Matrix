@@ -1,5 +1,5 @@
-import { Button, TextField } from "@mui/material";
-import React, { useState } from "react";
+import { Button, IconButton, TextField } from "@mui/material";
+import React, { useRef, useState } from "react";
 import { PageTitle } from "./App.jsx";
 import {
   Badge, Confirm, DetailScreen, Empty, ErrorBox, Field, Loading, Notice, Panel, Select, Table, Tabs,
@@ -32,16 +32,22 @@ const locationLabel = (event) => event.location || "Online";
 const views = {
   upcoming: { label: "Upcoming", empty: "There are no upcoming events." },
   past: { label: "Past", empty: "There are no past events." },
+  favorites: { label: "Favorites", title: "Favorite events", empty: "No favorite events yet." },
   manage: { label: "Manage events", empty: "No event drafts or posts yet." },
 };
 
-export function Events({ ctx, onOpenJob }) {
+export function Events({ ctx, onOpenJob, initialEventId = "" }) {
   const canPublish = !ctx.demo && publisherRoles.has(ctx.role);
+  const canFavorite = ["normal_student", "advising_student"].includes(ctx.role);
   const [view, setView] = useState("upcoming");
-  const [selected, setSelected] = useDetailSelection("");
+  const [selected, setSelected] = useDetailSelection(initialEventId);
   const [editing, setEditing] = useState(null);
   const [changing, setChanging] = useState(null);
   const [postingJob, setPostingJob] = useState(null);
+  const [favoriteChanges, setFavoriteChanges] = useState({});
+  const [favoriteError, setFavoriteError] = useState(null);
+  const pendingFavorites = useRef(new Set());
+  const [savingFavorites, setSavingFavorites] = useState(new Set());
   const list = useResource((signal) => ctx.api(`/events?view=${view}`, { signal }), [ctx.api, view]);
   const detail = useResource(
     (signal) => selected ? ctx.api(`/events/${selected}`, { signal }) : Promise.resolve(null),
@@ -49,6 +55,39 @@ export function Events({ ctx, onOpenJob }) {
   );
   const event = detail.data?.event;
   const managing = view === "manage";
+  const listedEvents = list.data?.events || [];
+  const eventsById = new Map(listedEvents.map((item) => [item._id, item]));
+  // Include optimistic saves even when a Favorites request raced the database write.
+  if (view === "favorites") {
+    Object.values(favoriteChanges).forEach(({ event, isFavorite }) => {
+      if (isFavorite && !eventsById.has(event._id)) eventsById.set(event._id, event);
+    });
+  }
+  const events = [...eventsById.values()]
+    .map((item) => ({ ...item, isFavorite: favoriteChanges[item._id]?.isFavorite ?? item.isFavorite }))
+    .filter((item) => view !== "favorites" || item.isFavorite);
+
+  async function toggleFavorite(item) {
+    if (pendingFavorites.current.has(item._id)) return;
+    const isFavorite = !item.isFavorite;
+    const update = (saved) => setFavoriteChanges((current) => ({
+      ...current, [item._id]: { event: item, isFavorite: saved },
+    }));
+    pendingFavorites.current.add(item._id);
+    setSavingFavorites(new Set(pendingFavorites.current));
+    setFavoriteError(null);
+    update(isFavorite);
+    try {
+      await ctx.api(`/events/${item._id}/favorite`, { method: isFavorite ? "PUT" : "DELETE" });
+      ctx.notify(isFavorite ? "Event saved to favorites." : "Event removed from favorites.");
+    } catch (error) {
+      update(Boolean(item.isFavorite));
+      setFavoriteError(new Error(`Your favorite change could not be saved. ${error.message}`));
+    } finally {
+      pendingFavorites.current.delete(item._id);
+      setSavingFavorites(new Set(pendingFavorites.current));
+    }
+  }
 
   async function save(body) {
     const id = editing._id;
@@ -80,6 +119,7 @@ export function Events({ ctx, onOpenJob }) {
 
   const tabs = Object.entries(views)
     .filter(([key]) => canPublish || key !== "manage")
+    .filter(([key]) => canFavorite || key !== "favorites")
     .map(([key, { label }]) => [key, label]);
 
   const columns = [
@@ -106,14 +146,19 @@ export function Events({ ctx, onOpenJob }) {
         action={canPublish && <button type="button" className="primary" aria-haspopup="dialog" onClick={() => setEditing({})}>New event</button>} />
       <Tabs label="Events sections" value={view} onChange={setView} tabs={tabs} />
       <ErrorBox error={list.error} />
+      <ErrorBox error={favoriteError} />
       {list.loading ? <Loading /> : !list.error && (managing
         ? <Panel title="Event posts">
             <Table label="Event posts" rows={list.data?.events || []} columns={columns} empty={views.manage.empty}
               onOpenRow={(row) => setSelected(row._id)} />
           </Panel>
-        : <Panel title={`${views[view].label} events`}>
-            <EventFeed events={list.data?.events || []} view={views[view]} api={ctx.api}
-              onSelect={setSelected} onOpenJob={onOpenJob} />
+        : <Panel title={views[view].title || `${views[view].label} events`}
+            action={view === "favorites" && <span className="event-saved-count" role="status">
+              {events.length} saved {events.length === 1 ? "event" : "events"}
+            </span>}>
+            <EventFeed events={events} view={views[view]} api={ctx.api}
+              onSelect={setSelected} onOpenJob={onOpenJob} onFavorite={canFavorite ? toggleFavorite : undefined}
+              savingFavorites={savingFavorites} />
           </Panel>)}
     </div>
     {selected && <div className="event-detail-shell">
@@ -135,14 +180,16 @@ export function Events({ ctx, onOpenJob }) {
   </>;
 }
 
-function EventFeed({ events, view, api, onSelect, onOpenJob }) {
+function EventFeed({ events, view, api, onSelect, onOpenJob, onFavorite, savingFavorites }) {
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const matchingEvents = events.filter((event) =>
     [event.title, event.organizer, locationLabel(event)].some((value) => value.toLowerCase().includes(query)),
   );
 
-  if (!events.length) return <Empty title={view.empty} />;
+  if (!events.length) return <Empty title={view.empty}>
+    {view === views.favorites && "Tap the heart on an event in Upcoming or Past to keep it here for later."}
+  </Empty>;
   return <>
     <div className="event-feed-search">
       <TextField label="Search events" placeholder="Title, organizer, or location" type="search"
@@ -151,42 +198,63 @@ function EventFeed({ events, view, api, onSelect, onOpenJob }) {
     {matchingEvents.length ? <div className="event-feed-layout">
       <div className="event-feed">
         {matchingEvents.map((event) => <EventPost key={event._id} event={event} api={api}
-          onSelect={onSelect} onOpenJob={onOpenJob} />)}
+          onSelect={onSelect} onOpenJob={onOpenJob} onFavorite={onFavorite}
+          savingFavorite={savingFavorites.has(event._id)} />)}
       </div>
       <EventIndex events={matchingEvents} title={`${view.label} dates`} />
     </div> : <div role="status"><Empty title="No matching events." /></div>}
   </>;
 }
 
-function EventPost({ event, api, onSelect, onOpenJob }) {
+function EventPost({ event, api, onSelect, onOpenJob, onFavorite, savingFavorite }) {
   const hasPoster = Boolean(event.hasPoster || event.posterSrc);
   const posterFirst = event.postLayout !== "description_first";
   const poster = hasPoster && <div className="event-post-poster">
     <EventPoster event={event} api={api} variant="post" />
   </div>;
   return (
-    <article id={`event-post-${event._id}`} tabIndex={-1}
+    <article id={`event-post-${event._id}`} tabIndex={0} role="link"
       aria-labelledby={`event-title-${event._id}`} className="event-post"
+      onClick={(click) => {
+        if (click.target.closest("button, a")) return;
+        click.currentTarget.focus({ preventScroll: true });
+        onSelect(event._id);
+      }}
+      onKeyDown={(key) => {
+        if (key.target !== key.currentTarget || !["Enter", " "].includes(key.key)) return;
+        key.preventDefault();
+        onSelect(event._id);
+      }}
       data-layout={hasPoster ? (posterFirst ? "poster_first" : "description_first") : "text_only"}>
+      {onFavorite && <IconButton type="button" className="event-favorite"
+        aria-label={`${event.isFavorite ? "Remove from" : "Add to"} favorites: ${event.title}`}
+        aria-pressed={Boolean(event.isFavorite)} aria-disabled={savingFavorite}
+        onClick={(click) => { click.stopPropagation(); onFavorite(event); }}>
+        <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+          fill={event.isFavorite ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+        </svg>
+      </IconButton>}
       {posterFirst && poster}
-      <header className="event-post-header">
-        <div>
-          <p className="event-post-organizer">{event.organizer}</p>
-          <h3 id={`event-title-${event._id}`}>{event.title}</h3>
-          <div className="event-post-meta">
-            <time dateTime={event.startsAt}>{eventClock.format(new Date(event.startsAt))} (Cairo)</time>
-            <span>{locationLabel(event)}</span>
-            {event.status === "Cancelled" && <Badge>Cancelled</Badge>}
+      <div className="event-post-content">
+        <header className="event-post-header">
+          <div>
+            <p className="event-post-organizer">{event.organizer}</p>
+            <h3 id={`event-title-${event._id}`}>{event.title}</h3>
+            <div className="event-post-meta">
+              <time dateTime={event.startsAt}>{eventClock.format(new Date(event.startsAt))} (Cairo)</time>
+              <span>{locationLabel(event)}</span>
+              {event.status === "Cancelled" && <Badge>Cancelled</Badge>}
+            </div>
           </div>
-        </div>
-        <EventDate startsAt={event.startsAt} />
-      </header>
-      <EventCaption event={event} />
-      {!posterFirst && poster}
-      <div className="event-post-actions">
-        <EventActions event={event} onOpenJob={onOpenJob} />
-        <Button size="small" onClick={() => onSelect(event._id)} aria-label={`View event: ${event.title}`}>View event</Button>
+        </header>
+        <EventCaption event={event} />
+        {event.status === "Published" && (event.registrationUrl || event.meetingUrl || event.usherHiring) && <div className="event-post-actions">
+          <EventActions event={event} onOpenJob={onOpenJob} />
+        </div>}
       </div>
+      {!posterFirst && poster}
     </article>
   );
 }
@@ -239,7 +307,7 @@ function EventCaption({ event }) {
     </div>
     {hasMore && <Button size="small" variant="text" aria-expanded={expanded}
       aria-controls={`event-caption-${event._id}`}
-      onClick={() => setExpanded(!expanded)}>{expanded ? "Show less" : "Read more"}</Button>}
+      onClick={(click) => { click.stopPropagation(); setExpanded(!expanded); }}>{expanded ? "Show less" : "Read more"}</Button>}
   </div>;
 }
 
@@ -249,7 +317,12 @@ function EventActions({ event, onOpenJob }) {
   return <>
     {event.registrationUrl && <Button size="small" variant="contained" href={event.registrationUrl} target="_blank" rel="noreferrer">Register</Button>}
     {event.meetingUrl && <Button size="small" variant="outlined" href={event.meetingUrl} target="_blank" rel="noreferrer">Join online</Button>}
-    {hiring?.open && <Button size="small" variant="outlined" onClick={() => onOpenJob(hiring.jobId)}>View usher job</Button>}
+    {hiring?.open && <Button size="small" variant="contained" className="event-usher-action"
+      startIcon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <rect x="3" y="7" width="18" height="14" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12a20 20 0 0 0 18 0M12 11v4" />
+      </svg>}
+      onClick={(click) => { click.stopPropagation(); onOpenJob(hiring.jobId); }}>View usher opportunity</Button>}
     {hiring && !hiring.open && <Badge>Usher applications closed</Badge>}
   </>;
 }

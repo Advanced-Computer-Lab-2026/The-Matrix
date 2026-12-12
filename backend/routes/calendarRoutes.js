@@ -9,6 +9,7 @@ const router = express.Router();
 router.get("/google/callback", oauthCallback);
 
 const students = [protect, authorize("normal_student", "advising_student")];
+router.post("/personal", protect, authorize("advisor", "normal_student", "advising_student"), require("../controllers/calendarController").addPersonal);
 router.get("/status", ...students, getStatus);
 router.post("/google/connect", ...students, startConnect);
 router.post("/sync", ...students, syncNow);

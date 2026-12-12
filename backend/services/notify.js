@@ -132,6 +132,8 @@ const TYPES = Object.freeze({
     // Students (job applications)
     JOB_INTERVIEW_SCHEDULED: "job_interview_scheduled",
     JOB_APPLICATION_REJECTED: "job_application_rejected",
+    JOB_APPLICATION_UPDATED: "job_application_updated",
+    JOB_DEADLINE_REMINDER: "job_deadline_reminder",
     // Advisors
     ADVISOR_ASSIGNED: "advisor_assigned",
     SLOT_CHANGE_SUBMITTED: "slot_change_submitted",
@@ -143,7 +145,15 @@ const TYPES = Object.freeze({
     EXIT_EXAM_REQUESTED: "exit_exam_requested",
     MANDATORY_REMOVAL_REQUESTED: "mandatory_removal_requested",
     EXTRA_HOURS_REQUESTED: "extra_hours_requested",
-    FINANCIAL_REVERSAL_REQUESTED: "financial_reversal_requested"
+    FINANCIAL_REVERSAL_REQUESTED: "financial_reversal_requested",
+    // Back on Track (Sprint 3)
+    SUPPORT_OFFERED: "support_offered",
+    SUPPORT_RESPONSE: "support_response",
+    SUPPORT_ADVISOR_ASSIGNED: "support_advisor_assigned",
+    SUPPORT_PLAN_UPDATED: "support_plan_updated",
+    STUDENT_GRADES_DROPPED: "student_grades_dropped",
+    SUPPORT_CASE_CLOSED: "support_case_closed",
+    ADVISING_REASONS_CLEARED: "advising_reasons_cleared"
 });
 
 module.exports = {

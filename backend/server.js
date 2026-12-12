@@ -52,6 +52,7 @@ app.use("/api/payments", require("./routes/paymentRoutes"));
 app.use("/api/sandbox-gateway", require("./routes/sandboxGatewayRoutes"));
 // Requirement 116: Google Calendar connection and schedule synchronization.
 app.use("/api/calendar", require("./routes/calendarRoutes"));
+app.use("/api/personal-calendar", require("./routes/personalCalendarRoutes"));
 // Student jobs: Junior TA positions and event ushers.
 app.use("/api/jobs", require("./routes/jobRoutes"));
 app.use("/api/events", require("./routes/eventRoutes"));
@@ -69,6 +70,8 @@ app.use("/api/auth", passwordResetRoutes);
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/advisors', require('./routes/advisorRoutes'));
 app.use('/api/students', require('./routes/academicRoutes')); // Area 9
+// Sprint 3 extra feature: Back on Track (advisor support for struggling students)
+app.use('/api/back-on-track', require('./routes/backOnTrackRoutes'));
 
 app.get("/", function (req, res) {
     res.send("The Matrix API is running");

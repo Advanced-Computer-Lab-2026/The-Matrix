@@ -7,6 +7,7 @@ const Schedule = require("../models/Schedule");
 const AcademicTerm = require("../models/AcademicTerm");
 const CalendarConnection = require("../models/CalendarConnection");
 const google = require("../services/googleCalendar");
+const { personalGoogleEvents } = require("../services/personalGoogleEvents");
 const { encrypt, decrypt } = require("../services/tokenCrypto");
 const { buildScheduleEvents, universityTimeZone } = require("../services/calendarEvents");
 
@@ -135,9 +136,11 @@ async function getStatus(req, res) {
 // POST /api/calendar/google/connect -> { authorizationUrl }
 async function startConnect(req, res) {
     try {
-        studentOnly(req.user);
+        const target = req.body?.target;
+        if (target) validateTarget(req.user, target);
+        else studentOnly(req.user);
         if (!process.env.JWT_SECRET) fail(500, "The server is missing JWT_SECRET");
-        const state = jwt.sign({ sub: String(req.user._id), purpose: "calendar-oauth", nonce: crypto.randomBytes(8).toString("hex") },
+        const state = jwt.sign({ sub: String(req.user._id), target, purpose: "calendar-oauth", nonce: crypto.randomBytes(8).toString("hex") },
             process.env.JWT_SECRET, { expiresIn: "10m" });
         return res.json({ authorizationUrl: google.authorizationUrl(state) });
     } catch (error) { return handleError(res, error); }
@@ -160,6 +163,7 @@ p{color:#444;line-height:1.5}button{margin-top:16px;padding:10px 18px;border-rad
 // GET /api/calendar/google/callback?code=&state=  (Google redirects the sign-in window here)
 async function oauthCallback(req, res) {
     let userId;
+    let target;
     try {
         const { code, state, error } = req.query || {};
         let payload;
@@ -172,6 +176,7 @@ async function oauthCallback(req, res) {
             return resultPage(res, 400, { title: "Invalid calendar connection", message: "Close this window and try again.", outcome: "error" });
         }
         userId = payload.sub;
+        target = payload.target;
         if (error || typeof code !== "string" || !code) {
             return resultPage(res, 200, { title: "Calendar not connected", message: "Google Calendar access was not granted. Nothing was changed.", outcome: "denied" });
         }
@@ -191,9 +196,14 @@ async function oauthCallback(req, res) {
     }
     // Connected: synchronize right away when the schedule is processed.
     try {
+        if (target) {
+            const message = await syncPersonal(userId, target);
+            return resultPage(res, 200, { title: "Google Calendar", message, outcome: "synced" });
+        }
         const result = await synchronize(userId);
         return resultPage(res, 200, { title: "Google Calendar connected", message: `${result.eventCount} weekly classes were added to "${result.calendarName}".`, outcome: "synced" });
     } catch (error) {
+        if (target) return resultPage(res, 200, { title: "Calendar connected", message: error.message, outcome: "error" });
         return resultPage(res, 200, { title: "Google Calendar connected", message: `Your calendar is connected, but the schedule was not synchronized: ${error.status ? error.message : "please try Sync now from the portal."}`, outcome: "connected" });
     }
 }
@@ -221,4 +231,54 @@ async function disconnect(req, res) {
     } catch (error) { return handleError(res, error); }
 }
 
-module.exports = { getStatus, startConnect, oauthCallback, syncNow, disconnect, synchronize, processedSchedule };
+function validateTarget(user, target) {
+    if (user.role === "advisor" && target.kind === "advisor") return;
+    studentOnly(user);
+    if (!["appointment", "application", "interview", "session"].includes(target.kind) || !/^[a-f\d]{24}$/i.test(target.id)) fail(400, "Invalid calendar event.");
+}
+
+async function syncPersonal(user, { kind, id }) {
+    const events = await personalGoogleEvents(user, kind, id);
+    if (!events.length) fail(409, "There are no matching appointments or application events to add.");
+    const filter = { user, provider: PROVIDER, isConnected: true };
+    const lock = new Date(Date.now() + 120000);
+    const connection = await CalendarConnection.findOneAndUpdate({ ...filter, $or: [{ syncLockUntil: null }, { syncLockUntil: { $lte: new Date() } }] },
+        { $set: { syncLockUntil: lock } }, { returnDocument: "after" }).select("+accessToken +refreshToken");
+    if (!connection) {
+        if (await CalendarConnection.exists(filter)) fail(409, "A calendar update is already running. Please try again shortly.");
+        return null;
+    }
+    try {
+        return await writePersonalEvents(connection, events);
+    } finally {
+        await CalendarConnection.updateOne({ _id: connection._id, syncLockUntil: lock }, { $set: { syncLockUntil: null } });
+    }
+}
+
+async function writePersonalEvents(connection, events) {
+    const token = await accessTokenFor(connection);
+    const calendar = await google.ensureCalendar(token, connection.personalCalendarId, {
+        summary: "GUC appointments and opportunities", timeZone: universityTimeZone(),
+        description: "Appointments and campus opportunities added from the GUC portal."
+    });
+    if (calendar !== connection.personalCalendarId) await CalendarConnection.updateOne({ _id: connection._id }, { $set: { personalCalendarId: calendar } });
+    for (const event of events) {
+        const key = crypto.createHash("sha256").update(event.uid).digest("hex");
+        if (event.cancelled) await google.deleteEvent(token, calendar, key);
+        else await google.putPersonalEvent(token, calendar, key, { summary: event.title, location: event.location,
+            start: event.start || { dateTime: new Date(event.startsAt).toISOString() }, end: event.end || { dateTime: new Date(event.endsAt).toISOString() } });
+    }
+    return "Google Calendar updated.";
+}
+
+async function addPersonal(req, res) {
+    try {
+        const target = req.body?.target || {};
+        validateTarget(req.user, target);
+        if (!google.isConfigured()) fail(503, "Google Calendar is not configured.");
+        const message = await syncPersonal(req.user._id, target);
+        if (!message) return startConnect(req, res);
+        return res.json({ message });
+    } catch (error) { return handleError(res, error); }
+}
+module.exports = { addPersonal, getStatus, startConnect, oauthCallback, syncNow, disconnect, synchronize, processedSchedule };

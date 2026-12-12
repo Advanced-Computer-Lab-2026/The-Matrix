@@ -9,7 +9,7 @@ test('Summer screens render with the existing design components and role-specifi
     optimizeDeps: { noDiscovery: true, entries: [] },
     server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error',
     plugins: [{ name: 'summer-test-resources', enforce: 'pre', transform(code, id) {
-      if (id.replaceAll('\\', '/').endsWith('/src/summerRequests.jsx')) return code.replace('const [viewStage, setViewStage] = useState(null)', 'const [viewStage, setViewStage] = useState(globalThis.__summerViewStage ?? null)');
+      if (id.replaceAll('\\', '/').endsWith('/src/summerRequests.jsx')) return code.replace('const [viewStage, setViewStage] = useState(null)', 'const [viewStage, setViewStage] = useState(globalThis.__summerViewStage ?? null)').replace("const [tab, setTab] = useState('')", "const [tab, setTab] = useState(globalThis.__summerTab || '')");
       if (id.replaceAll('\\', '/').endsWith('/src/components.jsx')) return code.replace('export function useResource(', 'function originalUseResource(') + '\nexport function useResource(loader) { loader(new AbortController().signal); return globalThis.__summerResourceQueue.shift(); }';
     } }] });
   try {
@@ -18,7 +18,7 @@ test('Summer screens render with the existing design components and role-specifi
     const course = { _id: 'listing', course: { code: 'TEST101', name: 'Synthetic course', creditHours: 3, prerequisites: [{ code: 'PRE101' }] }, eligibility: { eligible: true, conditional: false, reasons: [], conditions: [] }, conditions: ['Final fees are unavailable.'], decision: 'Pending', request: null };
     const result = data => ({ data, loading: false, error: null, reload() {} });
     const calls = [];
-    const render = (role, resources, viewStage = null) => { globalThis.__summerViewStage = viewStage; globalThis.__summerResourceQueue = resources; return renderToStaticMarkup(React.createElement(SummerRequests, { ctx: { role, api(path) { calls.push(path); return Promise.resolve({}); } } })); };
+    const render = (role, resources, viewStage = null, tab = '') => { globalThis.__summerTab = tab; globalThis.__summerViewStage = viewStage; globalThis.__summerResourceQueue = resources; return renderToStaticMarkup(React.createElement(SummerRequests, { ctx: { role, api(path) { calls.push(path); return Promise.resolve({}); } } })); };
     await t.test('student catalog shows actual course data, credit allowance, search and real lifecycle labels', () => {
       const html = render('normal_student', [result({ periods: [period] }), result([]), result({ period, courses: [{ ...course, retake: true }], student: { major: 'CSEN', academicStanding: 'Probation' }, creditHours: { used: 0, limit: 5, remaining: 5 } })]);
       for (const text of ['TEST101', 'PRE101', 'Select course TEST101', 'Your Summer Plan', '0 / 5 hours selected', 'Submission deadline', 'Probation', 'Retakes (1)']) assert.ok(html.includes(text), text);
@@ -63,7 +63,8 @@ test('Summer screens render with the existing design components and role-specifi
       const html = render('normal_student', [result({ periods: [period] }), result([]), result({ period, courses: [{ ...course, request: { status: 'Requested' } }, { ...course, _id: 'other', course: { ...course.course, code: 'OTHER' } }], creditHours: { used: 5, limit: 5, remaining: 0 } })], 0);
       assert.match(html, /role="progressbar"/); assert.match(html, /width:60%/);
       assert.match(html, /is-credit-blocked/); assert.doesNotMatch(html, /Saved status:|Eligible for summer selection|>Insufficient remaining credit hours/); assert.match(html, /aria-label="Remove TEST101"/);
-      assert.doesNotMatch(html, /My selected courses|Policy reference|Course selection dates/);
+      assert.match(html, /Policy reference:.*Synthetic policy/);
+      assert.match(html, /not official university regulations/);
     });
     await t.test('final outcomes show individual decisions and do not imply official registration', () => {
       const p = { ...period, status: 'FINALIZED' };
@@ -77,12 +78,12 @@ test('Summer screens render with the existing design components and role-specifi
       const draw = p => render('coordinator', [result({ periods: [p] }), result({ terms: [] }), result({ period: p, listings: [], demand: { courses: [row] } }), result({ policies: [] })]);
       const open = draw(period);
       assert.match(open, /Submitted students/);
-      assert.doesNotMatch(open, /Request details|>Confirmed eligible<|No longer eligible|>Preferences<|Planning evidence/);
+      for (const label of ['Confirmed eligible', 'Initial', 'Active', 'Withdrawn', 'Declined', 'Unconfirmed', 'Academically invalid', 'Demand details']) assert.ok(open.includes(label), label);
       assert.doesNotMatch(open, />Removed<|WITHDRAWN-ID|DECLINED-ID/);
       const closed = draw({ ...period, status: 'REQUESTS_CLOSED' });
-      assert.doesNotMatch(closed, /Ready for the next phase|Open enrollment confirmation|Awaiting decisions/);
+      assert.match(closed, /Open enrollment confirmation/);
       assert.match(closed, /Student IDs/); assert.match(closed, /61-10001, 61-10002, 61-10003/);
-      assert.doesNotMatch(closed, /Request details|WITHDRAWN-ID|DECLINED-ID/);
+      assert.match(closed, /WITHDRAWN-ID/); assert.match(closed, /DECLINED-ID/);
       const expired = draw({ ...period, qaClock: true, qaServerTime: period.requestsClose });
       assert.match(expired, /Student IDs/); assert.doesNotMatch(expired, /Request details/);
     });
@@ -100,11 +101,11 @@ test('Summer screens render with the existing design components and role-specifi
       assert.match(html, />Previous</); assert.match(html, />Next</);
       assert.doesNotMatch(html, /Load available courses|Refresh course list|Fees &amp; schedule|Proposed start|Proposed sessions/);
     });
-    await t.test('published view shows previous petitions rather than activity logs or course setup tabs', () => {
+    await t.test('published view retains previous petitions and exposes lifecycle management tabs', () => {
       const previous = { ...period, _id: 'previous', status: 'FINALIZED', term: { academicYear: '2089/2090' } };
       const html = render('coordinator', [result({ periods: [period, previous] }), result({ terms: [] }), result({ period, listings: [], demand: { courses: [] } }), result({ policies: [] })]);
       assert.match(html, /Summer 2089 \/ 2090/); assert.match(html, /View petition/);
-      assert.doesNotMatch(html, /Activity history|Courses &amp; dates|JSON|Close submissions/);
+      assert.match(html, /Activity history/); assert.match(html, /Courses and decisions/); assert.match(html, /Close submissions/);
     });
     await t.test('QA time controls appear only for the coordinator', () => {
       const p = { ...period, qaClock: true, qaServerTime: '2091-06-01T08:00:00Z', policy: {}, revision: 0 };
@@ -123,9 +124,27 @@ test('Summer screens render with the existing design components and role-specifi
       assert.match(html, /<div hidden=""><[^>]*class="panel/);
 
     });
+    await t.test('all supported phases retain visible transition, proposal, review and transfer controls', () => {
+      for (const [status, action] of [['REQUESTS_OPEN','Close submissions'],['REQUESTS_CLOSED','Open enrollment confirmation'],['CONFIRMATION_OPEN','Start coordinator review'],['UNDER_REVIEW','Finalize decisions'],['FINALIZED',null]]) {
+        const p = { ...period, status, revision: 0 };
+        const listing = { ...course, included: true, decision: status === 'FINALIZED' ? 'Approved' : 'Pending' };
+        const html = render('coordinator', [result({ periods: [p] }), result({ terms: [] }), result({ period: p, listings: [listing], demand: { courses: [] } }), result({ policies: [] })], null, 'prepare');
+        assert.doesNotMatch(html, /id="summer-panel-prepare"[^>]*hidden/);
+        if (action) assert.ok(html.includes(action), status);
+        if (['REQUESTS_OPEN','REQUESTS_CLOSED'].includes(status)) assert.match(html, /Edit proposal/);
+        else assert.doesNotMatch(html, /Edit proposal/);
+        if (status === 'UNDER_REVIEW') { assert.match(html, />Approve</); assert.match(html, />Reject</); }
+        if (status === 'FINALIZED') { assert.match(html, /Transfer to offering drafts/); assert.doesNotMatch(html, /summer-next-action/); }
+      }
+    });
+    await t.test('students can revisit confirmation choices before the confirmation deadline', () => {
+      const p = { ...period, status: 'CONFIRMATION_OPEN' };
+      const html = render('normal_student', [result({ periods: [p] }), result([]), result({ period: p, courses: [{ ...course, request: { status: 'Confirmed' } }], creditHours: { used: 3, limit: 5, remaining: 2 } })], 2);
+      assert.match(html, /Review confirmation choices/);
+    });
     await t.test('empty and failed loading states are explicit', () => {
       assert.match(render('normal_student', [result({ periods: [] }), result([])]), /No summer request periods available/);
       assert.match(render('normal_student', [{ data: null, loading: false, error: new Error('Service unavailable') }, result([])]), /Service unavailable/);
     });
-  } finally { delete globalThis.__summerViewStage; delete globalThis.__summerResourceQueue; await server.close(); }
+  } finally { delete globalThis.__summerTab; delete globalThis.__summerViewStage; delete globalThis.__summerResourceQueue; await server.close(); }
 });

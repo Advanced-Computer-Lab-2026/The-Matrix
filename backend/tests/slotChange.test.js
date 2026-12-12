@@ -1154,7 +1154,7 @@ test("Frontend Integration Check: slotChanges.jsx, App.jsx, and students.jsx exp
   assert.match(slotChangesSrc, /export function SlotChangeRequests/);
   assert.match(slotChangesSrc, /\/slot-change-requests/);
   assert.match(slotChangesSrc, /\/withdraw/);
-  assert.match(slotChangesSrc, /Current slot & available alternatives comparison/);
+  assert.match(slotChangesSrc, /Available alternatives and capacity/);
   assert.match(slotChangesSrc, /Approve & update schedule/);
   assert.match(slotChangesSrc, /Reject request/);
 

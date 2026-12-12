@@ -3,11 +3,12 @@ const assert = require("node:assert/strict");
 const mongoose = require("mongoose");
 const { Types } = mongoose;
 const CampusEvent = require("../models/CampusEvent");
+const EventFavorite = require("../models/EventFavorite");
 const JobPosting = require("../models/JobPosting");
 const JobApplication = require("../models/JobApplication");
 const router = require("../routes/eventRoutes");
 const { listJobs } = require("../controllers/jobController");
-const { listEvents, getEvent, getPoster, saveEvent, postUsherJob, setEventStatus } = require("../controllers/eventController");
+const { listEvents, getEvent, getPoster, saveEvent, postUsherJob, setEventStatus, setFavorite } = require("../controllers/eventController");
 
 const admin = { _id: new Types.ObjectId(), role: "administrator" };
 const advisor = { _id: new Types.ObjectId(), role: "advisor" };
@@ -27,6 +28,7 @@ const body = {
 function memoryDatabase(t) {
     const events = new Map();
     const jobs = [{ ...usherJob }, { ...taJob }];
+    const favorites = new Map();
     function matches(doc, filter) {
         return Object.entries(filter).every(([key, condition]) => {
             if (condition.$in) return condition.$in.some((value) => String(value) === String(doc[key]));
@@ -46,6 +48,14 @@ function memoryDatabase(t) {
         events.set(String(doc._id), doc.toObject());
         return doc;
     };
+    t.mock.method(EventFavorite, "find", (filter) => query(() => [...favorites.values()].filter((row) => matches(row, filter))));
+    t.mock.method(EventFavorite, "updateOne", async (filter) => {
+        favorites.set(`${filter.student}:${filter.event}`, { ...filter });
+    });
+    t.mock.method(EventFavorite, "deleteOne", async (filter) => {
+        favorites.delete(`${filter.student}:${filter.event}`);
+    });
+    t.mock.method(CampusEvent, "exists", async (filter) => [...events.values()].find((event) => matches(event, filter)));
     t.mock.method(CampusEvent, "create", (data) => put(new CampusEvent(data)));
     t.mock.method(CampusEvent, "findById", (id) => {
         const result = query(() => {
@@ -59,7 +69,7 @@ function memoryDatabase(t) {
     t.mock.method(CampusEvent.prototype, "save", function () { return put(this); });
     t.mock.method(JobPosting, "exists", async (filter) => jobs.find((job) => matches(job, filter)));
     t.mock.method(JobPosting, "find", (filter) => query(() => jobs.filter((job) => matches(job, filter))));
-    return { events, jobs };
+    return { events, jobs, favorites };
 }
 
 async function call(handler, options) {
@@ -74,12 +84,14 @@ async function call(handler, options) {
     return res;
 }
 
-test("event writes are reserved for administrators and coordinators", () => {
+test("event management writes are reserved for publishers and favorites for students", () => {
     for (const layer of router.stack.filter(({ route }) => !route.methods.get)) {
         const [auth, check] = layer.route.stack;
         assert.equal(auth.handle.name, "protect");
         for (const role of ["administrator", "coordinator", "advisor", "normal_student", "advising_student"]) {
-            const allowed = ["administrator", "coordinator"].includes(role);
+            const allowed = layer.route.path.endsWith("/favorite")
+                ? ["normal_student", "advising_student"].includes(role)
+                : ["administrator", "coordinator"].includes(role);
             let passed = false;
             check.handle({ user: { role } }, { status(code) {
                 assert.equal(code, 403);
@@ -88,6 +100,56 @@ test("event writes are reserved for administrators and coordinators", () => {
             assert.equal(passed, allowed);
         }
     }
+});
+
+test("favorites are idempotent, student-specific and reflected in lists and details", async (t) => {
+    const { favorites } = memoryDatabase(t);
+    const created = await call(saveEvent, { body });
+    const params = { id: String(created.data.eventId) };
+    await call(setEventStatus, { params, body: { status: "Published" } });
+    const other = { _id: new Types.ObjectId(), role: "advising_student" };
+    for (const user of [student, other]) {
+        assert.equal((await call(getEvent, { params, user })).data.event.isFavorite, false);
+        for (let i = 0; i < 2; i++) {
+            const saved = await call(setFavorite, { params, user, method: "PUT", body: { student: admin._id } });
+            assert.equal(saved.code, 200);
+            assert.equal(saved.data.isFavorite, true);
+        }
+        assert.equal((await call(listEvents, { user, query: { view: "favorites" } })).data.events.length, 1);
+        assert.equal((await call(getEvent, { params, user })).data.event.isFavorite, true);
+    }
+    assert.equal(favorites.size, 2);
+    for (let i = 0; i < 2; i++) assert.equal((await call(setFavorite, { params, user: student, method: "DELETE" })).code, 200);
+    assert.equal(favorites.size, 1);
+    assert.equal((await call(listEvents, { user: student, query: { view: "favorites" } })).data.events.length, 0);
+    assert.equal((await call(listEvents, { user: other, query: { view: "favorites" } })).data.events.length, 1);
+    assert.equal((await call(getEvent, { params, user: student })).data.event.isFavorite, false);
+});
+
+test("favorites include past and cancelled events but never expose drafts or archived posts", async (t) => {
+    memoryDatabase(t);
+    const created = await call(saveEvent, { body: { ...body, startsAtLocal: "2000-01-07T10:00", endsAtLocal: "2000-01-07T12:00" } });
+    const params = { id: String(created.data.eventId) };
+    assert.equal((await call(setFavorite, { params, user: student, method: "PUT" })).code, 404);
+    await call(setEventStatus, { params, body: { status: "Published" } });
+    assert.equal((await call(setFavorite, { params, user: student, method: "PUT" })).code, 200);
+    assert.equal((await call(listEvents, { user: student, query: { view: "favorites" } })).data.events.length, 1);
+    assert.equal((await call(listEvents, { user: student })).data.events.length, 0);
+    await call(setEventStatus, { params, body: { status: "Cancelled" } });
+    assert.equal((await call(listEvents, { user: student, query: { view: "favorites" } })).data.events[0].status, "Cancelled");
+    await call(setEventStatus, { params, body: { status: "Archived" } });
+    assert.equal((await call(listEvents, { user: student, query: { view: "favorites" } })).data.events.length, 0);
+    assert.equal((await call(setFavorite, { params, user: student, method: "PUT" })).code, 404);
+    assert.equal((await call(setFavorite, { params, user: student, method: "DELETE" })).code, 200);
+});
+
+test("favorites reject invalid IDs and non-student views", async (t) => {
+    memoryDatabase(t);
+    for (const method of ["PUT", "DELETE"]) {
+        assert.equal((await call(setFavorite, { params: { id: "invalid" }, user: student, method })).code, 400);
+    }
+    assert.equal((await call(setFavorite, { params: { id: String(new Types.ObjectId()) }, user: student, method: "PUT" })).code, 404);
+    for (const user of [admin, advisor]) assert.equal((await call(listEvents, { user, query: { view: "favorites" } })).code, 403);
 });
 
 test("drafts and archived events stay private, and both student roles see their published events", async (t) => {

@@ -5,7 +5,8 @@
 //   Withdrawn            withdrawn by the student (they may apply again before the deadline)
 const mongoose = require("mongoose");
 
-const APPLICATION_STATUSES = ["Pending", "Interview scheduled", "Rejected", "Withdrawn"];
+const APPLICATION_STATUSES = ["Pending", "Under review", "Interview scheduled", "Accepted", "Rejected", "Withdrawn"];
+const ACTIVE_STATUSES = ["Pending", "Under review", "Interview scheduled"];
 
 const answerSchema = new mongoose.Schema(
     {
@@ -28,17 +29,27 @@ const jobApplicationSchema = new mongoose.Schema(
         submittedAt: { type: Date, default: Date.now },
         interview: {
             at: { type: Date, default: null },
-            location: { type: String, trim: true, maxlength: 200, default: "" }
+            endsAt: { type: Date },
+            location: { type: String, trim: true, maxlength: 200, default: "" },
+            response: { type: String, enum: ["pending", "confirmed", "reschedule_requested"], default: "pending" },
+            responseNote: { type: String, trim: true, maxlength: 1000 }
         },
+        history: { type: [new mongoose.Schema({
+            label: { type: String, required: true },
+            at: { type: Date, required: true },
+            note: { type: String, trim: true, maxlength: 1000 }
+        }, { _id: false })], default: [] },
         decisionNote: { type: String, trim: true, maxlength: 1000, default: "" },
         decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
         decidedAt: { type: Date, default: null }
     },
-    { timestamps: true }
+    { timestamps: true, optimisticConcurrency: true }
 );
 
 // One application per student per job.
 jobApplicationSchema.index({ job: 1, user: 1 }, { unique: true });
+jobApplicationSchema.index({ user: 1, status: 1, submittedAt: -1 });
 
 module.exports = mongoose.model("JobApplication", jobApplicationSchema);
 module.exports.APPLICATION_STATUSES = APPLICATION_STATUSES;
+module.exports.ACTIVE_STATUSES = ACTIVE_STATUSES;

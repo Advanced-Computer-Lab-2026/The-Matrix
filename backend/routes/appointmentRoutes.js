@@ -13,6 +13,8 @@ const handle = (work, status = 200) => async (req, res) => {
             : error.code === 11000 ? 'This time has already been booked. Reload and choose another slot.' : 'The appointment request could not be completed.' });
     }
 };
+router.put('/exceptions/:date', advisor, handle(req => service.setBlockedDate(req.user, req.params.date, true)));
+router.delete('/exceptions/:date', advisor, handle(req => service.setBlockedDate(req.user, req.params.date, false)));
 router.get('/availability', handle(req => service.availability(req.user, req.query)));
 router.post('/office-hours', advisor, handle(req => service.saveHours(req.user, null, req.body || {}), 201));
 router.put('/office-hours/:id', advisor, handle(req => service.saveHours(req.user, req.params.id, req.body || {})));
@@ -22,5 +24,6 @@ router.delete('/slots/:id', advisor, handle(req => service.changeSlot(req.user, 
 router.get('/', handle(req => service.list(req.user, req.query)));
 router.post('/', student, handle(req => service.book(req.user, req.body || {}), 201));
 router.get('/:id', handle(req => service.detail(req.user, req.params.id)));
-router.post('/:id/cancel', advisor, handle(req => service.cancel(req.user, req.params.id, req.body || {})));
+router.post('/:id/reschedule', student, handle(req => service.book(req.user, { ...(req.body || {}), rescheduleId: req.params.id })));
+router.post('/:id/cancel', handle(req => service.cancel(req.user, req.params.id, req.body || {})));
 module.exports = router;

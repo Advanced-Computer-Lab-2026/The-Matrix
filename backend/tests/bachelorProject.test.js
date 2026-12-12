@@ -46,7 +46,8 @@ test("60: all companion hours use existing repeated/new prices even below the no
     assert.equal(prepared.requestedHours, 8); assert.equal(prepared.totalCost, 7200);
     assert.equal(prepared.eligibilityChecks.bachelorProject, true);
     assert.equal(prepared.courses[0].pricePerHour, 1000); assert.equal(prepared.courses[1].pricePerHour, 800);
-    assert.throws(() => prepareExtraHours({ ...f, inputCourses: [{ course: "A", hours: 3 }] }), /all credit hours/);
+    assert.throws(() => prepareExtraHours({ ...f, inputCourses: [{ course: "A", hours: 3 }] }),
+        { status: 400, message: 'Requested hours must equal the course credit hours' });
     assert.throws(() => prepareExtraHours({ ...f, student: { ...student, gpa: 3.7 } }), /Probation/);
 });
 

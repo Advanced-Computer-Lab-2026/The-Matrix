@@ -7,9 +7,10 @@ const { browserHarness } = require("./browserHarness.cjs");
 
 async function main() {
     const harness = browserHarness(mkdtempSync(join(tmpdir(), "matrix-back-on-track-")));
+    let page;
     try {
         await harness.connect();
-        const page = await harness.newPage(process.env.FRONTEND_URL || "http://localhost:5173/");
+        page = await harness.newPage(process.env.FRONTEND_URL || "http://localhost:5173/");
         await page.contains("Welcome back");
         await page.evaluate(`(async () => {
             const React = (await import('/node_modules/.vite/deps/react.js')).default;
@@ -105,9 +106,9 @@ async function main() {
         await page.viewport(1440);
 
         await page.evaluate("window.renderBackOnTrack('advisor')");
-        await page.contains("Mona Test");
+        await page.contains("MONA TEST");
         await page.evaluate("document.querySelectorAll('.bot-queue-metrics button')[1].click()");
-        await page.wait("!document.body.innerText.includes('Mona Test') && document.body.innerText.includes('Omar Test')");
+        await page.wait("!document.body.innerText.includes('MONA TEST') && document.body.innerText.includes('OMAR TEST')");
         await page.input('input[type="search"]', "99-10001");
         await page.contains("No cases match these filters.");
 
@@ -142,6 +143,10 @@ async function main() {
         assert.equal(await page.evaluate("document.querySelector('input[type=search]').value"), "99-10001");
         assert.equal(await page.evaluate("document.querySelector('.bot-assignment-student[aria-pressed=true]').getAttribute('aria-label')"), "Select Mona Test");
         console.log("Back on Track student, advisor and coordinator browser checks passed.");
+    } catch (error) {
+        console.error(await page?.evaluate('document.body.innerText'));
+        console.error(harness.errors);
+        throw error;
     } finally {
         await harness.close();
     }

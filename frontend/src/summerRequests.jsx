@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, FormControlLabel } from '@mui/material';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, Notice, Panel, Pagination, Select, Table, useResource } from './components.jsx';
 import { summerDate, windowOpen } from './summerRequestPresentation.js';
-import { PREPARED_TEST_PERIOD, selectTestCourses, cairoInput, summerYearAllowed } from './summerCoordinator.js';
+import { PREPARED_TEST_PERIOD, selectTestCourses, cairoInput, cairoInstant, summerYearAllowed } from './summerCoordinator.js';
 import { activeRequest, savedOrder, planHours, movePlan, submitSummerPlan, requestOutcome } from './summerPlan.js';
 import './summerRequests.css';
 const root = '/summer-requests/periods';
@@ -10,7 +10,7 @@ function PlanIcon({ name }) {
   const paths = { up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6', remove: 'M6 6l12 12M6 18L18 6', arrow: 'M5 12h14m-5-5 5 5-5 5', check: 'M5 12l4 4L19 6' };
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
-const next = { DRAFT: 'REQUESTS_OPEN', REQUESTS_CLOSED: 'CONFIRMATION_OPEN', CONFIRMATION_OPEN: 'UNDER_REVIEW', UNDER_REVIEW: 'FINALIZED' };
+const next = { DRAFT: 'REQUESTS_OPEN', REQUESTS_OPEN: 'REQUESTS_CLOSED', REQUESTS_CLOSED: 'CONFIRMATION_OPEN', CONFIRMATION_OPEN: 'UNDER_REVIEW', UNDER_REVIEW: 'FINALIZED' };
 const summerLabel = value => { const years = String(value || '').match(/\d{4}/g); return years?.length ? `Summer ${years.join(' / ')}` : 'Summer'; };
 const dateOnly = value => value ? new Date(value).toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium' }) : 'Not set';
 const participatingStudents = row => (row.students || []).filter(student => ['confirmed', 'unconfirmed', 'invalid'].includes(student.bucket));
@@ -21,7 +21,7 @@ function useAutomaticClosure(resource) {
   const period = resource.data?.period;
   const refreshed = useRef('');
   useEffect(() => {
-    const end = period?.status === 'REQUESTS_OPEN' ? period.requestsClose : period?.status === 'CONFIRMATION_OPEN' ? period.confirmationClose : null;
+    const end = period?.status === 'REQUESTS_OPEN' ? period.requestsClose : period?.status === 'CONFIRMATION_OPEN' ? period.confirmationClose : period?.status === 'REQUESTS_CLOSED' ? period.confirmationOpen : null;
     if (!end) return;
     const offset = period.qaClock ? new Date(period.qaServerTime).getTime() - Date.now() : 0;
     let timer;
@@ -33,7 +33,7 @@ function useAutomaticClosure(resource) {
     const resume = () => { clearTimeout(timer); check(); };
     check(); window.addEventListener('focus', resume);
     return () => { clearTimeout(timer); window.removeEventListener('focus', resume); };
-  }, [period?.status, period?.requestsClose, period?.confirmationClose, period?.qaServerTime]);
+  }, [period?.status, period?.requestsClose, period?.confirmationOpen, period?.confirmationClose, period?.qaServerTime]);
 }
 
 export function SummerRequests({ ctx }) {
@@ -150,7 +150,9 @@ function StudentPeriod({ id, ctx }) {
     </section><ErrorBox error={loaded.error} />
   </div>;
   return <div className="summer-student summer-planning">
+    <PolicyNotice policy={{ reference: period.policyReference }} />
     {stage > 0 && selecting && <Button className="summer-edit-selection" variant="contained" onClick={() => { setViewStage(0); setSearch(''); setPage(1); }}>Edit selection</Button>}
+    {stage === 2 && confirming && <Button variant="outlined" onClick={() => setViewStage(1)}>Review confirmation choices</Button>}
     <dl className="summer-student-facts"><div><dt>Academic standing</dt><dd>{student?.academicStanding || ctx.own?.academicStanding || 'Unavailable'}</dd></div><div><dt>Major</dt><dd>{student?.major || ctx.own?.major || 'Unavailable'}</dd></div><div><dt>Request period</dt><dd>{statusLabel}</dd></div>{stage < 2 && <div><dt>{selectionStage ? 'Submission deadline' : ' Deadline'}</dt><dd>{deadline}</dd></div>}</dl>
     {stage === 1 && lifecycleStage === 0 }
     {stage === 2 && period.status !== 'FINALIZED' && <Notice>Final decisions have not been published yet. Your current request statuses are shown below.</Notice>}
@@ -205,7 +207,7 @@ function StudentPeriod({ id, ctx }) {
 }
 function SummerProposal({ course }) {
   const proposal = course.proposal || {};
-  const conditions = (course.conditions || []).filter(condition => !/^Final (schedule is unavailable|fees are unavailable|course dates are unavailable)/.test(condition));
+  const conditions = course.conditions || [];
   if (proposal.fee == null && !proposal.start && !proposal.sessions?.length && !conditions.length) return null;
   return <div className="summer-proposal-facts">{proposal.fee != null && <p>Proposed fees: {proposal.fee} {proposal.currency || ''}</p>}{proposal.start && <p>Teaching dates: {dateOnly(proposal.start)}{proposal.end ? ' - ' + dateOnly(proposal.end) : ''}</p>}{proposal.sessions?.map((session, index) => <p key={index}>{session.day}: {session.startTime} - {session.endTime}</p>)}{conditions.map(condition => <p key={condition}>{condition}</p>)}</div>;
 }
@@ -252,7 +254,7 @@ function CoordinatorPeriod({ id, ctx, refresh, academicYear, periods, onOpenPeri
   const submissionClosed = ['REQUESTS_CLOSED', 'CONFIRMATION_OPEN', 'UNDER_REVIEW', 'FINALIZED'].includes(period.status) || (period.requestsClose && new Date(period.qaClock ? period.qaServerTime : Date.now()) >= new Date(period.requestsClose));
   const activeTab = tab || (period.status === 'DRAFT' ? 'prepare' : 'demand');
   const included = listings.filter(l => l.included);
-  const actionLabel = { DRAFT: 'Publish courses', REQUESTS_CLOSED: 'Open enrollment confirmation', CONFIRMATION_OPEN: 'Start coordinator review', UNDER_REVIEW: 'Finalize decisions' }[period.status];
+  const actionLabel = { DRAFT: 'Publish courses', REQUESTS_OPEN: 'Close submissions', REQUESTS_CLOSED: 'Open enrollment confirmation', CONFIRMATION_OPEN: 'Start coordinator review', UNDER_REVIEW: 'Finalize decisions' }[period.status];
   const rows = listings.filter(l => (!selectedOnly || l.included) && (!filter || l.decision === filter) && `${l.course?.code} ${l.course?.name}`.toLowerCase().includes(search.toLowerCase()));
   return <div className="summer-coordinator">
     <header className="summer-simple-heading"><div><div className="panel-heading"><h2>{summerLabel(period.term?.academicYear || academicYear)}</h2></div><p>{period.status === 'DRAFT' ? 'Your list is a draft. Students cannot see it yet.' : 'View summer petition submissions.'}</p></div><Badge>{title(period.status)}</Badge></header>
@@ -263,12 +265,13 @@ function CoordinatorPeriod({ id, ctx, refresh, academicYear, periods, onOpenPeri
     ].map(([label,value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
     {period.status === 'REQUESTS_OPEN' && <p className="summer-help">Course selection closes automatically after {dateOnly(new Date(new Date(period.requestsClose).getTime() - 1))}.</p>}
     {['REQUESTS_OPEN', 'REQUESTS_CLOSED'].includes(period.status) && summerYearAllowed(period.term?.academicYear || academicYear) && <Button variant="outlined" disabled={busy} onClick={() => setDialog({ type: 'deadline' })}>Edit deadline</Button>}
-    <ErrorBox error={error} />{success && <Notice kind="success">{success}</Notice>}
-    {period.status !== 'DRAFT' && <div className="summer-tabs" role="tablist" aria-label="Summer management sections">{[['demand','Student requests'],['activity','Previous petitions']].map(([key,label]) => <Button key={key} role="tab" id={`summer-tab-${key}`} aria-selected={activeTab === key} aria-controls={`summer-panel-${key}`} onClick={() => setTab(key)}>{label}</Button>)}</div>}
-    <section id="summer-panel-prepare" role="tabpanel" aria-label="Summer courses and dates" hidden={period.status !== 'DRAFT' || activeTab !== 'prepare'}>
+    <ErrorBox error={error || loaded.error} />{success && <Notice kind="success">{success}</Notice>}
+    <PolicyNotice policy={period.policy} />
+    {period.status !== 'DRAFT' && <div className="summer-tabs" role="tablist" aria-label="Summer management sections">{[['demand','Student requests'],['prepare','Courses and decisions'],['history','Activity history'],['activity','Previous petitions']].map(([key,label]) => <Button key={key} role="tab" id={`summer-tab-${key}`} aria-selected={activeTab === key} aria-controls={`summer-panel-${key}`} onClick={() => setTab(key)}>{label}</Button>)}</div>}
+    <section id="summer-panel-prepare" role="tabpanel" aria-label="Summer courses and dates" hidden={activeTab !== 'prepare'}>
     {period.status !== 'DRAFT' && <Deadlines period={period} />}
     {period.qaClock && <Panel title="QA testing clock"><p>Temporary QA clock: {summerDate(period.qaServerTime)}. Only this QA period uses the simulated time; normal deadline checks remain enabled. Reload the student page after moving time.</p>
-      <div className="inline-actions">{[['requestsOpen','Move to submission opening'],['requestsClose','Move past submission deadline']].map(([target,label]) => <Button key={target} disabled={busy} onClick={() => mutate('/qa/clock', 'POST', { target })}>{label}</Button>)}
+      <div className="inline-actions">{[['requestsOpen','Move to submission opening'],['requestsClose','Move past submission deadline'],['confirmationOpen','Move to confirmation opening'],['confirmationClose','Move past confirmation deadline']].map(([target,label]) => <Button key={target} disabled={busy} onClick={() => mutate('/qa/clock', 'POST', { target })}>{label}</Button>)}
       <Button disabled={busy} onClick={() => mutate('/qa/notifications')}>Deliver QA notifications and reminders</Button></div></Panel>}
     <div hidden={period.status === 'DRAFT' && setupStep !== 'courses'}><Panel className="summer-course-panel" title="Choose summer courses">
       <div className="filter-bar summer-course-filters" role="group" aria-label="Summer course filters">
@@ -282,6 +285,7 @@ function CoordinatorPeriod({ id, ctx, refresh, academicYear, periods, onOpenPeri
       <Table label="Summer course authorizations" rowKey="catalogKey" rows={rows.map(row => ({ ...row, catalogKey: row.course?._id || row._id }))} columns={[
         { label: 'Select', render: l => <Checkbox inputProps={{ 'aria-label': `Select ${l.course?.code}` }} checked={l.included} disabled={busy || period.status !== 'DRAFT'} onChange={e => selectCourse(l, e.target.checked)} /> },
         { label: 'Course', render: l => <><b>{l.course?.code}</b><p>{l.course?.name} · {l.course?.creditHours} hours</p></> },
+        { label: 'Proposed details', render: l => <><SummerProposal course={l} />{l.included && ['DRAFT', 'REQUESTS_OPEN', 'REQUESTS_CLOSED'].includes(period.status) && <Button disabled={busy} onClick={() => setDialog({ type: 'proposal', listing: l })}>Edit proposal</Button>}</> },
         ...(period.status === 'DRAFT' ? [] : [{ label: 'Decision', render: l => <><Badge>{l.decision}</Badge>{l.rejectionReason && <p>{l.rejectionReason}</p>}
           {period.status === 'UNDER_REVIEW' && l.included && <><Button disabled={busy} onClick={() => setDialog({ type: 'approve', listing: l })}>Approve</Button><Button disabled={busy} onClick={() => setDialog({ type: 'reject', listing: l })}>Reject</Button></>}
           {period.status === 'FINALIZED' && l.decision === 'Approved' && <Button disabled={busy || !!l.offering} onClick={() => mutate(`/listings/${l._id}/transfer`)}>{l.offering ? 'Draft linked' : 'Transfer to offering drafts'}</Button>}</> }])
@@ -297,15 +301,26 @@ function CoordinatorPeriod({ id, ctx, refresh, academicYear, periods, onOpenPeri
     </section>
     <section id="summer-panel-demand" role="tabpanel" aria-labelledby="summer-tab-demand" hidden={activeTab !== 'demand'}>
     <Panel title="Student selections">
+      <p>Confirmed demand counts unique students who confirmed and remain academically eligible. Initial and active counts describe requests, not registrations.</p>
       <Table label="Summer student selections" rows={demand.courses || []} rowKey="listingId" columns={[
         { label: 'Course', render: r => r.course?.code }, { label: 'Submitted students', render: r => participatingStudents(r).length },
+        ...[['initial','Initial'],['active','Active'],['confirmed','Confirmed eligible'],['withdrawn','Withdrawn'],['declined','Declined'],['unconfirmed','Unconfirmed'],['invalid','Academically invalid']].map(([key,label]) => ({ label, render: r => r[key] ?? 0 })),
+        { label: 'Evidence', render: r => <details><summary>Demand details</summary>
+          <p>Confirmed preference ranks: {Object.entries(r.preferenceDistribution || {}).map(([rank,count]) => `#${rank}: ${count}`).join(', ') || 'None'}</p>
+          {submissionClosed && (r.students || []).map((s,i) => <p key={s.requestId || i}>{s.studentId || 'Student ID unavailable'}: {s.bucket}{s.reasons?.length ? ` — ${s.reasons.join(' ')}` : ''}</p>)}
+          {submissionClosed && (r.graduationEvidence || []).map((e,i) => <p key={i}>{e.studentId}: {e.evidence}</p>)}
+        </details> },
         ...(submissionClosed ? [{ label: 'Student IDs', render: r => {
           const students = participatingStudents(r);
           const ids = [...new Set(students.map(s => s.studentId).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
           return <div className="summer-student-id-summary">{ids.length ? ids.join(', ') : 'No submissions'}{students.some(s => !s.studentId) && <p>Student ID unavailable for some submissions.</p>}</div>;
         } }] : []),
-      ]} /></Panel>
+      ]} />
+      <Notice>Graduation urgency: unavailable. Accepted plans provide supporting evidence, but the available data cannot establish graduation delay or future course availability.</Notice>
+      <p>{period.status === 'FINALIZED' ? 'Frozen final demand snapshot' : 'Demand calculated'}: {summerDate(demand.calculatedAt)}</p>
+    </Panel>
     </section>
+    {activeTab === 'history' && <section id="summer-panel-history" role="tabpanel" aria-labelledby="summer-tab-history"><SummerActivity id={id} ctx={ctx} revision={period.revision} listings={listings} /></section>}
     <section id="summer-panel-activity" role="tabpanel" aria-labelledby="summer-tab-activity" hidden={activeTab !== 'activity'}>
     <Panel title="Previous summer petitions"><Table label="Previous summer petitions" rows={periods.filter(p => p._id !== id && ['REQUESTS_CLOSED', 'UNDER_REVIEW', 'FINALIZED'].includes(p.status))} empty="No previous summer petitions yet." columns={[
       { label: 'Summer', render: p => summerLabel(p.term?.academicYear) },
@@ -315,13 +330,66 @@ function CoordinatorPeriod({ id, ctx, refresh, academicYear, periods, onOpenPeri
       { label: 'Petition', render: p => <Button onClick={() => onOpenPeriod(p._id)}>View petition</Button> }
     ]} /></Panel>
     </section>
-    {period.status === 'DRAFT' && setupStep === 'dates' && <div className="summer-next-action"><div><b>{period.status === 'DRAFT' ? 'Make courses visible to students' : 'Ready for the next phase?'}</b><p>{period.status === 'DRAFT' ? 'Students will see your selected courses. Course selections and academic policies are locked after publishing.' : 'The server checks deadlines and required decisions before advancing.'}</p></div><Button variant="contained" disabled={busy || (period.status === 'DRAFT' && !included.length)} onClick={() => setDialog({ type: 'transition' })}>{actionLabel}</Button></div>}
+    {actionLabel && (period.status !== 'DRAFT' || setupStep === 'dates') && <div className="summer-next-action"><div><b>{period.status === 'DRAFT' ? 'Make courses visible to students' : 'Ready for the next phase?'}</b><p>{period.status === 'DRAFT' ? 'Students will see your selected courses. Course selections and academic policies are locked after publishing.' : 'The server checks deadlines and required decisions before advancing. Submissions and confirmation cannot close before their deadlines.'}</p></div><Button variant="contained" disabled={busy || (period.status === 'DRAFT' && !included.length)} onClick={() => setDialog({ type: 'transition' })}>{actionLabel}</Button></div>}
     {dialog?.type === 'deadline' && <DeadlineDialog period={period} busy={busy} error={error} close={() => setDialog(null)} save={endDate => mutate('/deadline', 'PATCH', { endDate })} />}
-    {dialog && dialog.type !== 'deadline' && <AdminDialog dialog={dialog} period={period} busy={busy} error={error} close={() => setDialog(null)} save={body => {
+    {dialog?.type === 'proposal' && <ProposalEditor key={dialog.listing._id} listing={dialog.listing} busy={busy} error={error} close={() => setDialog(null)} save={proposal => mutate(`/listings/${dialog.listing._id}`, 'PATCH', { proposal })} />}
+    {dialog && !['deadline', 'proposal'].includes(dialog.type) && <AdminDialog dialog={dialog} period={period} busy={busy} error={error} close={() => setDialog(null)} save={body => {
       if (dialog.type === 'transition') return mutate('/transitions', 'POST', { status: next[period.status] });
       return mutate(`/listings/${dialog.listing._id}/decision`, 'POST', { decision: dialog.type === 'approve' ? 'Approved' : 'Rejected', ...body });
     }} />}
   </div>;
+}
+function PolicyNotice({ policy }) {
+  if (!policy?.reference) return null;
+  return <Notice>Policy reference: {policy.reference}. {policy.goodStandingHours != null && <>Configured allowance: {policy.goodStandingHours} hours in good standing; {policy.probationHours} hours on probation. </>}Testing or QA profiles are demonstration settings, not official university regulations.</Notice>;
+}
+function SummerActivity({ id, ctx, revision, listings }) {
+  const [page, setPage] = useState(1);
+  const resource = useResource(signal => ctx.api(`${root}/${id}/activity?page=${page}`, { signal }), [id, page, revision]);
+  return <Panel title="Petition activity"><ErrorBox error={resource.error} />{resource.loading ? <Loading /> : <>
+    <Table label="Summer petition activity" rows={resource.data?.activities || []} paginate={false} columns={[
+      { label: 'Time', render: row => summerDate(row.at) }, { label: 'Actor', render: row => row.actor?.fullName || 'Unavailable' },
+      { label: 'Action', render: row => title(row.action) },
+      { label: 'Course', render: row => listings.find(listing => listing._id === row.listing)?.course?.code || '—' },
+      { label: 'Details', render: row => [row.details?.reason, row.details?.status && title(row.details.status), row.details?.decision,
+        typeof row.details?.included === 'boolean' ? row.details.included ? 'Course included' : 'Course excluded' : null,
+        row.details?.endDate && `Deadline: ${row.details.endDate}`, row.details?.demand?.confirmed != null ? `Confirmed eligible: ${row.details.demand.confirmed}` : null].filter(Boolean).join(' · ') || 'Recorded' }
+    ]} empty="No activity recorded." />
+    <Pagination page={page} total={resource.data?.total || 0} pageSize={50} onPageChange={setPage} noun="activities" />
+  </>}</Panel>;
+}
+function ProposalEditor({ listing, busy, error, close, save }) {
+  const proposal = listing.proposal || {};
+  const [form, setForm] = useState({ start: cairoInput(proposal.start), end: cairoInput(proposal.end), fee: proposal.fee ?? '', currency: proposal.currency || 'EGP', sessions: proposal.sessions || [] });
+  const [invalid, setInvalid] = useState(null);
+  const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
+  function submit(event) {
+    event.preventDefault(); setInvalid(null);
+    try {
+      const value = { sessions: form.sessions.map(({ day, startTime, endTime }) => ({ day, startTime, endTime })) };
+      if (form.start || form.end) { value.start = cairoInstant(form.start); value.end = cairoInstant(form.end); }
+      if (form.fee !== '') { value.fee = Number(form.fee); value.currency = form.currency.toUpperCase(); }
+      save(value);
+    } catch (failure) { setInvalid(failure); }
+  }
+  return <Modal title={`Proposed details: ${listing.course?.code}`} busy={busy} onClose={close} actions={<>
+    <Button disabled={busy} onClick={close}>Cancel</Button><Button type="submit" form="summer-proposal-form" variant="contained" disabled={busy}>Save proposal</Button>
+  </>}><form id="summer-proposal-form" onSubmit={submit}>
+    <p>These details are provisional and lock when confirmation opens. Leave unknown information empty; students must acknowledge it.</p>
+    <div className="form-grid">
+      <Field label="Proposed start (Cairo)"><input type="datetime-local" value={form.start} onChange={e => set('start', e.target.value)} /></Field>
+      <Field label="Proposed end (Cairo)"><input type="datetime-local" value={form.end} onChange={e => set('end', e.target.value)} /></Field>
+      <Field label="Proposed fee"><input type="number" min="0" step="0.01" value={form.fee} onChange={e => set('fee', e.target.value)} /></Field>
+      <Field label="Currency"><input maxLength={3} pattern="[A-Za-z]{3}" value={form.currency} onChange={e => set('currency', e.target.value)} /></Field>
+    </div>
+    {form.sessions.map((session, index) => <div className="form-grid" key={index}>
+      <Select label={`Session ${index + 1} day`} value={session.day} empty={null} options={['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']} onChange={value => set('sessions', form.sessions.map((s,i) => i === index ? { ...s, day: value } : s))} />
+      {['startTime','endTime'].map(key => <Field key={key} label={`Session ${index + 1} ${key === 'startTime' ? 'start' : 'end'} (Cairo)`}><input required type="time" value={session[key]} onChange={e => set('sessions', form.sessions.map((s,i) => i === index ? { ...s, [key]: e.target.value } : s))} /></Field>)}
+      <Button disabled={busy} onClick={() => set('sessions', form.sessions.filter((_,i) => i !== index))}>Remove session {index + 1}</Button>
+    </div>)}
+    <Button disabled={busy} onClick={() => set('sessions', [...form.sessions, { day: 'Sunday', startTime: '', endTime: '' }])}>Add session</Button>
+    <ErrorBox error={invalid || error} />
+  </form></Modal>;
 }
 function DeadlineDialog({ period, busy, error, close, save }) {
   const field = period.status === 'CONFIRMATION_OPEN' ? 'confirmationClose' : 'requestsClose';
@@ -347,7 +415,7 @@ function Configuration({ period, profiles, busy, save }) {
     <div className="form-grid">{fields.map(([k,label]) => <Field key={k} label={label}><input type="date" value={form[k]} onChange={e => set(k, e.target.value)} /></Field>)}
       {profiles.length > 1 && <Select label="Credit hour rules" value={profileId} onChange={v => set('policyId', v)} options={profiles.map(p => ({ value: p.id, label: p.reference }))} empty="Select an approved policy" />}
     </div>{!profiles.length && <Notice>No approved summer policies are configured. Publication is blocked until the institution supplies one.</Notice>}
-    {selected?.reference && <p className="summer-help">Credit limit: {selected.goodStandingHours} hours in good standing; {selected.probationHours} hours on probation.</p>}
+    <PolicyNotice policy={selected} />
     <div className="summer-form-actions"><small>Dates and policy lock after publication.</small><Button variant="contained" disabled={busy || !profileId || !form.requestStartDate || !form.requestEndDate || form.requestEndDate < form.requestStartDate || !form.confirmationStartDate || !form.confirmationEndDate || form.confirmationStartDate <= form.requestEndDate || form.confirmationEndDate < form.confirmationStartDate} onClick={submit}>Save dates</Button></div></Panel>;
 }
 function AdminDialog({ dialog, period, busy, error, close, save }) {

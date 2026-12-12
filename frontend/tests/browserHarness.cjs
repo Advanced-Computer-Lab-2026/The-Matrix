@@ -96,12 +96,11 @@ function browserHarness(output) {
     async function button(label, scope = "document") {
       const byName = `[...(${scope}?.querySelectorAll('button,[role="menuitem"]') || [])].find(button => button.getClientRects().length
         && !button.disabled && (button.textContent.trim() === ${JSON.stringify(label)} || button.getAttribute('aria-label') === ${JSON.stringify(label)}))`;
-      try { await wait(byName, label); }
+      try { await waitFor(() => evaluate(`(() => { const button = ${byName}; if (!button) return false; button.click(); return true; })()`), label); }
       catch (error) {
         const visible = await evaluate('[...document.querySelectorAll("button")].filter(b => b.getClientRects().length).map(b => b.textContent.trim()).filter(Boolean).slice(-20)');
         throw new Error(`${error.message}. Visible controls: ${visible.join(", ")}`, { cause: error });
       }
-      await evaluate(byName + ".click()");
     }
     async function input(selector, value) {
       const element = `document.querySelector(${JSON.stringify(selector)})`;

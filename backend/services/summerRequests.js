@@ -260,7 +260,8 @@ async function calculateDemand(period, session) {
         results.push(row);
     }
     results.sort((a, b) => b.confirmed - a.confirmed || String(a.course?.code).localeCompare(String(b.course?.code)));
-    return { calculatedAt: new Date(), courses: results, graduationUrgency: '' };
+    return { calculatedAt: new Date(), courses: results, graduationUrgency: null,
+        graduationUrgencyReason: 'Unavailable: accepted plans do not establish graduation delay or future course availability.' };
 }
 
 async function coordinatorAction(periodId, user, action, body, listingId, clock = () => new Date()) {

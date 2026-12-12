@@ -215,6 +215,9 @@ test('Summer requests on a verified isolated replica set', { skip: process.env.M
             const view = await S.studentView(String(f.period._id), f.users[0]);
             assert.equal(view.student.major, 'CSEN'); assert.equal(view.student.studentId, f.students[0].studentId);
             assert.ok(view.period.confirmationClose); assert.equal(typeof view.courses[0].retake, 'boolean');
+            const demand = await S.calculateDemand(f.period);
+            assert.equal(demand.graduationUrgency, null);
+            assert.match(demand.graduationUrgencyReason, /do not establish graduation delay/);
         });
         await t.test('coordinator generates catalog candidates and publishes authorized courses', async () => {
             await fixture(); await state('DRAFT'); await admin('generate'); await admin('transition', { status: 'REQUESTS_OPEN' }, 0, now);
@@ -291,7 +294,8 @@ test('Summer requests on a verified isolated replica set', { skip: process.env.M
             await fixture();
             await models.SummerRequestPeriod.updateOne({ _id: f.period._id }, { qaAudience: { students: f.users.map(u => u._id), coordinators: [f.coord._id] } });
             const fs = require('node:fs'), path = require('node:path');
-            const file = path.resolve(__dirname, '../../output/summer-qa-isolated-test-config.json');
+            const file = path.resolve(__dirname, `../../.cache/summer-qa-${randomUUID()}.json`);
+            fs.mkdirSync(path.dirname(file), { recursive: true });
             const original = process.env.SUMMER_QA_CONFIG_FILE;
             const originalClock = process.env.SUMMER_QA_CLOCK_ENABLED;
             fs.writeFileSync(file, JSON.stringify({ mode: 'approved-development-qa', periodId: String(f.period._id), studentUsers: [...f.users.map(u => String(u._id)), String(new mongoose.Types.ObjectId()), String(new mongoose.Types.ObjectId())] }));
@@ -306,7 +310,8 @@ test('Summer requests on a verified isolated replica set', { skip: process.env.M
                 await admin('transition', { status: 'REQUESTS_CLOSED' });
                 assert.equal((await models.SummerRequestPeriod.findById(f.period._id)).status, 'REQUESTS_CLOSED');
             } finally { if (original === undefined) delete process.env.SUMMER_QA_CONFIG_FILE; else process.env.SUMMER_QA_CONFIG_FILE = original;
-                if (originalClock === undefined) delete process.env.SUMMER_QA_CLOCK_ENABLED; else process.env.SUMMER_QA_CLOCK_ENABLED = originalClock; }
+                if (originalClock === undefined) delete process.env.SUMMER_QA_CLOCK_ENABLED; else process.env.SUMMER_QA_CLOCK_ENABLED = originalClock;
+                fs.unlinkSync(file); }
         });
         await t.test('QA runtime guard blocks protected writes and unrelated notifications on an isolated connection', async () => {
             await fixture(); const isolated = new mongoose.Mongoose();

@@ -1,0 +1,19 @@
+{
+  "slides": 9,
+  "speaker_notes": 9,
+  "feature_slides_with_real_captures": 5,
+  "text_overflows": 0,
+  "slide_preview_dimensions": [
+    1920,
+    1080
+  ],
+  "reported_verification": {
+    "backend_passed": 362,
+    "frontend_passed": 107,
+    "selected_database_api_passed": 88,
+    "default_opt_in_skipped": 14
+  },
+  "application_tests_rerun_for_this_presentation": false,
+  "database_changed": false,
+  "checks": "PPTX ZIP/XML integrity, nine notes pages, five screenshot slides, exact reported metrics, critical accuracy notes, text bounds and nine rendered slide previews"
+}

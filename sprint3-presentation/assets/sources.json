@@ -1,0 +1,40 @@
+{
+  "verification_source": "backend/SPRINT3_DEMO_READINESS.md",
+  "palette_source": [
+    "frontend/src/theme.js",
+    "frontend/src/visual-system.css"
+  ],
+  "screenshots": {
+    "appointments-advisor.png": {
+      "source": ".cache/appointments-browser/advisor-day.png",
+      "kind": "Actual React screenshot from prior synthetic test execution"
+    },
+    "appointments-confirmation.png": {
+      "source": ".cache/appointments-browser/student-confirmation.png",
+      "kind": "Actual React screenshot from prior synthetic test execution"
+    },
+    "opportunities.png": {
+      "source": ".cache/opportunities-browser/66bdb5ef-3695-45ba-9c52-e0d66928ea6c/opportunities-desktop.png",
+      "kind": "Actual React screenshot from prior synthetic test execution"
+    },
+    "events.png": {
+      "source": ".cache/events-browser/upcoming-desktop.png",
+      "kind": "Actual React screenshot from prior synthetic test execution"
+    },
+    "summer-outcomes-mobile.png": {
+      "source": ".cache/summer-browser/2ff18c02-318d-44ca-b213-158c107f259c/student-outcomes-mobile.png",
+      "kind": "Actual React screenshot from prior synthetic test execution"
+    },
+    "back-on-track-react.png": {
+      "source": "frontend/src/backOnTrack.jsx",
+      "kind": "Actual React render; mocked synthetic API; no database"
+    },
+    "summer-demand-react.png": {
+      "source": "frontend/src/summerRequests.jsx",
+      "kind": "Actual React render; mocked synthetic API; no database"
+    }
+  },
+  "campus.png": "frontend/public/sign-in-campus.webp; format conversion only",
+  "disclosure": "Native picture cropping may focus the view within the slide. Original screenshots are retained unchanged in assets. No UI elements or states were painted over or invented.",
+  "typography": "Segoe UI / Segoe UI Semibold, locally installed modern sans-serif fallback for website Manrope / DM Sans."
+}
